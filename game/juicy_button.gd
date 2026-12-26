@@ -1,0 +1,93 @@
+class_name JuicyButton
+extends Control
+## Ronde knop met diepte die direct indrukt en terugveert. Tekent zijn eigen icoon.
+
+signal pressed
+
+enum Icon { NONE, NEXT, RETRY, CLOSE }
+
+var color := Palette.CREAM
+var ink := Palette.INK
+var icon := Icon.NONE
+var text := ""
+var star := false
+var _down := 0.0
+var _vel := 0.0
+var _held := false
+var _font := FontVariation.new()
+
+
+func _init(size_px: Vector2, c: Color, i := Icon.NONE, label := "") -> void:
+	custom_minimum_size = size_px
+	size = size_px
+	color = c
+	icon = i
+	text = label
+	_font.base_font = preload("res://game/baloo2.ttf")
+	_font.variation_opentype = {"wght": 800}
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		if event.pressed:
+			_held = true
+		elif _held:
+			_held = false
+			_vel = -7.0
+			if Rect2(Vector2.ZERO, size).grow(40).has_point(event.position):
+				pressed.emit()
+
+
+func _process(delta: float) -> void:
+	delta = minf(delta, .02)
+	var target := 1.0 if _held else 0.0
+	_vel += ((target - _down) * 900.0 - _vel * 28.0) * delta
+	_down += _vel * delta
+	if absf(_vel) > .01 or absf(target - _down) > .002:
+		queue_redraw()
+
+
+func _draw() -> void:
+	var r := minf(size.x, size.y) * .36
+	var depth := size.y * .09
+	var push := clampf(_down, -.5, 1.2) * depth
+	var face := Rect2(Vector2(0, push), Vector2(size.x, size.y - depth))
+	_box(Rect2(Vector2(0, depth), Vector2(size.x, size.y - depth)), color.darkened(.28), r)
+	_box(face, color, r)
+	var mid := face.get_center()
+	var u := face.size.y
+	match icon:
+		Icon.NEXT:
+			var p := Palette.grow(PackedVector2Array([Vector2(-.13, -.19), Vector2(.2, 0), Vector2(-.13, .19)]), .06)
+			_poly(p, mid + Vector2(u * .01, 0), u)
+		Icon.RETRY:
+			draw_arc(mid, u * .22, -PI * .28, PI * 1.35, 32, ink, u * .095, true)
+			var tip := mid + Vector2.from_angle(-PI * .3) * u * .22
+			_poly(Palette.grow(PackedVector2Array([Vector2(-.13, -.09), Vector2(.09, -.12), Vector2(.06, .1)]), .02), tip, u)
+		Icon.CLOSE:
+			for s in [-1, 1]:
+				draw_line(mid + Vector2(-.17, -.17 * s) * u, mid + Vector2(.17, .17 * s) * u, ink, u * .11, true)
+	if text != "":
+		var fs := int(u * .56)
+		var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(_font, mid + Vector2(-w / 2, fs * .33), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+	if star:
+		_poly(Palette.shape(2), Vector2(size.x - u * .12, push + u * .12), u * .2, Color("ffc21c"), true)
+
+
+func _poly(p: PackedVector2Array, at: Vector2, s: float, c := ink, flip := false) -> void:
+	var out := PackedVector2Array()
+	for v in p:
+		out.append(at + Vector2(v.x, -v.y if flip else v.y) * s)
+	draw_colored_polygon(out, c)
+	out.append(out[0])
+	draw_polyline(out, c, 2.0, true)
+
+
+func _box(rect: Rect2, c: Color, r: float) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = c
+	sb.set_corner_radius_all(int(r))
+	sb.corner_detail = 12
+	draw_style_box(sb, rect)

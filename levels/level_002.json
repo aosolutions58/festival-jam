@@ -1,0 +1,19 @@
+{
+  "id": 2,
+  "wait": 6,
+  "queue": "BBYYRRRBYYYRRRYYYRYYY",
+  "columns": [
+    [
+      "Y3",
+      "R4"
+    ],
+    [
+      "B3",
+      "Y4"
+    ],
+    [
+      "R3",
+      "Y4"
+    ]
+  ]
+}

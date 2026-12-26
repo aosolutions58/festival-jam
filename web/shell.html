@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#9ddb8f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>$GODOT_PROJECT_NAME</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #9ddb8f; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+canvas { display: block; outline: none; touch-action: none; }
+#load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; background: #9ddb8f; transition: opacity .35s; }
+#dots { display: flex; gap: 14px; }
+#dots i { width: 26px; height: 26px; border-radius: 50%; animation: hop .7s cubic-bezier(.3,0,.4,1) infinite alternate; }
+@keyframes hop { from { transform: translateY(6px) scale(1.15,.85); } to { transform: translateY(-26px) scale(.95,1.08); } }
+#bar { width: 200px; height: 14px; border-radius: 9px; background: #fff8ea; overflow: hidden; }
+#fill { height: 100%; width: 0; border-radius: 9px; background: #7a4be0; transition: width .2s; }
+#msg { font: 16px system-ui, sans-serif; color: #3a2b57; max-width: 80vw; text-align: center; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="load">
+	<div id="dots"><i style="background:#ee3b3b"></i><i style="background:#ffc21c;animation-delay:.12s"></i><i style="background:#2478f0;animation-delay:.24s"></i><i style="background:#12a06e;animation-delay:.36s"></i></div>
+	<div id="bar"><div id="fill"></div></div>
+	<div id="msg"></div>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+const engine = new Engine($GODOT_CONFIG);
+const load = document.getElementById('load');
+function fail(err) { document.getElementById('msg').textContent = String(err && err.message || err); }
+const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+if (missing.length) {
+	fail(missing.join('\n'));
+} else {
+	engine.startGame({ onProgress: (now, total) => {
+		if (total > 0) document.getElementById('fill').style.width = Math.min(100, now / total * 100) + '%';
+	} }).then(() => { load.style.opacity = 0; setTimeout(() => load.remove(), 400); }, fail);
+}
+</script>
+</body>
+</html>

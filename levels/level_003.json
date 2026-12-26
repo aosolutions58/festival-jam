@@ -1,0 +1,22 @@
+{
+  "id": 3,
+  "wait": 6,
+  "queue": "RRRBBBRRRBBRRRBBBBRBRRRBBBBRBRRBYBYYB",
+  "columns": [
+    [
+      "R3",
+      "B4",
+      "R3"
+    ],
+    [
+      "B4",
+      "R4",
+      "B4"
+    ],
+    [
+      "R6",
+      "B6",
+      "Y3"
+    ]
+  ]
+}
