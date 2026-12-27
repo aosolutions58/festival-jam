@@ -15,5 +15,5 @@ void vertex() {
 void fragment() {
 	vec2 uv = at / area + 0.5;
 	vec2 edge = smoothstep(vec2(0.0), 0.95 / area, uv) * smoothstep(vec2(0.0), 0.95 / area, 1.0 - uv);
-	ALBEDO = mix(vec3(0.6, 0.855, 0.667), texture(picture, uv).rgb, edge.x * edge.y);
+	ALBEDO = mix(vec3(0.302, 0.537, 0.400), texture(picture, uv).rgb, edge.x * edge.y);
 }

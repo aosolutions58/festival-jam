@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#5a2fb8">
+<meta name="theme-color" content="#1b2a4d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>$GODOT_PROJECT_NAME</title>
 <link rel="preload" as="image" href="poster.jpg">
 <style>
-html, body { margin: 0; height: 100%; overflow: hidden; background: #8cdc80; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #47835f; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
 canvas { display: block; outline: none; touch-action: none; }
 /* Alles beweegt alleen met transform en opacity: dat loopt door terwijl het spel opstart. */
-#load { --bar: min(74vw, 340px); position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#5a2fb8, #b050d8 30%, #ff7fa8 45%, #7ac47c 62%, #5ea86a); transition: opacity .45s, transform .45s cubic-bezier(.5,0,.9,.4); }
+#load { --bar: min(74vw, 340px); position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#1b2a4d, #7a4a68 30%, #e8653f 45%, #47835f 62%, #3a6f50); transition: opacity .45s, transform .45s cubic-bezier(.5,0,.9,.4); }
 #load.done { opacity: 0; transform: scale(1.08); }
 #pic { position: absolute; inset: 0; background: url(poster.jpg) center 70% / cover no-repeat; }
-#load::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 27%; background: linear-gradient(transparent, #1d1050d9 72%); }
+#load::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 27%; background: linear-gradient(transparent, #0c1428d9 72%); }
 .beam { position: absolute; left: 50%; top: -14vh; width: 46vh; height: 49vh; margin-left: -23vh; transform-origin: 50% 100%; background: linear-gradient(to top, #fff6c899, #fff6c800 90%); clip-path: polygon(48% 100%, 52% 100%, 72% 0, 28% 0); mix-blend-mode: screen; animation: sweep 3.8s ease-in-out infinite alternate; }
-.beam.b { background: linear-gradient(to top, #ffb3ec99, #ffb3ec00 90%); animation-duration: 4.7s; animation-delay: -3s; animation-direction: alternate-reverse; }
+.beam.b { background: linear-gradient(to top, #ffb36b99, #ffb36b00 90%); animation-duration: 4.7s; animation-delay: -3s; animation-direction: alternate-reverse; }
 @keyframes sweep { from { transform: rotate(-42deg); } to { transform: rotate(38deg); } }
 #title { position: absolute; left: 50%; top: max(5vh, calc(env(safe-area-inset-top) + 2vh)); width: min(88vw, 48vh); transform: translateX(-50%); overflow: visible; z-index: 2; }
 #title path { stroke-linejoin: round; }
-#title .s { fill: #2a1266; stroke: #2a1266; stroke-width: 26; transform: translateY(9px); }
-#title .o { fill: #6a35d6; stroke: #6a35d6; stroke-width: 22; }
+#title .s { fill: #121c36; stroke: #121c36; stroke-width: 26; transform: translateY(9px); }
+#title .o { fill: #2b4a86; stroke: #2b4a86; stroke-width: 22; }
 #title .w { fill: url(#gw); }
 #title .y { fill: url(#gy); }
 .l { transform-box: fill-box; transform-origin: 50% 90%; animation: pop .55s cubic-bezier(.3,1.7,.5,1) calc(var(--n) * 45ms) both, hop 1.9s ease-in-out calc(1s + var(--n) * 90ms) infinite; }
@@ -30,7 +30,7 @@ canvas { display: block; outline: none; touch-action: none; }
 #fall i { position: absolute; top: -4vh; width: 9px; height: 14px; border-radius: 2px; animation: fall linear infinite; will-change: transform; }
 @keyframes fall { to { transform: translate3d(var(--x), 112vh, 0) rotate3d(1, .6, .3, 900deg); } }
 #foot { position: absolute; left: 0; right: 0; bottom: max(3.4vh, calc(env(safe-area-inset-bottom) + 1vh)); z-index: 3; display: flex; flex-direction: column; align-items: center; }
-#bar { position: relative; width: var(--bar); height: 30px; box-sizing: border-box; padding: 5px; border-radius: 17px; background: #fff8ea; box-shadow: 0 5px 0 #2a1266, 0 10px 24px #0005; }
+#bar { position: relative; width: var(--bar); height: 30px; box-sizing: border-box; padding: 5px; border-radius: 17px; background: #f8f4ea; box-shadow: 0 5px 0 #121c36, 0 10px 24px #0005; }
 #track { height: 100%; border-radius: 11px; overflow: hidden; background: #e6d6c4; }
 #fill { position: relative; width: 100%; height: 100%; border-radius: 11px; overflow: hidden; background: linear-gradient(#ffe36b, #ffb114); transform: translateX(-94%); transition: transform .35s ease-out; }
 #fill::after { content: ""; position: absolute; inset: 0 -40px 0 0; background: repeating-linear-gradient(115deg, #fff0 0 14px, #ffffff59 14px 28px); animation: slide .8s linear infinite; }
@@ -51,7 +51,7 @@ $GODOT_HEAD_INCLUDE
 <div id="load">
 <div id="pic"></div><div class="beam"></div><div class="beam b"></div><div id="fall"></div>
 <svg id="title" viewBox="0 0 480 262" role="img" aria-label="Festival Jam"><defs>
-<linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#ffd9f1"/></linearGradient>
+<linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#ffe2c0"/></linearGradient>
 <linearGradient id="gy" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="#ffe768"/><stop offset="1" stop-color="#ffa91a"/></linearGradient></defs>%TITLE%</svg>
 <div id="foot"><div id="bar"><div id="track"><div id="fill"></div></div><div id="run"><img alt="" src="data:image/webp;base64,%RUNNER%"></div></div>
 <svg id="brand" viewBox="0 0 %WIDE% 64" role="img" aria-label="aosolutions"><g fill="none" stroke-width="6" stroke-linecap="round"><circle cx="17" cy="32" r="10" stroke="#fff"/><path d="M28 21v22" stroke="#fff"/><circle cx="44" cy="32" r="10" stroke="#5fcfb0"/></g><g fill="#fff">%BRAND%</g></svg>
@@ -99,7 +99,7 @@ $GODOT_HEAD_INCLUDE
 <script>
 const engine = new Engine($GODOT_CONFIG);
 const load = document.getElementById('load');
-const colors = ['#ee3b3b', '#2478f0', '#ffc21c', '#12a06e', '#8d4be6', '#ff86c3'];
+const colors = ['#e0323c', '#2b8ef0', '#ffc933', '#23a35a', '#7d48dc', '#ff8a2b'];
 document.getElementById('fall').innerHTML = Array.from({ length: 26 }, (_, i) => {
 	const t = 4 + Math.random() * 4;
 	return `<i style="left:${Math.random() * 100}%;background:${colors[i % 6]};--x:${Math.random() * 90 - 45}px;animation-duration:${t}s;animation-delay:${-Math.random() * t}s"></i>`;

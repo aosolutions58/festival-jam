@@ -7,7 +7,7 @@ signal helped(kind: int)                 # een hulpje is echt gebruikt
 signal progress(done: int, total: int)
 
 const SHOW_Z := -35.0                    # gelijk aan art/build_art.py
-const FIELD := Vector2(9.7, 12.9)        # speelveld met poorten: vult het scherm
+const FIELD := Vector2(11.7, 14.4)       # speelveld met poorten en ruimte eromheen
 const PITCH := 68.0                      # spelen: bijna recht van boven
 const SHOW_PITCH := 52.0                 # feest
 const HOME_PITCH := 30.0                 # beginscherm: laag, voor het podium
@@ -167,9 +167,9 @@ func _fit_camera() -> void:
 	var width := maxf(FIELD.x, tall / (screen.y - BAR - LOW) * screen.x)
 	var free := (screen.y - BAR - LOW) / screen.x * width - tall
 	_play_cam = Vector3(PITCH, _place(width, PITCH, BAR / screen.x * width + free * .5, Vector3(0, 0, -FIELD.y / 2)), width)
-	width = maxf(12.5, 20.0 * _aspect)
+	width = maxf(14.0, 22.0 * _aspect)
 	_show_cam = Vector3(SHOW_PITCH, _place(width, SHOW_PITCH, 175.0 / screen.x * width, Vector3(0, 4.4, SHOW_Z - 1.0)), width)
-	width = maxf(12.2, 20.5 * _aspect)
+	width = maxf(14.6, 24.0 * _aspect)
 	_home_cam = Vector3(HOME_PITCH, _place(width, HOME_PITCH, width / _aspect * .11, Vector3(0, 7.6, SHOW_Z - 1.0)), width)
 	if _swing:
 		_swing.kill()

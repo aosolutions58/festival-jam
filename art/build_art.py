@@ -11,9 +11,9 @@ from mathutils import Matrix, Vector, noise
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "game", "art")
 os.makedirs(OUT, exist_ok=True)
 FIXED, TINT, SKIN, LAMP, PALE, HAIR, DEEP, DOT, BAR = range(9)
-INK, CREAM, WHITE = "33264d", "fff3dc", "ffffff"
-GOLD, WOOD, LEAF = "ffc94a", "c98a55", "5fbf6a"
-KINDS = ["ee3b3b", "1e9bf5", "ffc21c", "12a06e", "8a35d6", "ff86c3"]
+INK, CREAM, WHITE = "1c2638", "f3ecdd", "ffffff"
+GOLD, WOOD, LEAF = "ffb938", "c98a55", "4a9a58"
+KINDS = ["e0323c", "2b8ef0", "ffc933", "23a35a", "7d48dc", "ff8a2b"]
 rnd = random.Random(4)
 DETAIL = 1.0      # minder dan 1 = minder driehoeken
 ROUND = False     # echt ronde uiteinden en hoeken, voor de plaatjes in de menu's
@@ -297,9 +297,9 @@ def head(k, h, kind, hat=True):
     k.ball((0, 0, 0), (.315, .285, .295), 14, 9, m=h, mat=SKIN)
     for s in (-1, 1):
         k.ball((.31 * s, -.03, 0), (.05, .07, .05), 7, 5, m=h, mat=SKIN)
-        k.ball((.112 * s, .0, .272), (.042, .058, .03), 9, 6, m=h, color="2b1f3d")
+        k.ball((.112 * s, .0, .272), (.042, .058, .03), 9, 6, m=h, color="1a1c28")
         k.ball((.1 * s, .022, .3), (.017, .02, .01), 5, 3, m=h, color=WHITE)
-        k.ball((.185 * s, -.075, .222), (.05, .032, .025), 8, 4, m=h, color="ff8f86")
+        k.ball((.185 * s, -.075, .222), (.05, .032, .025), 8, 4, m=h, color="e59a80")
     pts = [(.062 * math.sin(a), -.075 - .04 * math.cos(a), .286 - .02 * abs(math.sin(a))) for a in
            (math.radians(d) for d in (-75, -38, 0, 38, 75))]
     for a, b in zip(pts, pts[1:]):
@@ -369,9 +369,9 @@ def dj():
     """Beer met koptelefoon, voeten op y = 0."""
     k = Model()
     fur, light_fur = "c98352", "f6d3a6"
-    k.ball((0, .55, 0), (.42, .5, .36), 14, 9, color="ff86c3")
+    k.ball((0, .55, 0), (.42, .5, .36), 14, 9, color="e0453a")
     for s in (-1, 1):
-        k.capsule((.34 * s, .78, .05), (.56 * s, .56, .38), .12, .11, color="ff86c3")
+        k.capsule((.34 * s, .78, .05), (.56 * s, .56, .38), .12, .11, color="e0453a")
         k.ball((.58 * s, .54, .43), .13, 9, 6, color=fur)
     h = move(0, 1.32, .02) @ rot(x=-24)
     k.ball((0, 0, 0), (.5, .44, .43), 16, 11, m=h, color=fur)
@@ -380,9 +380,9 @@ def dj():
     for s in (-1, 1):
         k.ball((.33 * s, .38, -.02), (.17, .17, .1), 10, 7, m=h, color=fur)
         k.ball((.33 * s, .38, .06), (.1, .1, .06), 9, 6, m=h, color=light_fur)
-        k.ball((.19 * s, .05, .39), (.06, .08, .04), 9, 6, m=h, color="2b1f3d")
+        k.ball((.19 * s, .05, .39), (.06, .08, .04), 9, 6, m=h, color="1a1c28")
         k.ball((.175 * s, .085, .43), .022, 5, 3, m=h, color=WHITE)
-        k.ball((.5 * s, .0, .0), (.11, .19, .19), 10, 7, m=h, color="ffc21c")
+        k.ball((.5 * s, .0, .0), (.11, .19, .19), 10, 7, m=h, color="ffc933")
     arc = [(.53 * math.cos(a), .53 * math.sin(a) * .98, 0) for a in (math.pi * i / 8 for i in range(9))]
     for p, q in zip(arc, arc[1:]):
         k.capsule(p, q, .05, sides=7, cuts=1, m=h, color=CREAM)
@@ -392,8 +392,8 @@ def dj():
 def main_stage():
     """Het grote podium, midden op de oorsprong; de vloer ligt op y = .75."""
     k = Model()
-    slab(k, 8.8, 2.3, 0, .75, .45, .1, n=4, color="7c4be0")
-    slab(k, 8.4, 2.0, .72, .8, .35, .03, n=4, color="c3a6f5")
+    slab(k, 8.8, 2.3, 0, .75, .45, .1, n=4, color="2f4470")
+    slab(k, 8.4, 2.0, .72, .8, .35, .03, n=4, color="8296bd")
     k.box((0, .56, 1.12), (8.0, .1, .09), .03, 1, color=CREAM)
     for i in range(16):
         k.ball(((i - 7.5) * .5, .32, 1.13), (.11, .11, .07), 9, 6, color=GOLD, mat=LAMP)
@@ -401,13 +401,13 @@ def main_stage():
     # Achterwand met stralen, daaromheen een boog met lampen.
     def arch(rx, ry, n, y=.7):
         return [(math.cos(math.pi * i / n) * rx, y + math.sin(math.pi * i / n) * ry) for i in range(n + 1)]
-    k.puffy(arch(3.75, 3.1, 24), .06, .04, m=back, seg=1, color="5a35b8")
+    k.puffy(arch(3.75, 3.1, 24), .06, .04, m=back, seg=1, color="1d2945")
     fan = arch(3.7, 3.05, 18)
     for i in range(0, 18, 2):
-        k.puffy([(0, .85), fan[i], fan[i + 1]], .012, .006, m=back @ move(0, 0, .115), seg=0, color="7548d8")
+        k.puffy([(0, .85), fan[i], fan[i + 1]], .012, .006, m=back @ move(0, 0, .115), seg=0, color="2f4a7c")
     ring = arch(3.85, 3.25, 22)
     for p, q in zip(ring, ring[1:]):
-        k.capsule((*p, .1), (*q, .1), .2, sides=9, cuts=1, m=back, color="ff86c3")
+        k.capsule((*p, .1), (*q, .1), .2, sides=9, cuts=1, m=back, color="ff8a2b")
     for i, p in enumerate(arch(3.85, 3.25, 17)):
         k.ball((*p, .31), .1, 9, 6, m=back, color=GOLD, mat=LAMP)
     k.symbol(2, .08, .16, back @ move(0, 3.95, .32) @ size(.85), seg=3, color=GOLD, mat=LAMP)
@@ -419,16 +419,16 @@ def main_stage():
             k.box((x, .8 + h / 2, -.45), (.36, h, .2), .07, 2, color=KINDS[(i + (0 if s > 0 else 3)) % 6], mat=BAR, limb=1,
                   bend=lambda p, h=h: (p.y - .9) / (h - .15))
     # Tafel van de dj.
-    slab(k, 2.0, .7, .78, 1.42, .2, .06, m=move(0, 0, .35), n=3, color="ffc21c")
+    slab(k, 2.0, .7, .78, 1.42, .2, .06, m=move(0, 0, .35), n=3, color="ffc933")
     k.symbol(4, .02, .05, move(0, 1.1, .74) @ size(.26), seg=1, color=CREAM)
     for s in (-1, 1):
         k.lathe([(.25, 1.42), (.25, 1.47), (.001, 1.48)], 14, m=move(.55 * s, 0, .32), color=INK)
-        k.lathe([(.09, 1.48), (.001, 1.5)], 9, m=move(.55 * s, 0, .32), color="ff86c3")
+        k.lathe([(.09, 1.48), (.001, 1.5)], 9, m=move(.55 * s, 0, .32), color="ff8a2b")
         # Torens met luidsprekers.
         for y, w in ((.0, 1.15), (1.1, 1.05), (2.1, .9)):
             m = move(s * 4.75, y, .1) @ rot(y=-12 * s)
-            k.box((0, .52, 0), (w, 1.0, .85), .1, 2, m=m, color="4a3a78")
-            k.lathe([(w * .34, 0), (w * .34, .05), (w * .25, .06), (.08, .0), (.001, .03)], 16, m=m @ move(0, .5, .42) @ rot(x=90), color="b9a9ee")
+            k.box((0, .52, 0), (w, 1.0, .85), .1, 2, m=m, color="262d3d")
+            k.lathe([(w * .34, 0), (w * .34, .05), (w * .25, .06), (.08, .0), (.001, .03)], 16, m=m @ move(0, .5, .42) @ rot(x=90), color="8f9cb5")
             k.ball((0, .5, .44), (w * .12, w * .12, .07), 9, 6, m=m, color=GOLD)
     return k
 
@@ -438,9 +438,9 @@ def planter():
     k = Model()
     slab(k, 1.12, 1.12, 0, .42, .16, .06, color=CREAM)
     slab(k, .9, .9, .3, .45, .1, .03, color="7a5138")
-    lumpy(k, (0, .66, 0), (.46, .36, .44), "4fb562", 4, 12, 7)
-    lumpy(k, (.18, .82, .08), (.28, .24, .28), "74cf73", 7, 10, 6)
-    for x, y, z, c in ((-.26, .86, .2, "ff9ec7"), (.1, .98, .3, "ffe27a"), (.34, .8, .28, "ff9ec7"), (-.05, .72, .42, "ffffff"), (-.3, .9, -.12, "ffe27a")):
+    lumpy(k, (0, .66, 0), (.46, .36, .44), "3d9350", 4, 12, 7)
+    lumpy(k, (.18, .82, .08), (.28, .24, .28), "5cae62", 7, 10, 6)
+    for x, y, z, c in ((-.26, .86, .2, "ffb36b"), (.1, .98, .3, "ffe27a"), (.34, .8, .28, "ffb36b"), (-.05, .72, .42, "ffffff"), (-.3, .9, -.12, "ffe27a")):
         k.ball((x, y, z), .085, 8, 5, color=c)
     return k
 
@@ -453,7 +453,7 @@ def padlock():
         a = math.pi * i / 8
         q = Vector((math.cos(a) * .16, .2 + math.sin(a) * .22, 0))
         if last:
-            k.capsule(last, q, .055, sides=7, cuts=1, color="3a2b57")
+            k.capsule(last, q, .055, sides=7, cuts=1, color="1f2a44")
         last = q
     return k
 
@@ -482,7 +482,7 @@ def lumpy(k, at, r, color, seed, sides=14, rings=8):
 
 
 def tree(k, x, z, s, seed):
-    c = ["6fc48b", "82d09a", "62b881"]
+    c = ["3f8a5a", "4f9b68", "357a4d"]
     k.capsule((x, 0, z), (x, .9 * s, z), .15 * s, .11 * s, sides=8, cuts=1, color="a5714a")
     lumpy(k, (x, 1.45 * s, z), (.85 * s, .8 * s, .85 * s), c[seed % 3], seed)
     lumpy(k, (x + .38 * s, 1.95 * s, z + .1 * s), (.6 * s, .55 * s, .6 * s), c[(seed + 1) % 3], seed + 5)
@@ -490,8 +490,8 @@ def tree(k, x, z, s, seed):
 
 
 def bush(k, x, z, s, seed):
-    lumpy(k, (x, .3 * s, z), (.62 * s, .46 * s, .5 * s), "6fc48b", seed, 10, 6)
-    lumpy(k, (x + .45 * s, .22 * s, z + .1), (.42 * s, .34 * s, .38 * s), "86d49f", seed + 3, 10, 6)
+    lumpy(k, (x, .3 * s, z), (.62 * s, .46 * s, .5 * s), "3f8a5a", seed, 10, 6)
+    lumpy(k, (x + .45 * s, .22 * s, z + .1), (.42 * s, .34 * s, .38 * s), "57a572", seed + 3, 10, 6)
 
 
 def tent(k, x, z, s, a, b):
@@ -517,7 +517,7 @@ def tent(k, x, z, s, a, b):
 def bunting(k, a, b, sag, n, seed=0):
     a, b = Vector(a), Vector(b)
     pts = [a.lerp(b, i / n) - Vector((0, sag * 4 * (i / n) * (1 - i / n), 0)) for i in range(n + 1)]
-    cs = ["ee3b3b", "ffc21c", "2478f0", "ff86c3", "12a06e", "8d4be6"]
+    cs = ["e0323c", "ffc933", "2b7de0", "ff8a2b", "23a35a", "7d48dc"]
     for i, (p, q) in enumerate(zip(pts, pts[1:])):
         k.capsule(p, q, .022, sides=5, cuts=1, color=CREAM)
         u, d = p.lerp(q, .14), p.lerp(q, .86)
@@ -706,7 +706,7 @@ def poster():
     s.view_settings.exposure = .1
     bpy.ops.mesh.primitive_circle_add(vertices=96, radius=22, fill_type="NGON", rotation=(-math.pi / 2, 0, 0))
     bpy.context.object.data.materials.append(node_ground())
-    # Avondlucht van perzik naar diep paars.
+    # Avondlucht van oranje naar nachtblauw.
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 14, -21))
     sky = bpy.context.object
     sky.scale = (60, 40, 1)
@@ -724,14 +724,14 @@ def poster():
     nt.links.new(ramp.outputs[0], em.inputs[0])
     nt.links.new(em.outputs[0], out.inputs[0])
     e = ramp.color_ramp.elements
-    e[0].position, e[0].color = .13, (*lin("ffb27d"), 1)
-    e[1].position, e[1].color = .62, (*lin("2c1a70"), 1)
-    for at, c in ((.21, "ff7fa8"), (.33, "b050d8"), (.46, "5a2fb8")):
+    e[0].position, e[0].color = .13, (*lin("ffa24d"), 1)
+    e[1].position, e[1].color = .62, (*lin("121c36"), 1)
+    for at, c in ((.21, "e8653f"), (.33, "7a4a68"), (.46, "2c4573")):
         ramp.color_ramp.elements.new(at).color = (*lin(c), 1)
     sky.data.materials.append(m)
     sky.visible_diffuse = sky.visible_glossy = False
     back = move(0, .2, -4.2) @ size(1.0)
-    glowing(painted(main_stage(), "podium", "8d4be6"), 1.6).matrix_world = back
+    glowing(painted(main_stage(), "podium", "7d48dc"), 1.6).matrix_world = back
     painted(dj(), "dj", "ffffff").matrix_world = back @ move(0, .78, -.2) @ size(1.3)
     #     x     y    z     draai armen kleur
     spots = [(-1.12, .5, 2.6, 14, 1.75, 0), (1.12, .4, 2.6, -14, 1.7, 2), (.0, .1, 4.0, 4, 1.8, 4),
@@ -741,8 +741,8 @@ def poster():
         painted(cheer(person(kind), up), "p%d" % i, KINDS[kind], SKINS[(i * 5 + 1) % 6], HAIRS[(i * 5 + 1) % 6]) \
             .matrix_world = move(x, y, z) @ rot(y=t) @ size(1.12)
     k = Model()
-    tent(k, -5.0, -8.4, 1.3, "ee4f4f", CREAM)
-    tent(k, 5.2, -9.0, 1.4, "5a8df5", CREAM)
+    tent(k, -5.0, -8.4, 1.3, "d1433f", CREAM)
+    tent(k, 5.2, -9.0, 1.4, "3a6fb5", CREAM)
     for i, (x, z, q) in enumerate(((-4.6, -3.0, 1.1), (4.7, -3.2, 1.15), (-7.2, -6, 1.5), (7.4, -6.6, 1.5), (-1.8, -11, 1.3), (1.9, -11.6, 1.4), (-3.9, 2.4, .8), (4.0, 2.2, .8))):
         tree(k, x, z, q, i)
     bush(k, -3.5, 1.0, .9, 2)
@@ -750,10 +750,10 @@ def poster():
     bunting(k, (-5.2, 6.2, -1.6), (0, 6.9, -3.4), .7, 11)
     bunting(k, (0, 6.9, -3.4), (5.2, 6.2, -1.6), .7, 11, 3)
     glowing(painted(k, "decor", "ffffff"), 4)
-    light_world(top=(.42, .3, .95), side=(.95, .5, .75), low=(.45, .3, .6), power=.55)
+    light_world(top=(.3, .42, .85), side=(.95, .62, .45), low=(.35, .35, .5), power=.55)
     sun((-.4, .62, .68), 2.3, 10, (1, .86, .74))
-    lamp((-5, 5, -3), (0, .8, 3), "ff5fb0", 420, 2)
-    lamp((5, 5, -3), (0, .8, 3), "5f9cff", 420, 2)
+    lamp((-5, 5, -3), (0, .8, 3), "ff9a45", 420, 2)
+    lamp((5, 5, -3), (0, .8, 3), "4f9cf0", 420, 2)
     lamp((0, 6.5, 1), (0, 1.5, -4), "ffd9a0", 260, 3)
     look((0, 5.6, 21.5), (0, 3.45, 0), 52, 780, 1600)
     # Zachte gloed om de lampjes.
@@ -811,7 +811,7 @@ def light():
         s.camera = o
         if part == "matte":
             ob.data.materials.append(material("w", (.8, .8, .8), 1, 0))
-            light_world(top=(.75, .74, .8), side=(.5, .47, .78), low=(.42, .26, .5))
+            light_world(top=(.76, .75, .78), side=(.48, .5, .72), low=(.33, .33, .46))
             sun(SUN, 2.35, 25)
         else:
             ob.data.materials.append(material("b", (0, 0, 0), .2, .5))
@@ -866,8 +866,8 @@ def node_ground():
     r = nt.nodes.new("ShaderNodeValToRGB")
     r.color_ramp.elements[0].position = .3
     r.color_ramp.elements[1].position = .7
-    r.color_ramp.elements[0].color = (*lin("93d3a2"), 1)
-    r.color_ramp.elements[1].color = (*lin("9ad8a7"), 1)
+    r.color_ramp.elements[0].color = (*lin("47835f"), 1)
+    r.color_ramp.elements[1].color = (*lin("4e8c67"), 1)
     nt.links.new(tc.outputs["Object"], n1.inputs["Vector"])
     nt.links.new(n1.outputs["Fac"], r.inputs["Fac"])
     nt.links.new(r.outputs["Color"], b.inputs["Base Color"])
@@ -961,8 +961,8 @@ def scenery():
     for i, (x, z, s) in enumerate(((-4.9, -13.4, .7), (5.0, -12.9, .65),
                                    (-5.8, -21, .7), (5.8, -26.5, .7))):
         bush(k, x, z, s, i)
-    tent(k, -4.5, -39.6, 1.15, "ee4f4f", CREAM)
-    tent(k, 4.6, -39.8, 1.2, "5a8df5", CREAM)
+    tent(k, -4.5, -39.6, 1.15, "d1433f", CREAM)
+    tent(k, 4.6, -39.8, 1.2, "3a6fb5", CREAM)
     for s in (-1, 1):
         pole(k, s * 5.5, -20.0, 2.7)
         pole(k, s * 5.5, -26.0, 2.7)
@@ -981,11 +981,11 @@ def ground():
     s = reset()
     bpy.ops.mesh.primitive_plane_add(size=160, rotation=(-math.pi / 2, 0, 0))
     bpy.context.object.data.materials.append(node_ground())
-    curb = material("stoeprand", lin("eceafb"), .8, .2)
-    path = material("pad", lin("cfccef"), .85, .15)
-    mark = material("pijltjes", lin("dcd9f6"), .85, .15)
-    floor_a = material("dansvloer", lin("f3b7dc"), .8, .2)
-    floor_b = material("straal", lin("fbcbe6"), .8, .2)
+    curb = material("stoeprand", lin("b9c1cf"), .8, .2)
+    path = material("pad", lin("76829c"), .85, .15)
+    mark = material("pijltjes", lin("95a1ba"), .85, .15)
+    floor_a = material("dansvloer", lin("55688f"), .8, .2)
+    floor_b = material("straal", lin("6279a3"), .8, .2)
 
     def bed(x, z, bw, bd, rad, m, y):
         plate(None, bw, bd, x, z, rad, y, m)
@@ -1024,14 +1024,14 @@ def ground():
         x, z = rnd.uniform(-8, 8), rnd.uniform(-42, 12)
         if z > -17 or (abs(x) < 1.8 and -20 < z < -7) or (abs(x) < 5.5 and -37 < z < -17.4):
             continue
-        c = rnd.choice(["ffffff", "ffe27a", "ff9ec7"])
+        c = rnd.choice(["ffffff", "ffe27a", "ffb36b"])
         if i % 3 == 0:
             for j in range(4):
                 a = math.tau * j / 4
                 pol.ball((x + math.cos(a) * .07, .05, z + math.sin(a) * .07), (.055, .03, .055), 6, 4, color=c)
         else:
             for j in (-1, 0, 1):
-                pol.capsule((x + j * .06, 0, z), (x + j * .13, .2, z), .025, .008, sides=5, cuts=1, color="6cc265")
+                pol.capsule((x + j * .06, 0, z), (x + j * .13, .2, z), .025, .008, sides=5, cuts=1, color="5c9f55")
     stage_ob = main_stage().build("podium", ao=0)
     stage_ob.matrix_world = move(0, 0, SHOW_Z)
     ground_shot(pol, [scenery().build("decor", ao=0), stage_ob], LW, LH, LZ, (1062, 4096), "ground")
@@ -1049,7 +1049,7 @@ def fest_lights():
             pts = [a.lerp(b, i / n) - Vector((0, sag * 4 * (i / n) * (1 - i / n), 0)) for i in range(n + 1)]
             for i, (p, q) in enumerate(zip(pts, pts[1:])):
                 k.capsule(p, q, .035, sides=5, cuts=1, color=CREAM)
-                k.ball(p - Vector((0, .18, 0)), (.18, .22, .18), 9, 6, color=("ffd23a", "ff86c3", "5ab4ff")[i % 3])
+                k.ball(p - Vector((0, .18, 0)), (.18, .22, .18), 9, 6, color=("ffd23a", "ff8a2b", "5ab4ff")[i % 3])
     return k
 
 
@@ -1072,17 +1072,17 @@ def stall(a, b, sign):
 
 def icecream(k, m):
     k.lathe([(.03, 0), (.3, .72), (.33, .78), (.3, .8)], 12, m=m, color="e0a052")
-    k.ball((-.17, .98, 0), .27, 11, 7, m=m, color="ff9ec7")
-    k.ball((.17, .98, .02), .27, 11, 7, m=m, color="fff3dc")
+    k.ball((-.17, .98, 0), .27, 11, 7, m=m, color="ffb36b")
+    k.ball((.17, .98, .02), .27, 11, 7, m=m, color="f3ecdd")
     k.ball((0, 1.27, .02), .27, 11, 7, m=m, color="8fe0c0")
-    k.ball((0, 1.56, .02), .09, 8, 5, m=m, color="ee3b3b")
+    k.ball((0, 1.56, .02), .09, 8, 5, m=m, color="e0323c")
 
 
 def popcorn(k, m):
     for i in range(8):
         a0, a1 = math.tau * i / 8, math.tau * (i + 1) / 8
         q = [(math.sin(a) * r, y, math.cos(a) * r) for r, y in ((.3, 0), (.43, .85)) for a in (a0, a1)]
-        k.add([q[0], q[1], q[3], q[2]], [(0, 1, 2, 3)], m=m, color="ee3b3b" if i % 2 else WHITE)
+        k.add([q[0], q[1], q[3], q[2]], [(0, 1, 2, 3)], m=m, color="e0323c" if i % 2 else WHITE)
     for i in range(16):
         a, r = i * 2.4, .1 * math.sqrt(i)
         k.ball((math.cos(a) * r, 1.14 - r * .5, math.sin(a) * r), .16, 7, 5, m=m, color="ffe9a8" if i % 3 else "fff8dc")
@@ -1102,7 +1102,7 @@ def fest_rockets():
     k = Model()
     slab(k, 1.5, .75, 0, .42, .1, .05, color="8a5a3a")
     slab(k, 1.3, .55, .36, .46, .08, .02, color=INK)
-    for x, h, c, d in ((-.42, 1.25, "ee3b3b", WHITE), (0, 1.6, "1e9bf5", GOLD), (.42, 1.15, "12a06e", "ff86c3")):
+    for x, h, c, d in ((-.42, 1.25, "e0323c", WHITE), (0, 1.6, "2b8ef0", GOLD), (.42, 1.15, "23a35a", "ff8a2b")):
         k.capsule((x, .3, -.05), (x, h, -.05), .03, sides=5, cuts=1, color=WOOD)
         k.lathe([(.16, h - .55), (.16, h), (.23, h), (.001, h + .38)], 11, m=move(x, 0, 0), color=c)
         k.lathe([(.168, h - .36), (.168, h - .2)], 11, m=move(x, 0, 0), color=d)
@@ -1115,7 +1115,7 @@ def fest_balloon():
     n = 18
     prof = [(.26, .95), (.62, 1.35), (1.16, 2.05), (1.42, 2.8), (1.3, 3.5), (.85, 4.02), (.35, 4.25), (.001, 4.3)]
     for i in range(n):
-        c = ("ee3b3b", "ffc21c", "ff86c3", "8a35d6", "1e9bf5", "12a06e")[i // 1 % 6]
+        c = ("e0323c", "ffc933", "ff8a2b", "7d48dc", "2b8ef0", "23a35a")[i // 1 % 6]
         for (r0, y0), (r1, y1) in zip(prof, prof[1:]):
             q = [(math.sin(a) * r, y, math.cos(a) * r) for r, y in ((r0, y0), (r1, y1)) for a in (math.tau * i / n, math.tau * (i + 1) / n)]
             if r1 < .01:
@@ -1137,7 +1137,7 @@ def wheel_legs():
         for s in (-1, 1):
             k.capsule((1.25 * s, 0, z * 1.5), (0, 3.0, z), .11, .08, sides=7, cuts=1, color=CREAM)
     k.capsule((0, 3.0, -.62), (0, 3.0, .62), .2, sides=10, cuts=1, color=GOLD)
-    slab(k, 3.3, 1.9, 0, .22, .3, .06, color="7c4be0")
+    slab(k, 3.3, 1.9, 0, .22, .3, .06, color="2f4470")
     return k
 
 
@@ -1147,7 +1147,7 @@ def wheel_ring():
     for z in (-.34, .34):
         for i in range(24):
             p, q = ((math.cos(math.tau * j / 24) * 2.35, math.sin(math.tau * j / 24) * 2.35, z) for j in (i, i + 1))
-            k.capsule(p, q, .075, sides=6, cuts=1, color="ff86c3")
+            k.capsule(p, q, .075, sides=6, cuts=1, color="ff8a2b")
         for i in range(n):
             a = math.tau * i / n
             k.capsule((0, 0, z), (math.cos(a) * 2.35, math.sin(a) * 2.35, z), .045, sides=5, cuts=1, color=CREAM)
@@ -1178,12 +1178,12 @@ def fest_gold():
     for i in range(7):
         a = math.tau * i / 7
         k.capsule((math.sin(a) * .42, .15, math.cos(a) * .42), (math.sin(a) * .55, .62, math.cos(a) * .55), .13, .04, sides=6, cuts=1, m=m, color=GOLD)
-        k.ball((math.sin(a) * .56, .7, math.cos(a) * .56), .085, 7, 5, m=m, color=("ee3b3b", "1e9bf5")[i % 2])
+        k.ball((math.sin(a) * .56, .7, math.cos(a) * .56), .085, 7, 5, m=m, color=("e0323c", "2b8ef0")[i % 2])
     slab(k, 8.9, 2.4, .6, .78, .45, .06, n=4, color=GOLD)
     # Twee gouden beren naast het podium.
     for s in (-1, 1):
         b = move(3.5 * s, .8, .55) @ size(.62)
-        k.lathe([(.55, 0), (.55, .25), (.45, .3)], 14, m=b, color="7c4be0")
+        k.lathe([(.55, 0), (.55, .25), (.45, .3)], 14, m=b, color="2f4470")
         k.ball((0, .85, 0), (.45, .55, .4), 12, 8, m=b, color=GOLD)
         k.ball((0, 1.65, .05), .46, 12, 8, m=b, color=GOLD)
         for t in (-1, 1):
@@ -1196,8 +1196,8 @@ def fest_gold():
 def fest_carousel():
     """Voet van de draaimolen."""
     k = Model()
-    k.lathe([(1.25, 0), (1.28, .1), (1.2, .22), (.001, .24)], 26, color="7c4be0")
-    k.lathe([(1.13, .23), (1.13, .26), (.001, .27)], 26, color="ffd9ec")
+    k.lathe([(1.25, 0), (1.28, .1), (1.2, .22), (.001, .24)], 26, color="2f4470")
+    k.lathe([(1.13, .23), (1.13, .26), (.001, .27)], 26, color="e6dcc4")
     for i in range(12):
         a = math.tau * i / 12
         k.ball((math.sin(a) * 1.25, .12, math.cos(a) * 1.25), .07, 7, 5, color=GOLD, mat=LAMP)
@@ -1211,7 +1211,7 @@ def carousel_top():
     n = 12
     for i in range(n):
         t = [math.tau * (i + j) / n for j in (0, 1)]
-        c = "ff4f86" if i % 2 else CREAM
+        c = "e0453a" if i % 2 else CREAM
         ring = [[(math.sin(a) * r, y, math.cos(a) * r) for a in t] for r, y in ((1.36, 1.72), (1.36, 1.92), (.85, 2.3), (.07, 2.72))]
         for p, q in zip(ring, ring[1:]):
             k.add([p[0], p[1], q[1], q[0]], [(0, 1, 2, 3)], color=c)
@@ -1236,7 +1236,7 @@ def carousel_top():
 
 
 # Zelfde baan als COASTER in game/festival.gd.
-COASTER = [(-7.6, 2.6), (-6.6, 4.6), (-5.0, 7.4), (-3.4, 5.6), (-1.9, 4.6), (-.2, 6.6), (1.6, 8.4), (3.4, 6.4), (5.0, 4.6), (6.4, 6.0), (7.6, 3.0)]
+COASTER = [(-7.4, .3), (-6.5, 4.0), (-5.0, 7.4), (-3.4, 5.6), (-1.9, 4.6), (-.2, 6.6), (1.6, 8.4), (3.4, 6.4), (5.0, 4.6), (6.4, 5.4), (7.4, .3)]
 
 
 def fest_coaster():
@@ -1250,7 +1250,7 @@ def fest_coaster():
     pts = [at((len(COASTER) - 1) * i / n) for i in range(n + 1)]
     for z in (-.28, .28):
         for p, q in zip(pts, pts[1:]):
-            k.capsule((*p, z), (*q, z), .13, sides=6, cuts=1, color="ff4f86")
+            k.capsule((*p, z), (*q, z), .13, sides=6, cuts=1, color="e0453a")
     for i in range(0, n + 1, 2):
         k.capsule((*pts[i], -.28), (*pts[i], .28), .05, sides=5, cuts=1, color=CREAM)
     for i in range(3, n, 6):
@@ -1264,13 +1264,13 @@ def coaster_icon():
     pts = [(math.cos(math.radians(a)) * 2.0, math.sin(math.radians(a)) * 1.5) for a in range(0, 181, 12)]
     for z in (-.3, .3):
         for p, q in zip(pts, pts[1:]):
-            k.capsule((*p, z), (*q, z), .1, sides=9, cuts=1, color="ff4f86")
+            k.capsule((*p, z), (*q, z), .1, sides=9, cuts=1, color="e0453a")
     for p in pts[::2]:
         k.capsule((*p, -.3), (*p, .3), .06, sides=6, cuts=1, color=CREAM)
     for i in (2, 5, 7, 10, 13):
         for z in (-.3, .3):
             k.capsule((pts[i][0], -.5, z), (*pts[i], z), .06, sides=6, cuts=1, color=CREAM)
-    for a, c in ((122, "1e9bf5"), (92, "ffc21c"), (62, "12a06e")):
+    for a, c in ((122, "2b8ef0"), (92, "ffc933"), (62, "23a35a")):
         t = math.radians(a)
         merge(k, paint(coaster_car(), c), move(math.cos(t) * 2.0, math.sin(t) * 1.5, 0) @ rot(z=a - 90) @ size(.95))
     return k
@@ -1289,19 +1289,19 @@ def coaster_car():
 
 def fest_castle():
     k = Model()
-    wall, roof = "ffe3f0", "8a4be0"
+    wall, roof = "d9cdb8", "2f5f94"
     k.box((0, 1.7, 0), (3.2, 3.4, 1.4), .12, 2, color=wall)
     for i in range(5):
         k.box(((i - 2) * .7, 3.5, .5), (.42, .42, .3), .06, 1, color=wall)
     for x, h, r, z in ((-1.9, 4.6, .72, .2), (1.9, 4.6, .72, .2), (0, 6.2, .85, -.4), (-1.0, 5.3, .45, -.3), (1.0, 5.3, .45, -.3)):
         m = move(x, 0, z)
         k.lathe([(r, 0), (r, h - .3), (r * 1.22, h - .1), (r * 1.22, h + .12), (r, h + .14)], 16, m=m, color=wall)
-        k.lathe([(r * 1.3, h + .1), (r * .6, h + r * 1.5), (.001, h + r * 2.9)], 16, m=m, color=roof if x else "ff4f86")
+        k.lathe([(r * 1.3, h + .1), (r * .6, h + r * 1.5), (.001, h + r * 2.9)], 16, m=m, color=roof if x else "e0453a")
         k.capsule((0, h + r * 2.8, 0), (0, h + r * 2.8 + .6, 0), .035, sides=5, cuts=1, m=m, color=CREAM)
         k.add([(0, h + r * 2.8 + .6, 0), (0, h + r * 2.8 + .2, 0), (.55, h + r * 2.8 + .4, 0)], [(0, 1, 2)], m=m, color=GOLD)
         k.ball((0, h - .9, r * .98), (r * .2, r * .32, .06), 9, 6, m=m, color=GOLD, mat=LAMP)
     k.puffy([(-.6, .1), (.6, .1), (.6, 1.1), (.42, 1.55), (0, 1.75), (-.42, 1.55), (-.6, 1.1)], .04, .06, m=move(0, 0, .72), seg=2, color="7a4a2e")
-    k.symbol(0, .03, .07, move(0, 2.5, .74) @ size(.42), seg=2, color="ff4f86")
+    k.symbol(0, .03, .07, move(0, 2.5, .74) @ size(.42), seg=2, color="e0453a")
     return k
 
 
@@ -1316,15 +1316,15 @@ def fest_zeppelin():
             q = [(math.sin(a) * r, y, math.cos(a) * r) for r, y in ((r0, y0), (r1, y1)) for a in (math.tau * i / n, math.tau * (i + 1) / n)]
             k.add([q[0], q[1], q[3], q[2]], [(0, 1, 2, 3)], m=m, color=c)
     for a in range(4):
-        k.puffy([(-2.75, .25), (-1.75, .72), (-1.9, 1.25), (-2.7, 1.3)], .03, .04, m=rot(x=90 * a), seg=1, color="ff4f86")
-    slab(k, 1.5, .55, -1.55, -1.12, .2, .08, color="7c4be0")
+        k.puffy([(-2.75, .25), (-1.75, .72), (-1.9, 1.25), (-2.7, 1.3)], .03, .04, m=rot(x=90 * a), seg=1, color="e0453a")
+    slab(k, 1.5, .55, -1.55, -1.12, .2, .08, color="2f4470")
     for i in range(4):
         k.ball(((i - 1.5) * .34, -1.33, .29), (.1, .1, .04), 8, 5, color="ffe9a8", mat=LAMP)
-    k.symbol(2, .05, .1, move(.1, 0, 1.12) @ size(.62), seg=2, color="ff4f86")
+    k.symbol(2, .05, .1, move(.1, 0, 1.12) @ size(.62), seg=2, color="e0453a")
     return k
 
 
-FEST = [("fest_lights", fest_lights), ("fest_ice", lambda: stall("ff86c3", CREAM, icecream)), ("fest_popcorn", lambda: stall("1e9bf5", CREAM, popcorn)),
+FEST = [("fest_lights", fest_lights), ("fest_ice", lambda: stall("ff8a2b", CREAM, icecream)), ("fest_popcorn", lambda: stall("2b8ef0", CREAM, popcorn)),
         ("fest_balloons", fest_balloons), ("fest_rockets", fest_rockets), ("fest_balloon", fest_balloon),
         ("fest_legs", wheel_legs), ("fest_ring", wheel_ring), ("fest_cabin", wheel_cabin), ("fest_gold", fest_gold),
         ("fest_carousel", fest_carousel), ("fest_horses", carousel_top), ("fest_coaster", fest_coaster), ("fest_car", coaster_car),
@@ -1377,7 +1377,7 @@ def fest_icons():
             for i, (p, q) in enumerate(zip(pts, pts[1:])):
                 k.capsule(p, q, .05, sides=6, cuts=1, color=INK)
             for i, p in enumerate(pts):
-                k.ball(p - Vector((0, .26, 0)), (.21, .26, .21), 12, 8, color=("ffd23a", "ff86c3", "5ab4ff")[(i + row) % 3])
+                k.ball(p - Vector((0, .26, 0)), (.21, .26, .21), 12, 8, color=("ffd23a", "ff8a2b", "5ab4ff")[(i + row) % 3])
         return k
 
     def crown():
@@ -1386,7 +1386,7 @@ def fest_icons():
         for i in range(7):
             a = math.tau * (i + .5) / 7
             k.capsule((math.sin(a) * .86, .3, math.cos(a) * .86), (math.sin(a) * 1.12, 1.25, math.cos(a) * 1.12), .27, .07, sides=9, cuts=1, color=GOLD)
-            k.ball((math.sin(a) * 1.14, 1.42, math.cos(a) * 1.14), .17, 9, 6, color=("ee3b3b", "1e9bf5")[i % 2])
+            k.ball((math.sin(a) * 1.14, 1.42, math.cos(a) * 1.14), .17, 9, 6, color=("e0323c", "2b8ef0")[i % 2])
         return k
     makes = [lamps, FEST[1][1], FEST[2][1], fest_balloons, fest_rockets, fest_balloon, whole_wheel, crown,
              lambda: merge(fest_carousel(), carousel_top()), coaster_icon, fest_castle, fest_zeppelin]
@@ -1494,9 +1494,9 @@ def flat_coin(k, x, y, z, s=.5, turn=0, lean=0):
 
 def chest(k, m=None, full=True):
     m = m or Matrix()
-    slab(k, 1.9, 1.2, 0, .85, .14, .07, m=m, color="8a4be0")
+    slab(k, 1.9, 1.2, 0, .85, .14, .07, m=m, color="2f5f94")
     lid = m @ move(0, .85, -.55) @ rot(x=-68)
-    slab(k, 1.96, 1.24, 0, .42, .16, .1, m=lid @ move(0, 0, .58), color="a065f0")
+    slab(k, 1.96, 1.24, 0, .42, .16, .1, m=lid @ move(0, 0, .58), color="3d78b5")
     for x in (-.62, .62):
         k.box((x, .43, .0), (.2, .9, 1.26), .04, 2, m=m, color=GOLD)
         k.box((x, .22, .58), (.2, .5, 1.28), .04, 2, m=lid, color=GOLD)
@@ -1512,22 +1512,22 @@ def chest(k, m=None, full=True):
 
 def mic(k, m=None):
     m = m or Matrix()
-    k.capsule((0, -.85, 0), (0, .12, 0), .15, .24, sides=18, m=m, color="4a3a78")
+    k.capsule((0, -.85, 0), (0, .12, 0), .15, .24, sides=18, m=m, color="262d3d")
     k.lathe([(.27, .1), (.34, .16), (.34, .27), (.29, .32)], 22, m=m, color=GOLD)
     k.ball((0, .56, 0), .4, 22, 14, m=m, color="dfe3f5")
     k.lathe([(.405, .5), (.42, .56), (.405, .62)], 24, m=m, color="aab0d0")
-    k.ball((0, -.3, .19), (.06, .1, .05), 9, 6, m=m, color="ff4f86")
+    k.ball((0, -.3, .19), (.06, .1, .05), 9, 6, m=m, color="e0453a")
     return k
 
 
 def clock(k, sad=False):
     m = rot(x=90)
-    k.lathe([(.7, -.2), (.96, -.16), (1.0, 0), (.96, .16), (.84, .22), (.78, .13), (.001, .12)], 40, m=m, color="ff4f86" if sad else GOLD)
+    k.lathe([(.7, -.2), (.96, -.16), (1.0, 0), (.96, .16), (.84, .22), (.78, .13), (.001, .12)], 40, m=m, color="e0453a" if sad else GOLD)
     k.lathe([(.78, .12), (.78, .14), (.001, .15)], 36, m=m, color=CREAM)
     if not sad:
         k.capsule((0, 1.0, 0), (0, 1.16, 0), .14, sides=12, cuts=1, color=GOLD)
         for s in (-1, 1):
-            tube(k, [(.22 * s, -.3, .2), (.22 * s, .3, .2)], .13, color="1e9bf5")
+            tube(k, [(.22 * s, -.3, .2), (.22 * s, .3, .2)], .13, color="2b8ef0")
         return k
     for s in (-1, 1):
         k.ball((.62 * s, .98, 0), (.34, .28, .28), 16, 10, m=rot(z=0), color=GOLD)
@@ -1535,7 +1535,7 @@ def clock(k, sad=False):
         k.ball((.27 * s, .1, .2), (.1, .14, .06), 12, 8, color=INK)
         k.ball((.24 * s, .15, .26), .035, 8, 5, color=WHITE)
         tube(k, [(.42 * s, .32, .2), (.2 * s, .42, .2)], .04, color=INK)
-        k.ball((.46 * s, -.12, .17), (.11, .07, .04), 10, 6, color="ff9e97")
+        k.ball((.46 * s, -.12, .17), (.11, .07, .04), 10, 6, color="f0a08a")
     tube(k, [(x, y, .2) for x, y in arc(0, -.5, .24, 35, 145, 10)], .05, color=INK)
     k.ball((.34, -.12, .24), (.06, .1, .05), 10, 6, color="5ab4ff")
     k.capsule((0, 1.0, 0), (0, 1.2, 0), .08, sides=10, cuts=1, color=GOLD)
@@ -1554,8 +1554,8 @@ def happy_star(k):
 
 def gift(k, m=None):
     m = m or Matrix()
-    k.box((0, .5, 0), (1.5, 1.0, 1.2), .08, 3, m=m, color="ff4f86")
-    k.box((0, 1.14, 0), (1.7, .36, 1.4), .08, 3, m=m, color="ff7bab")
+    k.box((0, .5, 0), (1.5, 1.0, 1.2), .08, 3, m=m, color="e0453a")
+    k.box((0, 1.14, 0), (1.7, .36, 1.4), .08, 3, m=m, color="f0685a")
     k.box((0, .52, 0), (.3, 1.04, 1.24), .03, 1, m=m, color=GOLD)
     k.box((0, 1.15, 0), (.32, .4, 1.44), .04, 1, m=m, color=GOLD)
     for s in (-1, 1):
@@ -1570,8 +1570,8 @@ def royal_crown(k, m=None):
     for i in range(7):
         a = math.tau * (i + .5) / 7
         k.capsule((math.sin(a) * .86, .3, math.cos(a) * .86), (math.sin(a) * 1.1, 1.2, math.cos(a) * 1.1), .27, .08, sides=12, cuts=2, m=m, color=GOLD)
-        k.ball((math.sin(a) * 1.13, 1.38, math.cos(a) * 1.13), .16, 12, 8, m=m, color=("ee3b3b", "1e9bf5")[i % 2])
-        k.ball((math.sin(a) * .98, .22, math.cos(a) * .98), .1, 10, 6, m=m, color=("1e9bf5", "ee3b3b")[i % 2])
+        k.ball((math.sin(a) * 1.13, 1.38, math.cos(a) * 1.13), .16, 12, 8, m=m, color=("e0323c", "2b8ef0")[i % 2])
+        k.ball((math.sin(a) * .98, .22, math.cos(a) * .98), .1, 10, 6, m=m, color=("2b8ef0", "e0323c")[i % 2])
     return k
 
 
@@ -1580,7 +1580,7 @@ def colored(name):
     if name == "coin":
         return coin(k, rot(y=-22, x=8))
     if name == "heart":
-        k.symbol(0, .2, .22, Matrix(), seg=8, color="ff3352")
+        k.symbol(0, .2, .22, Matrix(), seg=8, color="e0323c")
         return k
     if name == "gift":
         return gift(k, rot(x=16) @ rot(y=-24))
@@ -1594,7 +1594,7 @@ def colored(name):
         k.capsule((0, -.2, .24), (0, -.4, .24), .055, sides=8, cuts=1, color=INK)
         return k
     if name in ("film", "noads"):
-        k.box((0, 0, 0), (1.5, 1.08, .28), .13, 4, color="ff4f86")
+        k.box((0, 0, 0), (1.5, 1.08, .28), .13, 4, color="e0453a")
         k.puffy([(-.16, -.24), (.26, 0), (-.16, .24)], .04, .08, m=move(0, 0, .16), seg=4, color=WHITE)
         if name == "noads":
             tube(k, [(-.72, -.62, .36), (.72, .62, .36)], .17, color=WHITE)
@@ -1605,24 +1605,24 @@ def colored(name):
     if name == "clock":
         return clock(k)
     if name == "surf":
-        merge(k, paint(cheer(person(0), 1.9), "ffc21c", "ffd9b8", "6b4030"), rot(z=-18))
+        merge(k, paint(cheer(person(0), 1.9), "ffc933", "ffd9b8", "6b4030"), rot(z=-18))
         return k
     if name == "mic":
         return mic(k, rot(z=-38))
     if name == "shop":
-        return merge(k, stall("ff4f86", CREAM, lambda q, m: coin(q, m @ move(0, .42, 0) @ size(.5))), rot(x=8) @ rot(y=-14))
+        return merge(k, stall("e0453a", CREAM, lambda q, m: coin(q, m @ move(0, .42, 0) @ size(.5))), rot(x=8) @ rot(y=-14))
     if name == "trophy":
         k.lathe([(.12, -.45), (.3, -.25), (.6, .1), (.68, .7), (.74, .78), (.66, .8), (.58, .6), (.001, .5)], 32, color=GOLD)
         k.lathe([(.46, -1.0), (.46, -.82), (.16, -.72), (.12, -.4)], 28, color=GOLD)
-        k.box((0, -1.1, 0), (1.15, .3, 1.0), .07, 3, color="7c4be0")
+        k.box((0, -1.1, 0), (1.15, .3, 1.0), .07, 3, color="2f4470")
         for s in (-1, 1):
             tube(k, [(s * x, y) for x, y in arc(.68, .34, .3, -100, 100, 14)], .09, color=GOLD)
-        k.symbol(2, .02, .07, move(0, .3, .62) @ rot(x=14) @ size(.32), seg=4, color="ff4f86")
+        k.symbol(2, .02, .07, move(0, .3, .62) @ rot(x=14) @ size(.32), seg=4, color="e0453a")
         return k
     if name == "stage":
         return merge(merge(k, main_stage()), dj(), move(0, .78, -.2) @ size(1.3))
     if name == "cards":
-        for i, c in ((-1, "1e9bf5"), (1, "ff9d2e"), (0, "ff4f86")):
+        for i, c in ((-1, "2b8ef0"), (1, "ff9d2e"), (0, "e0453a")):
             m = move(.42 * i, -.08 * abs(i), -.14 * abs(i)) @ rot(z=-14 * i)
             k.box((0, 0, 0), (1.05, 1.5, .12), .05, 3, m=m, color=WHITE)
             k.box((0, 0, .05), (.86, 1.3, .08), .03, 2, m=m, color=c)
@@ -1645,7 +1645,7 @@ def colored(name):
     if name.startswith("medal"):
         c, c2 = {"1": (GOLD, "fff0b0"), "2": ("c3cbe2", "eef1fb"), "3": ("d98a52", "f3c094")}[name[-1]]
         for s in (-1, 1):
-            k.box((.3 * s, .95, -.1), (.42, 1.1, .08), .03, 1, m=move(0, 0, 0) @ rot(z=-14 * s), color="7c4be0" if s < 0 else "ff4f86")
+            k.box((.3 * s, .95, -.1), (.42, 1.1, .08), .03, 1, m=move(0, 0, 0) @ rot(z=-14 * s), color="2f4470" if s < 0 else "e0453a")
         return coin(k, None, c, c2, star=False)
     return k
 
@@ -1658,12 +1658,12 @@ def bundle(name):
     if name == "sadclock":
         return clock(k, True)
     if name == "bigheart":
-        k.symbol(0, .2, .22, Matrix(), seg=8, color="ff3352")
+        k.symbol(0, .2, .22, Matrix(), seg=8, color="e0323c")
         for s in (-1, 1):
-            k.ball((.24 * s, .12, .44), (.08, .11, .05), 12, 8, color="5a0f2a")
+            k.ball((.24 * s, .12, .44), (.08, .11, .05), 12, 8, color="4a1416")
             k.ball((.22 * s, .165, .485), .03, 8, 5, color=WHITE)
-            k.ball((.44 * s, -.03, .4), (.09, .055, .04), 10, 6, color="ff8fa0")
-        return tube(k, [(x, y, .47) for x, y in arc(0, .03, .14, 205, 335, 10)], .032, color="5a0f2a")
+            k.ball((.44 * s, -.03, .4), (.09, .055, .04), 10, 6, color="f07a6a")
+        return tube(k, [(x, y, .47) for x, y in arc(0, .03, .14, 205, 335, 10)], .032, color="4a1416")
     t = Model()
     if name == "starter":
         gift(t, move(-.35, 0, 0) @ rot(y=-18))
@@ -1706,13 +1706,13 @@ def avatar(n):
     if extra == 0:
         tube(k, [(x, y, .05) for x, y in arc(0, .02, .43, 5, 175, 16)], .04, color=INK)
         for s in (-1, 1):
-            k.ball((.38 * s, -.02, .05), (.1, .15, .14), 12, 8, color="ff4f86" if i % 2 else GOLD)
+            k.ball((.38 * s, -.02, .05), (.1, .15, .14), 12, 8, color="e0453a" if i % 2 else GOLD)
     elif extra == 1:
         for s in (-1, 1):
-            k.ball((.125 * s, .0, .28), (.115, .095, .05), 14, 8, color="1d1430")
+            k.ball((.125 * s, .0, .28), (.115, .095, .05), 14, 8, color="14161f")
             k.ball((.09 * s, .035, .325), (.03, .02, .01), 6, 4, color=WHITE)
-            tube(k, [(.22 * s, .02, .25), (.32 * s, .02, .05)], .018, color="1d1430")
-        tube(k, [(-.05, .02, .31), (.05, .02, .31)], .018, color="1d1430")
+            tube(k, [(.22 * s, .02, .25), (.32 * s, .02, .05)], .018, color="14161f")
+        tube(k, [(-.05, .02, .31), (.05, .02, .31)], .018, color="14161f")
     elif extra == 2:
         for j in range(6):
             a = math.radians(38 + 24 * j)

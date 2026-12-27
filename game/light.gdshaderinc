@@ -6,7 +6,7 @@ vec3 lit(vec3 base, vec3 normal, float ao, float gloss) {
 	vec3 n = normalize(normal);
 	vec4 l = texture(light, vec2(n.x, -n.y) * 0.475 + 0.5);
 	vec3 col = base * (l.rgb * 1.8 - 0.46);
-	col *= mix(vec3(0.5, 0.34, 0.58), vec3(1.0), ao);
+	col *= mix(vec3(0.4, 0.42, 0.55), vec3(1.0), ao);
 	float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
 	col += (base * 0.5 + 0.12) * rim * 0.45 * ao;
 	return col + l.a * gloss;

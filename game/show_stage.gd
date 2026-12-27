@@ -25,7 +25,7 @@ func _ready() -> void:
 		b.mesh = shape
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://game/beam.gdshader")
-		m.set_shader_parameter("tint", [Color("ffe27a"), Color("ff9ed6"), Color("9fd0ff"), Color("ffe27a")][i])
+		m.set_shader_parameter("tint", [Color("ffe27a"), Color("ff9a45"), Color("9fd0ff"), Color("ffe27a")][i])
 		b.material_override = m
 		b.position = Vector3([-3.3, -1.5, 1.5, 3.3][i], [2.9, 3.9, 3.9, 2.9][i], -.3)
 		add_child(b)

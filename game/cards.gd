@@ -4,7 +4,7 @@ extends RefCounted
 ## Ze zijn niet te koop.
 
 const PER_SET := 6
-const SETS := [["DJs", Color("7b4fe0")], ["Summer", Color("f59a23")], ["Rock", Color("e2455f")], ["Royal", Color("1f9fd8")]]
+const SETS := [["DJs", Color("3d5a94")], ["Summer", Color("f08a1c")], ["Rock", Color("d1433f")], ["Royal", Color("2684c9")]]
 const SET_COINS := 50
 const DOUBLE := 2                        # munten voor een kaart die je al hebt
 

@@ -20,8 +20,8 @@ const ITEMS := [
 const PER_WIN := 1                       # extra munten per attractie bij elk nieuw level
 const BURSTS := 3
 # Zelfde baan als COASTER in art/build_art.py.
-const COASTER: Array[Vector2] = [Vector2(-7.6, 2.6), Vector2(-6.6, 4.6), Vector2(-5.0, 7.4), Vector2(-3.4, 5.6), Vector2(-1.9, 4.6), Vector2(-.2, 6.6),
-	Vector2(1.6, 8.4), Vector2(3.4, 6.4), Vector2(5.0, 4.6), Vector2(6.4, 6.0), Vector2(7.6, 3.0)]
+const COASTER: Array[Vector2] = [Vector2(-7.4, .3), Vector2(-6.5, 4.0), Vector2(-5.0, 7.4), Vector2(-3.4, 5.6), Vector2(-1.9, 4.6), Vector2(-.2, 6.6),
+	Vector2(1.6, 8.4), Vector2(3.4, 6.4), Vector2(5.0, 4.6), Vector2(6.4, 5.4), Vector2(7.4, .3)]
 
 var built := {}
 var lively := false                      # in beeld: vuurwerk mag
@@ -225,5 +225,5 @@ func _process(delta: float) -> void:
 		var p := _shots[_shot]
 		_shot = (_shot + 1) % BURSTS
 		p.position = Vector3(randf_range(-4.2, 4.2), randf_range(4.8, 6.6), -40)
-		p.color = [Color("ffd23a"), Color("ff5fa8"), Color("fff8ea"), Color("ff5a4a"), Color("8a4bff")].pick_random()
+		p.color = [Color("ffd23a"), Color("ff8a2b"), Color("fff8ea"), Color("ff5a4a"), Color("4f9cf0")].pick_random()
 		p.restart()

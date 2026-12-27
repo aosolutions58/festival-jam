@@ -8,7 +8,7 @@ const EDGE := Vector2(Rules.W * C / 2, Rules.H * C / 2)
 const WALL := .19                        # hart van de muur, vanaf de rand van het veld
 const RING := Vector2(5.0, 6.35)         # hart van de rondweg, gelijk aan art/build_art.py
 const PULL := 1.0                        # zo dichtbij (in vakken) zuigt een poort zijn kleur aan
-const CLOCK := Color("4b3a86")
+const CLOCK := Color("26324f")
 
 var board: Board
 var rules: Rules
@@ -80,11 +80,11 @@ func _locks() -> bool:
 
 
 func _build_floor() -> void:
-	var k := MeshKit.new().use(MeshKit.Mat.FIXED, Color("b3a9de"))
+	var k := MeshKit.new().use(MeshKit.Mat.FIXED, Color("2c3753"))
 	k.prism(Palette.round_rect(EDGE.x * 2 + .3, EDGE.y * 2 + .3, .1), .08, .01, MeshKit.flat())
 	for x in Rules.W:
 		for y in Rules.H:
-			k.use(MeshKit.Mat.FIXED, Color("bdb7e2") if (x + y) % 2 else Color("c5c0e7")).prism(
+			k.use(MeshKit.Mat.FIXED, Color("3b4869") if (x + y) % 2 else Color("435175")).prism(
 				Palette.round_rect(C - .07, C - .07, .18), .02, .008, MeshKit.flat(_world(Vector2(x, y)) - Vector3(0, .02, 0)))
 	for w: Vector2i in rules.walls:
 		var box := MeshInstance3D.new()
@@ -93,7 +93,7 @@ func _build_floor() -> void:
 		box.position = _world(Vector2(w))
 		add_child(box)
 	# Muur rondom, met openingen bij de poorten.
-	k.use(MeshKit.Mat.FIXED, Color("9a8ad9"))
+	k.use(MeshKit.Mat.FIXED, Color("6b7ba3"))
 	for side in 4:
 		var long := side % 2 == 0
 		var cells := Rules.W if long else Rules.H
@@ -549,7 +549,7 @@ func clock_text() -> String:
 
 func clock_color() -> Color:
 	if frozen > 0.0:
-		return Color("1f9fd8")
+		return Color("2684c9")
 	return CLOCK.lerp(Palette.DANGER, .5 + .5 * sin(board.now * 8.0)) if _left < 10.0 else CLOCK
 
 

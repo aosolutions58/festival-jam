@@ -3,12 +3,12 @@ extends RefCounted
 ## Kleuren en een paar vormen (de ster in knoppen). De kleuren verschillen ook in helderheid.
 
 const KINDS: Array[Color] = [
-	Color("ee3b3b"),  # R  hart
-	Color("1e9bf5"),  # B  vierkant
-	Color("ffc21c"),  # Y  ster
-	Color("12a06e"),  # G  driehoek
-	Color("8a35d6"),  # P  cirkel
-	Color("ff86c3"),  # K  ruit
+	Color("e0323c"),  # R  hart
+	Color("2b8ef0"),  # B  vierkant
+	Color("ffc933"),  # Y  ster
+	Color("23a35a"),  # G  driehoek
+	Color("7d48dc"),  # P  cirkel
+	Color("ff8a2b"),  # K  ruit
 ]
 const SKIN: Array[Color] = [
 	Color("ffd9b8"), Color("f2bd92"), Color("d79a6b"), Color("a86d45"), Color("7a4a2e"),
@@ -16,10 +16,10 @@ const SKIN: Array[Color] = [
 const HAIR: Array[Color] = [
 	Color("3b2a3a"), Color("6b4030"), Color("a8623a"), Color("e3b04f"), Color("54365e"),
 ]
-const INK := Color("3a2b57")
-const CREAM := Color("fff8ea")
-const DANGER := Color("ff4a3d")
-const GOOD := Color("22b573")
+const INK := Color("1f2a44")
+const CREAM := Color("f8f4ea")
+const DANGER := Color("e23b34")
+const GOOD := Color("25a862")
 
 
 ## Vormomtrek met straal ~1, gebruikt in 3D en in de interface.

@@ -8,7 +8,7 @@ const NAMES := ["TAB_SHOP", "TAB_RANKING", "TAB_HOME", "TAB_CARDS", "TAB_FESTIVA
 const PICTURES := ["shop", "trophy", "stage", "cards", "wheel"]
 const BAR := 190.0
 const TOP := 150.0
-const BLUE := Color("5b46d8")
+const BLUE := Color("2b3d66")
 
 var hud: Hud
 var frame := Control.new()
@@ -89,7 +89,7 @@ func arrange(screen: Vector2, top: float, low: float) -> void:
 
 func update(level: int, reached: int, done: int, place: int, who: int) -> void:
 	_play.text = tr("LEVEL") % level
-	_play.color = [Palette.GOOD, Color("f0642e"), Color("d92f5f")][Wallet.hard(level)]
+	_play.color = [Palette.GOOD, Color("ee7a1e"), Color("c9302c")][Wallet.hard(level)]
 	_part = done % Wallet.GIFT_EVERY
 	_level = reached
 	_place = place
@@ -154,9 +154,9 @@ func _on_bar(e: InputEvent) -> void:
 func _draw_me() -> void:
 	hud._box(_face, Rect2(5, 9, 140, 136), BLUE.darkened(.4), 40)
 	Ui.box(_face, Rect2(5, 0, 140, 136), BLUE.lightened(.1), 40, Ui.Shape.BUTTON)
-	Ui.box(_face, Rect2(16, 11, 118, 114), Color("ffd9ec"), 32, Ui.Shape.WELL)
+	Ui.box(_face, Rect2(16, 11, 118, 114), Color("b9d3e6"), 32, Ui.Shape.WELL)
 	hud.pages.face(_face, Vector2(75, 64), _who, 1.15)
-	Ui.box(_face, Rect2(32, 110, 86, 50), Color("ffc21c"), 25, Ui.Shape.BUTTON)
+	Ui.box(_face, Rect2(32, 110, 86, 50), Color("ffc02e"), 25, Ui.Shape.BUTTON)
 	hud._text(_face, Vector2(75, 134), str(_level), 40, Palette.INK)
 
 
@@ -165,9 +165,9 @@ func _draw_gift() -> void:
 	Ui.shadow(_gift, Rect2(Vector2.ZERO, _gift.size), 48, .2, 8)
 	hud._box(_gift, Rect2(Vector2(0, 7), _gift.size), Palette.CREAM.darkened(.25), 48)
 	Ui.box(_gift, Rect2(Vector2.ZERO, _gift.size), Palette.CREAM, 48, Ui.Shape.BUTTON)
-	Ui.box(_gift, Rect2(30, 28, 430, 40), Color("d9c39d"), 20, Ui.Shape.WELL)
+	Ui.box(_gift, Rect2(30, 28, 430, 40), Color("cfc7b4"), 20, Ui.Shape.WELL)
 	if _part > 0:
-		Ui.box(_gift, Rect2(30, 28, maxf(40, 430.0 * _part / Wallet.GIFT_EVERY), 40), Color("ffc21c"), 20, Ui.Shape.BUTTON)
+		Ui.box(_gift, Rect2(30, 28, maxf(40, 430.0 * _part / Wallet.GIFT_EVERY), 40), Color("ffc02e"), 20, Ui.Shape.BUTTON)
 	hud._text(_gift, Vector2(535, 48), "%d/%d" % [_part, Wallet.GIFT_EVERY], 44, Palette.INK)
 	Ui.icon(_gift, "gift", Vector2(638, 36), 128)
 

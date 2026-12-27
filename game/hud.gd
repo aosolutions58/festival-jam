@@ -19,7 +19,7 @@ signal begin(level_id: int, picks: Array)
 signal buy(id: String)
 signal film_seen(kind: int)              # -1 = extra tijd, -2 = tussen levels, -3 = gratis munten, -4 = leven, -5 = winst verdubbelen
 
-const BOOST: Array = [[JuicyButton.Icon.PAUSE, Color("1f9fd8")], [JuicyButton.Icon.SURF, Color("e8527f")], [JuicyButton.Icon.ARTIST, Color("6a3fc4")]]
+const BOOST: Array = [[JuicyButton.Icon.PAUSE, Color("2684c9")], [JuicyButton.Icon.SURF, Color("ee7a1e")], [JuicyButton.Icon.ARTIST, Color("4a55b8")]]
 
 var _root := Control.new()
 var _top := Control.new()
@@ -207,7 +207,7 @@ func _draw_bar() -> void:
 	Ui.box(_bar, line, Color(Palette.INK, .5), 8, Ui.Shape.WELL)
 	if _bar_value > .001:
 		line.size.x = maxf(16, line.size.x * _bar_value)
-		Ui.box(_bar, line, Color("ffc21c"), 8, Ui.Shape.BUTTON)
+		Ui.box(_bar, line, Color("ffc02e"), 8, Ui.Shape.BUTTON)
 
 
 func _star(on: CanvasItem, at: Vector2, r: float) -> void:
@@ -355,7 +355,7 @@ func show_win(coins: int, place: int, before: int, card: Array, double: bool) ->
 		flip.tween_property(art, "scale:x", 1.0, .28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var b := _button(panel, Vector2(210 if double else 400, 180), Vector2(465 if double else 260, 660), Palette.GOOD, JuicyButton.Icon.NEXT)
 	if double:
-		var film := _button(panel, Vector2(210, 180), Vector2(235, 660), Color("ffc21c"), JuicyButton.Icon.NONE, "x2")
+		var film := _button(panel, Vector2(210, 180), Vector2(235, 660), Color("ffc02e"), JuicyButton.Icon.NONE, "x2")
 		film.sub = "film"
 		film.pressed.connect(_play_film.bind(-5))
 		_double = func() -> void:
@@ -367,7 +367,7 @@ func show_win(coins: int, place: int, before: int, card: Array, double: bool) ->
 			up.tween_method(func(v: float) -> void:
 				shown[0] = roundi(v)
 				row.queue_redraw(), float(coins), coins * 2.0, .6)
-	_button(panel, Vector2(170 if not double else 150, 180), Vector2(60, 660), Color("f3dfbd"), JuicyButton.Icon.HOME).pressed.connect(func() -> void: go_home.emit())
+	_button(panel, Vector2(170 if not double else 150, 180), Vector2(60, 660), Color("dcd8cb"), JuicyButton.Icon.HOME).pressed.connect(func() -> void: go_home.emit())
 	b.ink = Palette.CREAM
 	b.pressed.connect(func() -> void: next.emit())
 
@@ -383,7 +383,7 @@ func show_lose(can_pay: bool, can_film: bool) -> void:
 	var panel := _open(Vector2(820, 960))
 	_hero(panel, 225, "sadclock", 400, Color(0, 0, 0, 0))
 	var more := "+%d" % int(Wallet.EXTRA_TIME)
-	var pay := _button(panel, Vector2(330, 230), Vector2(65 if can_film else 245, 445), Color("ffc21c") if can_pay else Color("e2cfb0"), JuicyButton.Icon.NONE, more)
+	var pay := _button(panel, Vector2(330, 230), Vector2(65 if can_film else 245, 445), Color("ffc02e") if can_pay else Color("cfcaba"), JuicyButton.Icon.NONE, more)
 	pay.sub = str(Wallet.EXTRA_PRICE)
 	pay.pressed.connect(func() -> void:
 		if can_pay:
@@ -395,20 +395,20 @@ func show_lose(can_pay: bool, can_film: bool) -> void:
 		film.ink = Palette.CREAM
 		film.sub = "film"
 		film.pressed.connect(_play_film.bind(-1))
-	_button(panel, Vector2(200, 150), Vector2(195, 740), Color("f3dfbd"), JuicyButton.Icon.HOME).pressed.connect(func() -> void: go_home.emit())
-	_button(panel, Vector2(200, 150), Vector2(425, 740), Color("f3dfbd"), JuicyButton.Icon.RETRY).pressed.connect(func() -> void: retry.emit())
+	_button(panel, Vector2(200, 150), Vector2(195, 740), Color("dcd8cb"), JuicyButton.Icon.HOME).pressed.connect(func() -> void: go_home.emit())
+	_button(panel, Vector2(200, 150), Vector2(425, 740), Color("dcd8cb"), JuicyButton.Icon.RETRY).pressed.connect(func() -> void: retry.emit())
 
 
 ## Hulpje op en te weinig munten: eentje erbij voor een filmpje.
 func show_offer(kind: int) -> void:
 	var panel := _open(Vector2(720, 800))
 	_art(panel, 478, func(on: Control) -> void: _text(on, Vector2.ZERO, tr("HELP_%d" % kind), 46, Palette.INK, 640))
-	_button(panel, Vector2(110, 110), Vector2(565, 45), Color("f3dfbd"), JuicyButton.Icon.CLOSE).pressed.connect(hide_overlay)
+	_button(panel, Vector2(110, 110), Vector2(565, 45), Color("dcd8cb"), JuicyButton.Icon.CLOSE).pressed.connect(hide_overlay)
 	var what := _button(panel, Vector2(290, 290), Vector2(215, 130), BOOST[kind][1], BOOST[kind][0])
 	what.ink = Palette.CREAM
 	what.sub = "x1"
 	what.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var shop := _button(panel, Vector2(280, 200), Vector2(375, 535), Color("e8527f"), JuicyButton.Icon.SHOP)
+	var shop := _button(panel, Vector2(280, 200), Vector2(375, 535), Color("ee7a1e"), JuicyButton.Icon.SHOP)
 	shop.ink = Palette.CREAM
 	shop.pressed.connect(pages.show_shop)
 	var film := _button(panel, Vector2(280, 200), Vector2(65, 535), Palette.GOOD, JuicyButton.Icon.FILM)
@@ -428,7 +428,7 @@ func _play_film(kind: int) -> void:
 	var film := _film
 	var t := [0.0]
 	film.draw.connect(func() -> void:
-		film.draw_rect(Rect2(Vector2.ZERO, film.size), Color("1d1430"))
+		film.draw_rect(Rect2(Vector2.ZERO, film.size), Color("121a2c"))
 		var mid := film.size / 2
 		film.draw_arc(mid, 190, 0, TAU, 64, Color(1, 1, 1, .15), 30, true)
 		film.draw_arc(mid, 190, -PI / 2, -PI / 2 + TAU * maxf(t[0], .001) / 3.0, 64, Palette.GOOD, 30, true)
@@ -551,7 +551,7 @@ func set_wallet(w: Wallet, aiming: int, teach: int) -> void:
 			b.sub = tr("FREE")
 		b.visible = teach == kind or w.learned[kind]
 		b.modulate.a = 1.0 if teach in [-1, kind] else .35
-		b.color = Color("ffc21c") if aiming == kind else BOOST[kind][1]
+		b.color = Color("ffc02e") if aiming == kind else BOOST[kind][1]
 		b.ink = Palette.INK if aiming == kind else Palette.CREAM
 		b.queue_redraw()
 
@@ -621,17 +621,17 @@ func show_settings() -> void:
 			Sound.it.buzz_on = on
 			Sound.buzz(30)])
 	var panel := _open(Vector2(820, 560))
-	var close := JuicyButton.new(Vector2(110, 110), Color("f3dfbd"), JuicyButton.Icon.CLOSE)
+	var close := JuicyButton.new(Vector2(110, 110), Color("dcd8cb"), JuicyButton.Icon.CLOSE)
 	close.position = Vector2(665, 45)
 	close.pressed.connect(hide_overlay)
 	panel.add_child(close)
 	if not at_home:
-		_button(panel, Vector2(110, 110), Vector2(45, 45), Color("f3dfbd"), JuicyButton.Icon.HOME).pressed.connect(func() -> void: go_home.emit())
+		_button(panel, Vector2(110, 110), Vector2(45, 45), Color("dcd8cb"), JuicyButton.Icon.HOME).pressed.connect(func() -> void: go_home.emit())
 	for i in rows.size():
 		var b := JuicyButton.new(Vector2(200, 200), Palette.GOOD, rows[i][0])
 		var show := func(on: bool) -> void:
 			b.off = not on
-			b.color = Palette.GOOD if on else Color("e2cfb0")
+			b.color = Palette.GOOD if on else Color("cfcaba")
 			b.ink = Palette.CREAM if on else Palette.INK
 			b.queue_redraw()
 		show.call(rows[i][1])

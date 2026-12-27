@@ -27,6 +27,6 @@ void vertex() {
 
 void fragment() {
 	vec3 col = lit(COLOR.rgb, FRONT_FACING ? view_normal : -view_normal, COLOR.a, 0.38);
-	col *= mix(vec3(1.0), vec3(0.56, 0.5, 0.68), shade);
+	col *= mix(vec3(1.0), vec3(0.5, 0.52, 0.66), shade);
 	ALBEDO = mix(col, vec3(1.0, 0.97, 0.75), lamp) + flash;
 }
