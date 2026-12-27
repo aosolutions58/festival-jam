@@ -80,7 +80,8 @@ func _process(delta: float) -> void:
 		_bar_value = lerpf(_bar_value, _bar_target, 1.0 - exp(-9.0 * delta))
 		_bar.queue_redraw()
 	if _stats and is_instance_valid(_stats):
-		_stats.text = "%d fps   %s" % [Engine.get_frames_per_second(), ProjectSettings.get_setting("application/config/version", "dev")]
+		_stats.text = "%d fps  %.1f ms  %dp  %s" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			DisplayServer.window_get_size().x * get_viewport().scaling_3d_scale, ProjectSettings.get_setting("application/config/version", "dev")]
 
 
 func _box(on: CanvasItem, rect: Rect2, c: Color, r: float) -> void:
@@ -198,6 +199,6 @@ func show_picker(count: int, current: int, done: Dictionary) -> void:
 	_stats = Label.new()
 	_stats.position = Vector2(70, 65)
 	_stats.add_theme_font_override("font", preload("res://game/baloo2.ttf"))
-	_stats.add_theme_font_size_override("font_size", 38)
+	_stats.add_theme_font_size_override("font_size", 32)
 	_stats.add_theme_color_override("font_color", Color(Palette.INK, .6))
 	panel.add_child(_stats)

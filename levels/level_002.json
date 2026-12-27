@@ -1,19 +1,20 @@
 {
   "id": 2,
-  "wait": 6,
-  "queue": "BBYYRRRBYYYRRRYYYRYYY",
+  "spots": 3,
+  "queue": "YYYYBYBYYYBYYRRBBRRRRYRRRBBYY",
   "columns": [
     [
-      "Y3",
-      "R4"
+      "Y4",
+      "B4",
+      "R6"
     ],
     [
       "B3",
-      "Y4"
+      "Y3"
     ],
     [
-      "R3",
-      "Y4"
+      "Y6",
+      "R3"
     ]
   ]
 }

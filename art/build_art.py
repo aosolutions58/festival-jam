@@ -15,6 +15,7 @@ INK, CREAM, WHITE = "33264d", "fff3dc", "ffffff"
 GOLD, WOOD, LEAF = "ffc94a", "c98a55", "5fbf6a"
 KINDS = ["ee3b3b", "2478f0", "ffc21c", "12a06e", "8d4be6", "ff86c3"]
 rnd = random.Random(4)
+DETAIL = 1.0      # minder dan 1 = minder driehoeken
 
 
 def rgb(h):
@@ -63,6 +64,7 @@ class Model:
         return self
 
     def lathe(self, prof, sides=16, m=None, **k):
+        sides = max(5, round(sides * DETAIL))
         verts, faces = [], []
         for r, y in prof:
             for s in range(sides):
@@ -80,6 +82,7 @@ class Model:
 
     def ball(self, at, r, sides=14, rings=8, m=None, **k):
         r = r if hasattr(r, "__len__") else (r, r, r)
+        rings = max(3, round(rings * DETAIL))
         prof = [(max(.001, math.cos(a)), math.sin(a)) for a in
                 (math.pi * i / rings - math.pi / 2 for i in range(rings + 1))]
         mm = Matrix.Translation(at) @ Matrix.Diagonal((*r, 1))
@@ -273,7 +276,7 @@ def person(kind):
     for s in (-1, 1):
         k.ball((.31 * s, -.03, 0), (.05, .07, .05), 7, 5, m=h, mat=SKIN)
         k.ball((.112 * s, .0, .272), (.042, .058, .03), 9, 6, m=h, color="2b1f3d")
-        k.ball((.1 * s, .022, .297), (.015, .018, .01), 6, 4, m=h, color=WHITE)
+        k.ball((.1 * s, .022, .3), (.017, .02, .01), 5, 3, m=h, color=WHITE)
         k.ball((.185 * s, -.075, .222), (.05, .032, .025), 8, 4, m=h, color="ff8f86")
     pts = [(.062 * math.sin(a), -.075 - .04 * math.cos(a), .286 - .02 * abs(math.sin(a))) for a in
            (math.radians(d) for d in (-75, -38, 0, 38, 75))]
@@ -295,12 +298,14 @@ def person(kind):
     # Muts met omslag, daarop het symbool.
     k.lathe([(.35, .085), (.352, .15), (.325, .24), (.25, .325), (.13, .375), (.001, .39)], 14, m=h, mat=TINT)
     k.lathe([(.32, .05), (.365, .05), (.385, .09), (.38, .135), (.35, .155)], 14, m=h, mat=PALE)
-    k.symbol(kind, .09, .15, m=move(0, 1.47, -.17) @ rot(x=-42) @ size(.245), seg=2, color="ecdcc2", clean=True)
+    k.symbol(kind, .09, .15, m=move(0, 1.47, -.17) @ rot(x=-42) @ size(.245), seg=1, color="ecdcc2", clean=True)
     return k
 
 
 def people():
+    global DETAIL
     reset()
+    DETAIL = .72      # er lopen er tientallen tegelijk
     save([person(i).build("person_%d" % i, ao=.6, ao_dist=.5, floor=0) for i in range(6)], "people")
 
 
@@ -555,7 +560,9 @@ def lane_points():
 
 
 def decor():
+    global DETAIL
     reset()
+    DETAIL = .8
     save([scenery().build("decor", ao=.6, ao_dist=1.2, floor=0)], "decor")
 
 
@@ -620,6 +627,100 @@ def material(name, base, rough=.5, spec=.5):
     b.inputs["Roughness"].default_value = rough
     b.inputs["Specular IOR Level"].default_value = spec
     return m
+
+
+def painted(model, name, tint, skin="f2bd92", hair="5a3a30"):
+    """Model met de echte kleuren ingevuld, voor plaatjes uit Blender zelf."""
+    t, cream = rgb(tint), rgb(CREAM)
+    for i, (u, mat) in enumerate(model.uv):
+        if mat == TINT:
+            model.col[i] = t
+        elif mat == PALE:
+            model.col[i] = tuple(a * .28 + b * .72 for a, b in zip(t, cream))
+        elif mat == DEEP:
+            model.col[i] = tuple(a * .72 for a in t)
+        elif mat == SKIN:
+            model.col[i] = rgb(skin)
+        elif mat == HAIR:
+            model.col[i] = rgb(hair)
+    ob = model.build(name, ao=0)
+    m = material(name, (0, 0, 0), .32, .5)
+    at = m.node_tree.nodes.new("ShaderNodeVertexColor")
+    at.layer_name = "Col"
+    g = m.node_tree.nodes.new("ShaderNodeGamma")
+    g.inputs[1].default_value = 2.2
+    m.node_tree.links.new(at.outputs[0], g.inputs[0])
+    b = m.node_tree.nodes["Principled BSDF"]
+    m.node_tree.links.new(g.outputs[0], b.inputs["Base Color"])
+    b.inputs["Coat Weight"].default_value = .35
+    b.inputs["Coat Roughness"].default_value = .18
+    ob.data.materials.append(m)
+    return ob
+
+
+def cheer(model, amount):
+    """Armen omhoog, zoals person.gdshader dat in het spel doet."""
+    for i, (u, _) in enumerate(model.uv):
+        limb = int(u + .02)
+        if limb in (1, 2):
+            s = -1 if limb == 1 else 1
+            pivot = Vector((.2 * s, .6, 0))
+            bend = min(1, max(0, (u - limb) / .9))
+            model.v[i] = pivot + Matrix.Rotation(amount * bend * s, 3, "Z") @ (model.v[i] - pivot)
+    return model
+
+
+def poster():
+    """Beeld voor het laadscherm."""
+    global DETAIL
+    s = reset()
+    DETAIL = 1.7
+    s.view_settings.exposure = .35
+    bpy.ops.mesh.primitive_circle_add(vertices=96, radius=13.5, fill_type="NGON", rotation=(-math.pi / 2, 0, 0))
+    bpy.context.object.data.materials.append(node_ground())
+    st = stage()
+    painted(st, "podium", "8d4be6")
+    sy = Model().symbol(2, .05, .16, move(0, 0, -D / 2 + .32) @ rot(x=-8) @ move(0, 1.95, .26) @ size(.6), seg=4, color="ffd84f")
+    painted(sy, "ster", "ffd84f")
+    skins, hairs = ["ffd9b8", "a86d45", "f2bd92", "7a4a2e", "d79a6b", "ffd9b8"], ["6b4030", "2b1f2a", "e3b04f", "2b1f2a", "3b2a3a", "a8623a"]
+    #     x     y    z     draai armen
+    spots = [(-.95, .41, -.1, 12, 1.75), (.95, .41, -.05, -14, 1.7), (0, .41, -.2, 0, 1.8),
+             (-1.3, .0, 2.0, 16, 1.75), (1.3, .0, 2.05, -16, 1.75), (.02, .0, 2.9, 4, 1.8)]
+    for i, (x, y, z, t, up) in enumerate(spots):
+        painted(cheer(person([0, 2, 1, 3, 5, 4][i]), up), "p%d" % i, KINDS[[0, 2, 1, 3, 5, 4][i]], skins[i], hairs[i]) \
+            .matrix_world = move(x, y, z) @ rot(y=t) @ size(1.12)
+    k = Model()
+    tent(k, -3.3, -5.4, 1.15, "ee4f4f", CREAM)
+    tent(k, 3.5, -6.2, 1.3, "5a8df5", CREAM)
+    for i, (x, z, q) in enumerate(((-3.6, -1.6, 1.0), (3.7, -1.9, 1.05), (-5.4, -4, 1.4), (5.8, -4.6, 1.4), (0, -9, 1.2), (-1.8, -8.6, 1.0), (1.9, -9.4, 1.1))):
+        tree(k, x, z, q, i)
+    bush(k, -2.6, .3, .9, 2)
+    bush(k, 2.7, .2, .9, 5)
+    bunting(k, (-3.4, 3.9, -.6), (3.4, 3.9, -.6), .75, 13)
+    for i in range(120):
+        c = rnd.choice(KINDS)
+        k.box((rnd.uniform(-3, 3), rnd.uniform(1.2, 6.2), rnd.uniform(-1, 2.4)), (.13, .08, .012), 0, m=None, color=c)
+    painted(k, "decor", "ffffff")
+    light_world(top=(.1, .42, 1), side=(.62, .86, 1), low=(.62, .6, .66), power=.85)
+    sun(SUN, 2.5, 6)
+    cam = bpy.data.cameras.new("c")
+    cam.lens = 58
+    cam.sensor_fit = "VERTICAL"
+    o = bpy.data.objects.new("c", cam)
+    eye, aim = Vector((0, 6.2, 17.2)), Vector((0, 2.0, 0))
+    back = (eye - aim).normalized()
+    right = Vector((0, 1, 0)).cross(back).normalized()
+    up = back.cross(right)
+    o.matrix_world = Matrix(((right.x, up.x, back.x, eye.x), (right.y, up.y, back.y, eye.y), (right.z, up.z, back.z, eye.z), (0, 0, 0, 1)))
+    bpy.context.collection.objects.link(o)
+    s.camera = o
+    s.render.resolution_x, s.render.resolution_y = 780, 1520
+    s.cycles.samples = 28
+    s.cycles.use_denoising = True
+    s.render.image_settings.file_format = "JPEG"
+    s.render.image_settings.quality = 80
+    s.render.filepath = os.path.join(os.path.dirname(OUT), "..", "web", "poster.jpg")
+    bpy.ops.render.render(write_still=True)
 
 
 def light():
@@ -844,7 +945,7 @@ def shadows():
         im.save()
 
 
-STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows}
+STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows, "poster": poster}
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(STEPS)
 for a in args:
     STEPS[a]()

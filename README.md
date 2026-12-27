@@ -1,8 +1,8 @@
 # Festival Jam (werktitel)
 
-Mobiel puzzelspel in Godot 4.7.2, verticaal. Open het festivalvak waar de rij om vraagt;
-wie een andere kleur heeft, gaat naar een van de zes wachtplekken. Past er iemand niet meer
-bij, dan is het verloren.
+Mobiel puzzelspel in Godot 4.7.2, verticaal. Kies welk festivalvak op een van de drie plekken
+komt. De rij loopt door zolang de voorste persoon ergens in past. Een vol vak vertrekt. Zijn
+alle plekken bezet en past de voorste nergens, dan is het verloren.
 
 ## Indeling
 
@@ -26,7 +26,7 @@ godot --headless --path . -s tools/make_levels.gd -- 7                      # le
 ```
 
 Graphics opnieuw maken (Blender 4.5): `blender -b -P art/build_art.py`, of één deel met
-`-- people`, `stage`, `decor`, `ground`, `light` of `shadows`. Daarna het project opnieuw importeren.
+`-- people`, `stage`, `decor`, `ground`, `light`, `shadows` of `poster`. Daarna het project opnieuw importeren.
 
 Het spelpakket mag hooguit 8 MB zijn; de build faalt als het groter wordt.
 

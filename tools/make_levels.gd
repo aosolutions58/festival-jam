@@ -6,17 +6,17 @@ extends SceneTree
 # id: [kolommen, vakken, kleuren, langste groepje, doel-winkans bij willekeurig tikken]
 const PLAN := {
 	1: [2, 4, 2, 4, 1.0],
-	2: [3, 6, 3, 4, 0.8],
-	3: [3, 9, 3, 4, 0.5],
-	4: [3, 12, 4, 4, 0.12],
-	5: [3, 14, 4, 4, 0.05],
-	6: [3, 14, 4, 3, 0.08],
-	7: [3, 16, 4, 3, 0.02],
-	8: [3, 17, 5, 3, 0.008],
-	9: [3, 16, 5, 3, 0.015],
-	10: [3, 19, 5, 3, 0.003],
+	2: [3, 7, 3, 4, 0.7],
+	3: [3, 10, 3, 4, 0.4],
+	4: [3, 13, 4, 3, 0.15],
+	5: [3, 15, 4, 3, 0.06],
+	6: [4, 14, 4, 3, 0.1],
+	7: [3, 17, 5, 3, 0.02],
+	8: [3, 18, 5, 3, 0.012],
+	9: [3, 17, 5, 3, 0.03],
+	10: [4, 20, 5, 3, 0.003],
 }
-const WAIT := 6
+const SPOTS := 3
 
 
 func _init() -> void:
@@ -40,12 +40,19 @@ func _init() -> void:
 func _find(id: int, p: Array) -> LevelData:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7000 + id
-	for attempt in 60:
+	var best: LevelData = null
+	var best_score := 1.0      # slechter dan dit is geen bruikbaar level
+	var deadline := Time.get_ticks_msec() + 75000
+	for attempt in 1000:
+		if Time.get_ticks_msec() > deadline:
+			break
 		var level: LevelData = null
 		while level == null:
 			level = _start_level(id, p, rng)
 		var score := _score(level, p)
-		for step in 1500:
+		for step in 250:
+			if Time.get_ticks_msec() > deadline:
+				break
 			var a := rng.randi_range(0, level.queue.size() - 1)
 			var b := clampi(a + rng.randi_range(-14, 14), 0, level.queue.size() - 1)
 			if level.queue[a] == level.queue[b]:
@@ -56,9 +63,12 @@ func _find(id: int, p: Array) -> LevelData:
 				score = next
 			else:
 				_swap(level, a, b)
-			if score < 0.1:
+			if score < 0.15:
 				return level
-	return null
+		if score < best_score:
+			best_score = score
+			best = level
+	return best
 
 
 func _swap(level: LevelData, a: int, b: int) -> void:
@@ -79,13 +89,13 @@ func _score(level: LevelData, p: Array) -> float:
 		singles += int(run == 1)
 		run = 1
 	var solver := Solver.new(level)
-	var root := solver.analyse(solver.start())
+	var root := solver.analyse()
 	if not root.ok:
 		return INF
 	var out := absf(log(root.chance) - log(p[4])) + too_long * 0.5
 	# Te veel losse eenlingen oogt als ruis; groepjes lopen lekkerder.
 	out += maxf(0.0, float(singles) / level.queue.size() - 0.25) * 4.0
-	if p[4] < 0.1 and solver.greedy_wins():
+	if p[4] < 0.1 and solver.simple_wins():
 		out += 0.5  # vanaf hier moet je echt vooruitkijken
 	return out
 
@@ -93,7 +103,7 @@ func _score(level: LevelData, p: Array) -> float:
 func _start_level(id: int, p: Array, rng: RandomNumberGenerator) -> LevelData:
 	var level := LevelData.new()
 	level.id = id
-	level.wait = WAIT
+	level.spots = SPOTS
 	for c in p[0]:
 		level.columns.append([])
 	for i in p[1]:

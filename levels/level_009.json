@@ -1,29 +1,30 @@
 {
   "id": 9,
-  "wait": 6,
-  "queue": "RRBGGRGYGPPYPPBBYBGGGPPPGGGYGYPYYGGYYYGGYGGYRRGYYYRRYPPPRRR",
+  "spots": 3,
+  "queue": "RYYYRRRBYYYRBBBRRYRPPPYYYRRRPPPYYRGYGYYYGYYYGYYGGYGGPYPPYPYPPPYYYPPYPPGBBPGBBPGGBB",
   "columns": [
     [
-      "Y3",
-      "G4",
       "Y6",
-      "R3",
-      "P4",
-      "R4"
-    ],
-    [
+      "R6",
+      "Y6",
       "G4",
-      "P4",
-      "B4",
-      "G3",
-      "Y3"
+      "Y4",
+      "P3"
     ],
     [
-      "R3",
-      "G3",
-      "P3",
-      "Y4",
+      "B4",
+      "P6",
+      "Y3",
+      "P4",
+      "B6",
       "G4"
+    ],
+    [
+      "R6",
+      "Y6",
+      "G4",
+      "P6",
+      "Y4"
     ]
   ]
 }

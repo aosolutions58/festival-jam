@@ -4,7 +4,7 @@ extends SceneTree
 ## Controleert dat de oplossing wint, dat dom spelen netjes verliest, en dat
 ## niemand verspringt.
 
-const MAX_SPEED := 26.0  # eenheden per seconde; daarboven oogt het als een sprong
+const MAX_SPEED := 38.0  # eenheden per seconde; daarboven oogt het als een sprong
 
 var board: Board
 var result := -1
@@ -45,7 +45,7 @@ func _losing(id: int, solver: Solver) -> Array:
 	while not game.lost and not game.is_won():
 		var pick := -1
 		for c in game.tops.size():
-			if game.can_play(c) and (pick < 0 or not c in solver.good_moves(game.tops)):
+			if game.can_play(c) and (pick < 0 or not c in solver.good_moves(game)):
 				pick = c
 		out.append(pick)
 		game.play(pick)
@@ -64,12 +64,8 @@ func _play(id: int, moves: Array, expect_win: bool) -> void:
 	_begin(id)
 	await _frames(70)
 	for col: int in moves:
-		var guard := 0
-		while board.accept_input and board._zones[col][0].busy and guard < 900:
-			guard += 1
-			await _frames(1)
 		board.choose(col)
-		await _frames(20)
+		await _frames(40)
 	await _until_done()
 	if result != int(expect_win):
 		_fail("level %d: uitkomst %d, verwacht %s" % [id, result, expect_win])

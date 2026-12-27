@@ -3,41 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#8cdc80">
+<meta name="theme-color" content="#58b8ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>$GODOT_PROJECT_NAME</title>
+<link rel="preload" as="image" href="poster.jpg">
 <style>
 html, body { margin: 0; height: 100%; overflow: hidden; background: #8cdc80; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
 canvas { display: block; outline: none; touch-action: none; }
-#load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; background: #8cdc80; transition: opacity .35s; }
-#dots { display: flex; gap: 14px; }
-#dots i { width: 26px; height: 26px; border-radius: 50%; animation: hop .7s cubic-bezier(.3,0,.4,1) infinite alternate; }
-@keyframes hop { from { transform: translateY(6px) scale(1.15,.85); } to { transform: translateY(-26px) scale(.95,1.08); } }
-#bar { width: 200px; height: 14px; border-radius: 9px; background: #fff8ea; overflow: hidden; }
-#fill { height: 100%; width: 0; border-radius: 9px; background: #7a4be0; transition: width .2s; }
-#msg { font: 16px system-ui, sans-serif; color: #3a2b57; max-width: 80vw; text-align: center; }
+#load { position: fixed; inset: 0; background: #7fd07a url(poster.jpg) center 60% / cover no-repeat; transition: opacity .45s, transform .45s cubic-bezier(.5,0,.9,.4); }
+#load.done { opacity: 0; transform: scale(1.08); }
+#logo { position: absolute; top: max(7vh, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; font: 900 min(19vw, 11vh)/.86 ui-rounded, "Arial Rounded MT Bold", "Baloo 2", system-ui, sans-serif; letter-spacing: -.02em; color: #fff; paint-order: stroke fill; -webkit-text-stroke: .16em #5a2fb8; filter: drop-shadow(0 .05em 0 #3a1c80); animation: pop .6s cubic-bezier(.3,1.6,.5,1) both; }
+#logo b { display: block; color: #ffd23c; font-size: 1.25em; }
+@keyframes pop { from { transform: scale(.6) rotate(-4deg); opacity: 0; } to { transform: rotate(-3deg); } }
+#bar { position: absolute; bottom: max(7vh, env(safe-area-inset-bottom)); left: 50%; width: min(68vw, 320px); height: 26px; margin-left: calc(min(68vw, 320px) / -2); box-sizing: border-box; padding: 5px; border-radius: 15px; background: #fff8ea; box-shadow: 0 5px 0 #3a1c80; }
+#fill { height: 100%; min-width: 16px; width: 0; border-radius: 9px; background: linear-gradient(#ffdf5e, #ffb714); transition: width .3s ease-out; }
+#msg { position: absolute; bottom: 2vh; left: 10vw; right: 10vw; font: 14px system-ui, sans-serif; color: #fff; text-align: center; text-shadow: 0 1px 3px #000; }
 </style>
 $GODOT_HEAD_INCLUDE
 </head>
 <body>
 <canvas id="canvas" tabindex="0"></canvas>
-<div id="load">
-	<div id="dots"><i style="background:#ee3b3b"></i><i style="background:#ffc21c;animation-delay:.12s"></i><i style="background:#2478f0;animation-delay:.24s"></i><i style="background:#12a06e;animation-delay:.36s"></i></div>
-	<div id="bar"><div id="fill"></div></div>
-	<div id="msg"></div>
-</div>
+<div id="load"><div id="logo">Festival<b>Jam</b></div><div id="bar"><div id="fill"></div></div><div id="msg"></div></div>
+<script>
+// Drie pixels per punt is op een telefoon niet te zien, maar kost ruim twee keer zoveel rekenwerk.
+(() => {
+	const real = window.devicePixelRatio || 1;
+	const cap = +(new URLSearchParams(location.search).get('dpr')) || 2;
+	Object.defineProperty(window, 'devicePixelRatio', { get: () => Math.min(real, cap), configurable: true });
+})();
+</script>
 <script src="$GODOT_URL"></script>
 <script>
 const engine = new Engine($GODOT_CONFIG);
 const load = document.getElementById('load');
+const fill = document.getElementById('fill');
 function fail(err) { document.getElementById('msg').textContent = String(err && err.message || err); }
 const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
 if (missing.length) {
 	fail(missing.join('\n'));
 } else {
 	engine.startGame({ onProgress: (now, total) => {
-		if (total > 0) document.getElementById('fill').style.width = Math.min(100, now / total * 100) + '%';
-	} }).then(() => { load.style.opacity = 0; setTimeout(() => load.remove(), 400); }, fail);
+		if (total > 0) fill.style.width = Math.min(94, now / total * 94) + '%';
+	} }).then(() => {
+		// Pas weghalen als het spel echt in beeld staat.
+		fill.style.width = '100%';
+		let frames = 0;
+		const wait = () => { if (++frames < 12) return requestAnimationFrame(wait); load.className = 'done'; setTimeout(() => load.remove(), 480); };
+		requestAnimationFrame(wait);
+	}, fail);
 }
 </script>
 </body>

@@ -2,11 +2,12 @@ class_name Crowd
 extends Node3D
 ## Tekent en beweegt alle bezoekers. Eén MultiMesh per kleur plus één voor de schaduwen.
 
-const SPACING := 1.05
+const SPACING := 1.12
 const VISIBLE_S := 62.0      # verder in de rij valt altijd buiten beeld
 const CAPACITY := 128
 
 var people: Array[Person] = []
+var max_z := 99.0           # onder de schermrand: niet tekenen
 var head := 0                # voorste in de rij, zoals nu te zien
 var path := PackedVector3Array()
 const PATH_STEP := 0.1
@@ -125,8 +126,8 @@ func update(delta: float, now: float) -> void:
 			p.s = target
 			continue
 		for n in steps:
-			p.s_vel += ((target - p.s) * 190.0 - p.s_vel * 21.0) * h
-			p.s_vel = clampf(p.s_vel, -13.0, 13.0)
+			p.s_vel += ((target - p.s) * 300.0 - p.s_vel * 27.0) * h
+			p.s_vel = clampf(p.s_vel, -28.0, 28.0)
 			p.s += p.s_vel * h
 		var before := p.pos
 		p.pos = path_at(maxf(p.s, 0.0))
@@ -146,6 +147,8 @@ func update(delta: float, now: float) -> void:
 		if p.mode == Person.Mode.QUEUE and p.s > VISIBLE_S:
 			continue
 		if p.zone != null and p.zone.gone and p.mode == Person.Mode.STAND:
+			continue
+		if p.pos.z > max_z and p.mode == Person.Mode.QUEUE:
 			continue
 		for n in steps:
 			p.update(h, now)

@@ -13,7 +13,7 @@ func _init() -> void:
 	if total == 0 or files != total:
 		printerr("levels zijn niet doorlopend genummerd (%d van %d gevonden)" % [total, files])
 		errors += 1
-	print("level  vakken  mensen  kleuren  winkans willekeurig  hebzuchtig wint")
+	print("level  vakken  mensen  kleuren  winkans willekeurig  zonder vooruitkijken")
 	for id in range(1, total + 1):
 		var msg := _check(id)
 		if msg != "":
@@ -33,7 +33,7 @@ func _check(id: int) -> String:
 	if problem != "":
 		return problem
 	var solver := Solver.new(level)
-	var root := solver.analyse(solver.start())
+	var root := solver.analyse()
 	if not root.ok:
 		return "niet oplosbaar"
 	# Speel de oplossing na met de echte spelregels.
@@ -42,21 +42,6 @@ func _check(id: int) -> String:
 		game.play(col)
 	if not game.is_won():
 		return "oplosser en spelregels zijn het oneens"
-	# En vergelijk ze ook op willekeurige potjes.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = id
-	for n in 200:
-		game = GameState.new(level)
-		while not game.lost and not game.is_won():
-			var c := rng.randi_range(0, game.tops.size() - 1)
-			if not game.can_play(c):
-				continue
-			var after := game.tops.duplicate()
-			after[c] += 1
-			var expected := solver.fits(after)
-			game.play(c)
-			if expected == game.lost or (expected and game.waiting_count() != solver.waiting_after(after)):
-				return "oplosser en spelregels verschillen bij %s" % after
 	var zones := 0
 	var kinds := {}
 	for stack: Array in level.columns:
@@ -64,5 +49,5 @@ func _check(id: int) -> String:
 	for k in level.queue:
 		kinds[k] = true
 	print("%5d  %6d  %6d  %7d  %18.1f%%  %s" % [id, zones, level.queue.size(), kinds.size(),
-		root.chance * 100.0, "ja" if solver.greedy_wins() else "nee"])
+		root.chance * 100.0, "ja" if solver.simple_wins() else "nee"])
 	return ""

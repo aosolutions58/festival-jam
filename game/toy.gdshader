@@ -6,6 +6,7 @@ render_mode unshaded, skip_vertex_transform, cull_disabled;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float glow = 0.0;   // lampjes
 uniform float flash = 0.0;
+uniform float fade = 0.0;    // bordjes achterin iets lichter
 
 varying vec3 view_normal;
 varying float lamp;
@@ -24,5 +25,6 @@ void vertex() {
 
 void fragment() {
 	vec3 col = lit(COLOR.rgb, FRONT_FACING ? view_normal : -view_normal, COLOR.a, 0.38);
+	col = mix(col, vec3(1.0, 0.89, 0.7), fade);
 	ALBEDO = mix(col, vec3(1.0, 0.97, 0.75), lamp) + flash;
 }

@@ -1,6 +1,6 @@
 {
   "id": 1,
-  "wait": 6,
+  "spots": 3,
   "queue": "BRRRBBBBRBRBBRRR",
   "columns": [
     [

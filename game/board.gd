@@ -1,18 +1,18 @@
 class_name Board
 extends Node3D
 ## Toont één level en vertaalt de gebeurtenissen uit GameState naar beweging.
-## De spelregels zijn meteen klaar na een tik; de beelden volgen op een tijdlijn.
+## De spelregels zijn meteen klaar na een tik; de beelden volgen in een wachtrij.
 ## Daardoor kun je al een volgend vak kiezen terwijl er nog gelopen wordt.
 
 signal finished(won: bool)
 signal progress(done: int, total: int)
 
-const FRONT_Z := -2.3
-const WAIT_Z := 0.95
+const SPOT_Z := -0.75
 const GATE := Vector3(0, 0, 2.95)   # gelijk aan LANE in art/build_art.py
 const VISIBLE_DEPTH := 3
 const SIGN_Y := 0.5
-const STEP := 0.1            # tijd tussen twee mensen uit de rij
+const STEP := 0.06                  # tijd tussen twee mensen uit de rij
+const PARTY := 0.42                 # dansen voordat een vol vak vertrekt
 
 var level: LevelData
 var state: GameState
@@ -22,21 +22,23 @@ var camera := Camera3D.new()
 var now := 0.0
 var accept_input := false
 
-var _zones: Array = []           # per kolom een rij ZoneViews, voorste eerst
+var _stacks: Array = []             # per kolom een rij ZoneViews, voorste eerst
+var _logical: Array = []            # per plek het vak volgens de spelregels, of null
+var _shown: Array = []              # per plek het vak dat er nu nog te zien is, of null
+var _coming: Array = []             # per plek de vakken die er nog heen moeten
 var _zone_root := Node3D.new()
-var _slot_root := Node3D.new()
-var _slot_mats: Array[ShaderMaterial] = []
-var _slot_pos: Array[Vector3] = []
-var _timeline: Array = []        # [tijd, Callable], op volgorde van tijd
-var _release_free := 0.0
-var _pending := -1               # kolom waar al vooruit getikt is
+var _spot_mats: Array[ShaderMaterial] = []
+var _spot_root := Node3D.new()
+var _steps: Array = []              # wachtrij: [persoon-index, vak, stoel]; persoon -1 = vastgelopen
+var _next_step := 0.0
+var _timeline: Array = []           # [tijd, Callable], op volgorde van tijd
 var _seated := 0
-var _shown_wait := 0
-var _danger := 0.0
 var _over := false
+var _warn := 0.0
 var _arrow := MeshInstance3D.new()
 var _last_tap := 0.0
 var _shake := 0.0
+var _cam_home := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -64,8 +66,8 @@ func _ready() -> void:
 	dm.set_shader_parameter("glow", .8)
 	decor.material_override = dm
 	add_child(decor)
+	add_child(_spot_root)
 	add_child(_zone_root)
-	add_child(_slot_root)
 	add_child(crowd)
 	_arrow.mesh = MeshKit.arrow()
 	_arrow.material_override = Art.toy()
@@ -73,8 +75,7 @@ func _ready() -> void:
 	add_child(_arrow)
 
 
-## De breedte is leidend; op hoge telefoons kijken we steiler, zodat het veld het
-## scherm vult. De achterste vakken blijven altijd net onder de knoppen.
+## De breedte is leidend. De achterste bordjes blijven altijd net onder de knoppen.
 func _fit_camera() -> void:
 	var size := get_viewport().get_visible_rect().size
 	var aspect := size.x / size.y
@@ -82,16 +83,15 @@ func _fit_camera() -> void:
 	var height := width / aspect
 	var pitch := deg_to_rad(remap(clampf(height, 18.6, 23.5), 18.6, 23.5, 50.0, 54.0))
 	var dist := width / 2.0 / tan(deg_to_rad(camera.fov / 2.0))
-	var back := _sign_z(2) - .3
-	var top := -back * sin(pitch) + 1.5 * cos(pitch)
+	var back := _sign_z(VISIBLE_DEPTH - 1) - .3
+	var top := -back * sin(pitch) + 1.7 * cos(pitch)
 	var hud := 190.0 / 1920.0 * height * minf(1.0, 1920.0 / size.y)
 	var slack := maxf(0.0, height - 18.6) * 0.42
-	var look := Vector3(0, 0, -(top + hud + slack - height / 2.0) / sin(pitch))
-	camera.transform = Transform3D(Basis(Vector3.RIGHT, -pitch), look + Vector3(0, sin(pitch), cos(pitch)) * dist)
+	var middle := -(top + hud + slack - height / 2.0) / sin(pitch)
+	camera.transform = Transform3D(Basis(Vector3.RIGHT, -pitch), Vector3(0, sin(pitch), cos(pitch)) * dist + Vector3(0, 0, middle))
 	_cam_home = camera.position
-
-
-var _cam_home := Vector3.ZERO
+	# Wie onder de schermrand staat hoeft niet getekend te worden.
+	crowd.max_z = middle + height / 2.0 / sin(pitch) + 2.4
 
 
 func load_level(data: LevelData) -> void:
@@ -99,16 +99,18 @@ func load_level(data: LevelData) -> void:
 	state = GameState.new(data)
 	solver = Solver.new(data)
 	_timeline.clear()
-	for n in _zone_root.get_children() + _slot_root.get_children():
+	_steps.clear()
+	for n in _zone_root.get_children() + _spot_root.get_children():
 		n.queue_free()
-	_zones.clear()
-	_slot_mats.clear()
-	_slot_pos.clear()
+	_stacks.clear()
+	_spot_mats.clear()
+	_logical = []
+	_logical.resize(data.spots)
+	_shown = _logical.duplicate()
+	_coming = _logical.map(func(_n: Variant) -> Array: return [])
 	_seated = 0
-	_shown_wait = 0
 	_over = false
-	_release_free = 0.0
-	_pending = -1
+	_warn = 0.0
 	_last_tap = now
 	_arrow.hide()
 	for c in data.columns.size():
@@ -119,41 +121,41 @@ func load_level(data: LevelData) -> void:
 			v.setup(data.columns[c][i])
 			v.visible = i < VISIBLE_DEPTH
 			if v.visible:
-				v.move_to(_zone_pos(c, i), i, .08 * c + .1 * i, true)
+				v.queue_at(_sign_pos(c, i), i, .06 * c + .07 * i, true)
 			views.append(v)
-		_zones.append(views)
-	for s in data.wait:
-		_add_slot(s)
+		_stacks.append(views)
+	for s in data.spots:
+		_add_spot(s)
 	crowd.fill(data.queue, data.id)
 	progress.emit(0, data.queue.size())
 	accept_input = true
 
 
-func _add_slot(s: int) -> void:
-	# Helft links, helft rechts; het midden blijft vrij als looppad.
-	var half := ceili(level.wait / 2.0)
-	var x := -(half - s - 1) * 1.2 - 1.35 if s < half else (s - half) * 1.2 + 1.35
-	var p := Vector3(x, .05, WAIT_Z)
-	_slot_pos.append(p)
+func _add_spot(s: int) -> void:
 	var node := MeshInstance3D.new()
-	node.mesh = ZoneView._mesh("slot", MeshKit.disc.bind(.5))
-	var m := Art.toy()
+	node.mesh = ZoneView.cached("spot", func() -> Mesh: return MeshKit.new().use(MeshKit.Mat.TINT).prism(
+		Palette.round_rect(2.85, 2.3, .4), .04, .02, MeshKit.flat()).build())
+	var m := Art.toy(Palette.SPOT)
 	node.material_override = m
-	node.position = p
+	node.position = _spot_pos(s) + Vector3(0, .05, 0)
 	node.scale = Vector3.ONE * .001
-	_slot_root.add_child(node)
-	_slot_mats.append(m)
+	_spot_root.add_child(node)
+	_spot_mats.append(m)
 	var tw := node.create_tween()
-	tw.tween_property(node, "scale", Vector3.ONE, .4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(.25 + .04 * s)
+	tw.tween_property(node, "scale", Vector3.ONE, .35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(.1 + .05 * s)
 
 
-func _zone_pos(col: int, depth: int) -> Vector3:
+func _spot_pos(s: int) -> Vector3:
+	return Vector3((s - (level.spots - 1) / 2.0) * (3.35 if level.spots < 4 else 2.6), 0, SPOT_Z)
+
+
+func _sign_pos(col: int, depth: int) -> Vector3:
 	var n := level.columns.size()
-	return Vector3((col - (n - 1) / 2.0) * (3.35 if n < 4 else 2.6), 0.0 if depth == 0 else SIGN_Y, FRONT_Z if depth == 0 else _sign_z(depth))
+	return Vector3((col - (n - 1) / 2.0) * (2.95 if n < 4 else 2.42), SIGN_Y, _sign_z(depth))
 
 
 static func _sign_z(depth: int) -> float:
-	return -4.2 - depth * 1.6
+	return -4.35 - depth * 1.75
 
 
 func _at(time: float, what: Callable) -> void:
@@ -169,127 +171,139 @@ func tap(screen: Vector2) -> bool:
 		return false
 	var origin := camera.project_ray_origin(screen)
 	var dir := camera.project_ray_normal(screen)
-	var hit := origin + dir * ((.5 - origin.y) / dir.y)
-	if hit.z > FRONT_Z + 2.2:
+	var hit := origin + dir * ((1.1 - origin.y) / dir.y)
+	if hit.z > _sign_z(0) + 1.3 or hit.z < _sign_z(VISIBLE_DEPTH):
 		return false
 	var best := 0
-	for c in _zones.size():
-		if absf(hit.x - _zone_pos(c, 0).x) < absf(hit.x - _zone_pos(best, 0).x):
+	for c in _stacks.size():
+		if absf(hit.x - _sign_pos(c, 0).x) < absf(hit.x - _sign_pos(best, 0).x):
 			best = c
-	if absf(hit.x - _zone_pos(best, 0).x) > 1.75 or _zones[best].is_empty():
+	if absf(hit.x - _sign_pos(best, 0).x) > 1.6 or _stacks[best].is_empty():
 		return false
-	var depth := 0 if hit.z > FRONT_Z - 1.75 else 1
-	if depth > 0:
-		if _zones[best].size() > 1:
-			_zones[best][1].refuse()
+	if hit.z < _sign_z(0) - 1.1:
+		# Een bordje erachter kan nog niet: laat zien dat de voorste eerst moet.
+		var depth := 1 if hit.z > _sign_z(1) - .9 else 2
+		if _stacks[best].size() > depth:
+			_stacks[best][depth].refuse()
 		return true
 	choose(best)
 	return true
 
 
 func choose(col: int) -> void:
-	if not accept_input or _zones[col].is_empty():
+	if not accept_input or not state.can_play(col):
 		return
-	var zone: ZoneView = _zones[col][0]
-	if zone.busy:
-		if zone.is_full() and _zones[col].size() > 1:
-			_pending = col          # feest is al bezig: onthoud de keuze voor het volgende vak
-			_zones[col][1].refuse()
-		else:
-			zone.refuse()
-		return
-	_pending = -1
-	zone.busy = true
-	zone.press()
 	_last_tap = now
 	_arrow.hide()
-	var events := state.play(col)
-	var t := maxf(now + .04, _release_free)
-	_at(t, zone.open)
-	t += .1
-	for e: Array in events:
+	# Liefst een plek die ook in beeld al leeg is, het dichtst bij de kolom.
+	var from := _sign_pos(col, 0)
+	var spot := -1
+	var best := INF
+	for s in level.spots:
+		if _logical[s] != null:
+			continue
+		var cost: float = absf(_spot_pos(s).x - from.x) + (0.0 if _shown[s] == null else 50.0) + 50.0 * _coming[s].size()
+		if cost < best:
+			best = cost
+			spot = s
+	var zone: ZoneView = _stacks[col].pop_front()
+	_logical[spot] = zone
+	for e: Array in state.play(col, spot):
 		match e[0]:
-			GameState.Ev.FROM_WAIT:
-				_at(t, _wait_to_zone.bind(crowd.people[e[1]], zone, e[2]))
-				t += .07
-			GameState.Ev.FROM_QUEUE:
-				_at(t, _queue_to_zone.bind(zone, e[2]))
-				t += STEP
-			GameState.Ev.TO_WAIT:
-				_at(t, _queue_to_wait.bind(e[2]))
-				t += STEP
-			GameState.Ev.OVERFLOW:
+			GameState.Ev.ENTER:
+				_steps.append([e[1], _logical[e[2]], e[3]])
+			GameState.Ev.FULL:
+				_logical[e[2]] = null
+			GameState.Ev.STUCK:
+				_steps.append([-1, zone, 0])
 				accept_input = false
-				_at(t, _overflow)
-	_release_free = t
 	if state.is_won():
 		accept_input = false
+	zone.press()
+	# Danst er nog een vol vak op die plek, dan schuift dit erin zodra dat opstijgt.
+	_coming[spot].append(zone)
+	_place_next(spot)
+	for i in mini(VISIBLE_DEPTH, _stacks[col].size()):
+		var v: ZoneView = _stacks[col][i]
+		var fresh := not v.visible
+		v.show()
+		v.queue_at(_sign_pos(col, i), i, .05 + .04 * i, fresh)
 
 
-func _enter(p: Person, zone: ZoneView, seat: int) -> void:
-	p.seat = zone.seats[seat]
-	var to: Vector3 = zone.base + p.seat
-	var ahead := p.pos + Vector3(0, 0, -1.3)
-	p.travel(ahead, Vector3(to.x, 0, zone.base.z + 2.6), to, .62, 9.5, _arrive.bind(p, zone))
+func _place_next(spot: int) -> void:
+	if _shown[spot] != null or _coming[spot].is_empty():
+		return
+	var zone: ZoneView = _coming[spot].pop_front()
+	_shown[spot] = zone
+	zone.left.connect(func() -> void:
+		_shown[spot] = null
+		_place_next(spot))
+	zone.unfold(_spot_pos(spot))
 
 
-func _queue_to_zone(zone: ZoneView, seat: int) -> void:
-	_enter(crowd.take_head(), zone, seat)
-
-
-func _wait_to_zone(p: Person, zone: ZoneView, seat: int) -> void:
-	_shown_wait -= 1
-	p.bump(5.0)
-	_enter(p, zone, seat)
-
-
-func _queue_to_wait(slot: int) -> void:
-	_shown_wait += 1
-	var p := crowd.take_head()
-	var to := _slot_pos[slot] + Vector3(0, .06, 0)
-	p.travel(p.pos + Vector3(0, 0, -1.0), Vector3(to.x * .55, 0, WAIT_Z + .45), to, .22, 8.0, Callable())
+## Laat de volgende persoon uit de rij gaan zodra zijn vak openstaat.
+func _run_steps() -> void:
+	while not _steps.is_empty() and now >= _next_step:
+		var step: Array = _steps[0]
+		var zone: ZoneView = step[1]
+		if not zone.ready_for_people:
+			return
+		_steps.pop_front()
+		_next_step = maxf(now - .03, _next_step) + STEP
+		if step[0] < 0:
+			_stuck()
+			return
+		var p := crowd.take_head()
+		p.seat = zone.seats[step[2]]
+		var to: Vector3 = zone.base + p.seat
+		p.travel(p.pos + Vector3(0, 0, -1.2), Vector3(to.x, 0, zone.base.z + 2.3), to, .6, 15.0, _arrive.bind(p, zone))
 
 
 func _arrive(p: Person, zone: ZoneView) -> void:
 	p.zone = zone
 	p.pos = p.seat
-	p.want_cheer = .35
+	p.want_cheer = .3
 	zone.land()
 	_seated += 1
 	progress.emit(_seated, level.queue.size())
-	if zone.is_full():
-		_celebrate(zone)
-
-
-func _celebrate(zone: ZoneView) -> void:
-	for p in crowd.people:
-		if p.zone == zone:
-			p.want_cheer = 1.0
+	if not zone.is_full():
+		return
+	for other in crowd.people:
+		if other.zone == zone:
+			other.want_cheer = 1.0
 	_confetti(zone)
-	_at(now + 1.0, zone.fly_away)
-	zone.left.connect(_advance.bind(zone), CONNECT_ONE_SHOT)
+	_at(now + PARTY, zone.fly_away)
+	if _seated == level.queue.size() and not _over:
+		_over = true
+		_at(now + PARTY + .75, finished.emit.bind(true))
+
+
+## Alles bezet en de voorste past nergens: hij stampvoet, de open vakken schudden nee.
+func _stuck() -> void:
+	_over = true
+	_shake = 1.0
+	for i in 5:
+		if crowd.head + i < crowd.people.size():
+			crowd.people[crowd.head + i].angry = 1.3 - i * .15
+	for zone: Variant in _logical:
+		if zone != null:
+			(zone as ZoneView).refuse()
+	_at(now + 1.0, finished.emit.bind(false))
 
 
 func _confetti(zone: ZoneView) -> void:
 	for side: float in [-1.0, 1.0]:
 		var p := CPUParticles3D.new()
-		var flake := QuadMesh.new()
-		flake.size = Vector2(.24, .15)
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.vertex_color_use_as_albedo = true
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		flake.material = m
-		p.mesh = flake
+		p.mesh = ZoneView.cached("flake", _flake)
 		p.one_shot = true
-		p.explosiveness = .93
-		p.amount = 40
-		p.lifetime = 1.7
+		p.explosiveness = .95
+		p.amount = 28
+		p.lifetime = 1.4
 		p.direction = Vector3(-side * .35, 1, .25)
-		p.spread = 24.0
+		p.spread = 26.0
 		p.initial_velocity_min = 8.0
 		p.initial_velocity_max = 14.0
-		p.gravity = Vector3(0, -11, 0)
+		p.gravity = Vector3(0, -14, 0)
 		p.damping_min = .5
 		p.damping_max = 2.0
 		p.particle_flag_rotate_y = true
@@ -312,33 +326,15 @@ func _confetti(zone: ZoneView) -> void:
 		p.finished.connect(p.queue_free)
 
 
-func _advance(zone: ZoneView) -> void:
-	for c in _zones.size():
-		if _zones[c].is_empty() or _zones[c][0] != zone:
-			continue
-		_zones[c].pop_front()
-		for i in mini(VISIBLE_DEPTH, _zones[c].size()):
-			var v: ZoneView = _zones[c][i]
-			var fresh := not v.visible
-			v.show()
-			v.move_to(_zone_pos(c, i), i, .1 + .06 * i, fresh)
-		if _pending == c:
-			_at(now + .3, choose.bind(c))
-	if _seated == level.queue.size() and not _over:
-		_over = true
-		_at(now + .75, finished.emit.bind(true))
-
-
-func _overflow() -> void:
-	_over = true
-	_shake = 1.0
-	var p := crowd.take_head()
-	p.travel(p.pos + Vector3(0, 0, -.5), Vector3(0, 0, WAIT_Z + .5), Vector3(0, Art.GROUND_Y, WAIT_Z), .1, 7.0, func() -> void:
-		p.angry = 1.4)
-	for other in crowd.people:
-		if other.mode != Person.Mode.QUEUE and other.zone == null and other != p:
-			other.angry = 1.5
-	_at(now + 1.25, finished.emit.bind(false))
+static func _flake() -> Mesh:
+	var flake := QuadMesh.new()
+	flake.size = Vector2(.24, .15)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	flake.material = m
+	return flake
 
 
 func _process(delta: float) -> void:
@@ -348,40 +344,45 @@ func _process(delta: float) -> void:
 	while not _timeline.is_empty() and _timeline[0][0] <= now:
 		var next: Array = _timeline.pop_front()
 		next[1].call()
+	_run_steps()
 	crowd.update(delta, now)
-	_update_slots(delta)
-	_update_hint()
-	_shake = move_toward(_shake, 0.0, delta * 2.5)
-	camera.position = _cam_home + camera.basis.x * sin(now * 50.0) * .13 * _shake * _shake
-
-
-func _update_slots(delta: float) -> void:
 	if level == null:
 		return
-	# Laatste plek(ken): de wachtplek kleurt rood en klopt.
-	var want := 1.0 if _over and state.lost else clampf(_shown_wait - level.wait + 2, 0, 2) * .5
-	_danger = lerpf(_danger, want, 1.0 - exp(-8.0 * delta))
-	var beat := _danger * (.72 + .28 * sin(now * 8.0))
-	var tint := Color("c9b3f2").lerp(Palette.DANGER, beat)
-	for m in _slot_mats:
+	_update_spots(delta)
+	_update_hint()
+	if _shake > 0.0:
+		_shake = maxf(0.0, _shake - delta * 2.5)
+		camera.position = _cam_home + camera.basis.x * sin(now * 50.0) * .13 * _shake * _shake
+
+
+## Nog maar één plek vrij? Dan klopt die plek rood: hier moet je goed kiezen.
+func _update_spots(delta: float) -> void:
+	var last := accept_input and state.free_spots() == 1 and _steps.is_empty()
+	var want := 1.0 if last or (_over and state.lost) else 0.0
+	if want == 0.0 and _warn < .01:
+		return
+	_warn = lerpf(_warn, want, 1.0 - exp(-8.0 * delta))
+	var tint := Palette.SPOT.lerp(Palette.DANGER, _warn * (.55 + .35 * sin(now * 7.0)))
+	for m in _spot_mats:
 		m.set_shader_parameter("tint", tint)
 
 
 ## Alleen in level 1 en bij de eerste tik van level 2: een pijl boven een goede keuze.
 func _update_hint() -> void:
-	if level == null or not accept_input:
+	var fresh: bool = state.head == 0 and state.free_spots() == level.spots
+	if not accept_input or not (level.id == 1 or (level.id == 2 and fresh)) or now - _last_tap < .9 or not _steps.is_empty():
 		_arrow.hide()
 		return
-	var fresh: bool = state.head == 0
-	if not (level.id == 1 or (level.id == 2 and fresh)) or now - _last_tap < 1.1 or now < _release_free:
-		return
 	if not _arrow.visible:
-		for col: int in solver.good_moves(state.tops):
-			if _zones[col].is_empty() or _zones[col][0].busy:
-				continue
-			_arrow.position = _zone_pos(col, 0)
-			_arrow.show()
-			break
-	_arrow.position.y = 1.9 + absf(sin(now * 4.2)) * .5
-	_arrow.position.z = FRONT_Z + .75
-	_arrow.scale = Vector3.ONE * minf(1.0, (now - _last_tap - 1.1) * 5.0 + .01)
+		var front := level.queue[state.head]
+		var pick := -1
+		for col: int in solver.good_moves(state):
+			if pick < 0 or level.columns[col][state.tops[col]].x == front:
+				pick = col
+		if pick < 0:
+			return
+		_arrow.position = _sign_pos(pick, 0)
+		_arrow.show()
+	_arrow.position.y = 3.0 + absf(sin(now * 4.2)) * .5
+	_arrow.position.z = _sign_z(0) + .75
+	_arrow.scale = Vector3.ONE * minf(1.0, (now - _last_tap - .9) * 5.0 + .01)

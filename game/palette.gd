@@ -19,6 +19,7 @@ const HAIR: Array[Color] = [
 ]
 const INK := Color("3a2b57")
 const CREAM := Color("fff8ea")
+const SPOT := Color("cdb6ee")
 const DANGER := Color("ff4a3d")
 const GOOD := Color("22b573")
 

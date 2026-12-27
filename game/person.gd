@@ -4,7 +4,7 @@ extends RefCounted
 
 enum Mode { QUEUE, TRAVEL, STAND }
 
-const SIZE := 1.08
+const SIZE := 1.16
 
 var index := 0
 var kind := 0
@@ -56,7 +56,7 @@ func travel(via1: Vector3, via2: Vector3, to: Vector3, jump_height: float, speed
 	jump = jump_height
 	on_arrive = done
 	var length := (a.distance_to(b) + b.distance_to(c) + c.distance_to(d) + a.distance_to(d)) * 0.5
-	duration = 0.16 + length / speed
+	duration = 0.1 + length / speed
 
 
 func bump(strength: float) -> void:
@@ -71,8 +71,8 @@ func update(delta: float, now: float) -> void:
 			walk = move_toward(walk, 0.0, delta * 8.0)
 	squash_vel += (-squash * 420.0 - squash_vel * 15.0) * delta
 	squash = clampf(squash + squash_vel * delta, -0.4, 0.4)
-	cheer = lerpf(cheer, want_cheer, 1.0 - exp(-14.0 * delta))
-	yaw = lerp_angle(yaw, want_yaw, 1.0 - exp(-13.0 * delta))
+	cheer = lerpf(cheer, want_cheer, 1.0 - exp(-20.0 * delta))
+	yaw = lerp_angle(yaw, want_yaw, 1.0 - exp(-18.0 * delta))
 	angry = move_toward(angry, 0.0, delta)
 	if mode == Mode.STAND and zone != null:
 		pos = seat
@@ -88,7 +88,7 @@ func _travel(delta: float) -> void:
 	if step.length_squared() > 0.000004:
 		want_yaw = atan2(step.x, step.z)
 	next.y = Art.GROUND_Y
-	walk = move_toward(walk, 1.0, delta * 9.0)
+	walk = move_toward(walk, 1.0, delta * 14.0)
 	if u > jump_from:
 		var j := (u - jump_from) / (1.0 - jump_from)
 		next.y = lerpf(Art.GROUND_Y, d.y, smoothstep(0.0, 0.6, j)) + jump * 4.0 * j * (1.0 - j)

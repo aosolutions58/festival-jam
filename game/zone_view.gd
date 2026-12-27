@@ -9,18 +9,18 @@ static var _cache := {}
 var kind := 0
 var seats: Array = []
 var arrived := 0
-var busy := false
+var ready_for_people := false
 var gone := false
 var base := Vector3.ZERO
 
 var _mat: ShaderMaterial
-var _rope: MeshInstance3D
 var _stage := Node3D.new()
 var _sign := Node3D.new()
 var _tween: Tween
+var _fade := 0.0
 
 
-static func _mesh(key: String, make: Callable) -> ArrayMesh:
+static func cached(key: String, make: Callable) -> Mesh:
 	if not _cache.has(key):
 		_cache[key] = make.call()
 	return _cache[key]
@@ -34,8 +34,6 @@ func setup(zone: Vector2i) -> void:
 	add_child(_sign)
 	_add(_stage, "stage")
 	_add(_stage, "seats_%d" % zone.y)
-	_rope = _add(_stage, "rope")
-	_rope.position = Vector3(0, Art.DECK_Y - .06, Art.STAGE_D / 2 - .2)
 	_add(_stage, "symbol_%d" % kind).transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-8)), Vector3(0, 0, -Art.STAGE_D / 2 + .32)) \
 		* Transform3D(Basis.from_scale(Vector3.ONE * .6), Vector3(0, 1.95, .26))
 	_shade(_stage, preload("res://game/art/shadow_stage.png"), 6.0)
@@ -71,46 +69,49 @@ func set_glow(v: float) -> void:
 	_mat.set_shader_parameter("glow", v)
 
 
-## Naar een plek in de stapel. depth 0 = vooraan, als podium; daarachter als bordje.
-func move_to(target: Vector3, depth: int, delay := 0.0, from_nothing := false) -> void:
+## Als bordje in de stapel; depth 0 = vooraan en te kiezen.
+func queue_at(target: Vector3, depth: int, delay := 0.0, from_nothing := false) -> void:
 	base = target
-	var small := Vector3.ONE * .001
-	var tw := _fresh_tween().set_parallel()
-	if depth == 0:
-		# Het bordje hupt naar voren en klapt open tot podium.
-		position = target
-		scale = Vector3.ONE
-		_stage.show()
-		_stage.scale = small
-		if from_nothing:
-			_sign.hide()
-		else:
-			_sign.position = Vector3(0, Board.SIGN_Y, Board._sign_z(1) - target.z)
-			tw.tween_property(_sign, "position", Vector3(0, .6, .2), .24).set_trans(Tween.TRANS_SINE).set_delay(delay)
-			tw.tween_property(_sign, "scale", small, .14).set_ease(Tween.EASE_IN).set_delay(delay + .16)
-		var pop := delay if from_nothing else delay + .18
-		tw.tween_property(_stage, "scale", Vector3.ONE, .5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(pop)
-		return
 	_stage.hide()
-	var size := Vector3.ONE * (1.0 if depth == 1 else .86)
+	var size := Vector3.ONE * (1.16 if depth == 0 else .92)
 	if from_nothing:
 		position = target
-		scale = small
-	tw.tween_property(self, "position", target, .45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(delay)
-	tw.tween_property(self, "scale", size, .45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(delay)
+		scale = Vector3.ONE * .001
+	var tw := _fresh_tween().set_parallel()
+	tw.tween_property(self, "position", target, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(delay)
+	tw.tween_property(self, "scale", size, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(delay)
+	tw.tween_method(func(v: float) -> void: _mat.set_shader_parameter("fade", v),
+		_fade, 0.0 if depth == 0 else .28, .2).set_delay(delay)
+	_fade = 0.0 if depth == 0 else .28
 
 
 ## Directe reactie op de vinger.
 func press() -> void:
-	position = base
-	_stage.scale = Vector3.ONE
-	_sign.hide()
 	var tw := _fresh_tween()
-	tw.tween_property(self, "scale", Vector3(1.06, .8, 1.06), .06).set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "scale", Vector3(.97, 1.12, .97), .1).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(self, "scale", Vector3.ONE, .35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "scale", Vector3(1.24, .96, 1.24), .05).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "scale", Vector3(1.1, 1.28, 1.1), .07).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(self, "scale", Vector3.ONE * 1.16, .15).set_trans(Tween.TRANS_SINE)
 	var flash := create_tween()
-	flash.tween_method(func(v: float) -> void: _mat.set_shader_parameter("flash", v), .22, 0.0, .25)
+	flash.tween_method(func(v: float) -> void: _mat.set_shader_parameter("flash", v), .22, 0.0, .2)
+
+
+## Het bordje springt naar zijn plek en klapt open tot podium.
+func unfold(target: Vector3) -> void:
+	var from := position
+	base = target
+	var tw := _fresh_tween()
+	tw.tween_method(func(t: float) -> void:
+		position = from.lerp(target + Vector3(0, .3, .3), t) + Vector3(0, sin(t * PI) * 1.5, 0)
+		scale = Vector3.ONE * lerpf(1.16, .8, t), 0.0, 1.0, .2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		_sign.hide()
+		_mat.set_shader_parameter("flash", 0.0)
+		position = target
+		scale = Vector3(1.15, .1, 1.15)
+		_stage.show()
+		ready_for_people = true
+		set_glow(1.0))
+	tw.tween_property(self, "scale", Vector3.ONE, .28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Dit vak kan nu niet: even nee schudden.
@@ -118,15 +119,7 @@ func refuse() -> void:
 	var tw := create_tween()
 	var target := _stage if _stage.visible else _sign
 	for i in 4:
-		tw.tween_property(target, "position:x", [.09, -.09, .05, 0.0][i], .05).set_trans(Tween.TRANS_SINE)
-
-
-func open() -> void:
-	var tw := create_tween().set_parallel()
-	tw.tween_property(_rope, "position:y", -.4, .22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_property(_rope, "scale", Vector3(1, .2, 1), .22).set_ease(Tween.EASE_IN)
-	tw.chain().tween_callback(_rope.hide)
-	tw.tween_method(set_glow, 0.0, 1.0, .25)
+		tw.tween_property(target, "position:x", [.12, -.12, .07, 0.0][i], .05).set_trans(Tween.TRANS_SINE)
 
 
 ## Podium veert mee als iemand landt.
@@ -141,14 +134,14 @@ func is_full() -> bool:
 	return arrived >= seats.size()
 
 
-## Na het feest: inzakken, dan omhoog wegvliegen.
+## Na het feest: kort inzakken en dansend wegvliegen.
 func fly_away() -> void:
 	var tw := _fresh_tween()
-	tw.tween_property(self, "scale", Vector3(1.1, .72, 1.1), .16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tw.tween_callback(left.emit)
-	tw.tween_property(self, "scale", Vector3(.94, 1.12, .94), .12)
-	tw.parallel().tween_property(self, "position:y", 19.0, .75).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(self, "rotation:z", (-.22 if position.x > 0 else .22), .75).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "scale", Vector3(1.08, .78, 1.08), .09).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "scale", Vector3(.95, 1.1, .95), .08)
+	tw.parallel().tween_property(self, "position:y", 20.0, .55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(self, "rotation:z", (-.2 if position.x > 0 else .2), .5).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_callback(left.emit).set_delay(.16)
 	tw.tween_callback(func() -> void:
 		gone = true
 		hide())

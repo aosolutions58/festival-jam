@@ -63,6 +63,7 @@ jobs:
           sed -i "s|^config/version=.*|config/version=\"0.1.${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7}\"|" project.godot
           mkdir -p build/web
           godot --headless --path . --export-release Web
+          cp web/poster.jpg build/web/
           test -s build/web/index.wasm
           size=$(stat -c %s build/web/index.pck)
           echo "Spelpakket: $((size / 1024)) KB (maximum 8192 KB)"

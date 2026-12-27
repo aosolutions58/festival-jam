@@ -3,14 +3,14 @@ extends RefCounted
 ## Eén level, gelezen uit levels/level_NNN.json.
 ##
 ## Formaat:
-##   wait     aantal wachtplekken
+##   spots    aantal plekken op het plein voor open vakken
 ##   queue    de rij bezoekers, één letter per persoon (voorste eerst)
 ##   columns  per kolom een stapel vakken, voorste eerst; "R4" = rood, 4 plekken
 
 const LETTERS := "RBYGPK"  # rood, blauw, geel, groen, paars, roze
 
 var id := 0
-var wait := 6
+var spots := 3
 var queue := PackedInt32Array()
 var columns: Array = []  # Array[Array[Vector2i(kleur, plekken)]]
 
@@ -37,7 +37,7 @@ static func count_levels() -> int:
 static func from_dict(d: Dictionary) -> LevelData:
 	var out := LevelData.new()
 	out.id = int(d.get("id", 0))
-	out.wait = int(d.get("wait", 0))
+	out.spots = int(d.get("spots", 0))
 	for ch in str(d.get("queue", "")):
 		out.queue.append(LETTERS.find(ch))
 	for col: Array in d.get("columns", []):
@@ -58,13 +58,13 @@ func to_dict() -> Dictionary:
 		for z: Vector2i in stack:
 			c.append("%s%d" % [LETTERS[z.x], z.y])
 		cols.append(c)
-	return {"id": id, "wait": wait, "queue": q, "columns": cols}
+	return {"id": id, "spots": spots, "queue": q, "columns": cols}
 
 
 ## Controleert de structuur. Lege tekst = in orde.
 func validate() -> String:
-	if wait < 1 or wait > 8:
-		return "wait moet 1 t/m 8 zijn"
+	if spots < 1 or spots > 4:
+		return "spots moet 1 t/m 4 zijn"
 	if columns.is_empty() or columns.size() > 4:
 		return "1 t/m 4 kolommen nodig"
 	var need := {}

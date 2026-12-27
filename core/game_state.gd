@@ -3,70 +3,91 @@ extends RefCounted
 ## De spelregels, zonder beeld. Het spel én de levelcontrole gebruiken deze klasse,
 ## dus een level dat hier oplosbaar is, is dat in het spel ook.
 ##
-## Een zet = een kolom kiezen. Het voorste vak daarvan gaat open:
-##  1. wachtenden met die kleur gaan er als eersten in;
-##  2. daarna loopt de rij door tot het vak vol is; wie een andere kleur heeft,
-##     gaat naar een wachtplek. Is er geen plek meer, dan is het verloren.
+## Een zet = een kolom kiezen. Het voorste vak daarvan komt op een vrije plek op het plein.
+## Daarna loopt de rij door zolang de voorste persoon in een open vak past; anders wacht
+## de rij. Een vol vak vertrekt en maakt zijn plek vrij.
+## Verloren: alle plekken bezet terwijl de voorste persoon nergens in past.
 
-enum Ev { FROM_WAIT, FROM_QUEUE, TO_WAIT, OVERFLOW, ZONE_FULL }
+enum Ev { ENTER, FULL, STUCK }
 
 var level: LevelData
 var head := 0                      # index van de voorste in de rij
-var tops := PackedInt32Array()     # per kolom: hoeveel vakken al klaar
-var slots := PackedInt32Array()    # per wachtplek: persoon-index of -1
+var tops := PackedInt32Array()     # per kolom: hoeveel vakken al gekozen
+var open: Array = []               # per plek [kleur, plekken, bezet, volgnummer] of null
 var lost := false
+var _serial := 0
 
 
 func _init(data: LevelData) -> void:
 	level = data
 	tops.resize(data.columns.size())
-	slots.resize(data.wait)
-	slots.fill(-1)
+	open.resize(data.spots)
+
+
+func copy() -> GameState:
+	var out := GameState.new(level)
+	out.head = head
+	out.tops = tops.duplicate()
+	out.open = open.duplicate(true)
+	out.lost = lost
+	out._serial = _serial
+	return out
 
 
 func is_won() -> bool:
-	if lost:
-		return false
-	for c in tops.size():
-		if tops[c] < level.columns[c].size():
-			return false
-	return true
+	return not lost and head == level.queue.size()
 
 
 func can_play(col: int) -> bool:
-	return not lost and col >= 0 and col < tops.size() and tops[col] < level.columns[col].size()
+	return not lost and col >= 0 and col < tops.size() \
+		and tops[col] < level.columns[col].size() and free_spots() > 0
 
 
-func waiting_count() -> int:
-	return slots.size() - slots.count(-1)
+func free_spots() -> int:
+	return open.count(null)
 
 
-## Speelt een zet en geeft de gebeurtenissen terug in volgorde: [soort, persoon, plek]
-func play(col: int) -> Array:
+## Speelt een zet en geeft de gebeurtenissen terug in volgorde: [soort, persoon, plek, stoel]
+func play(col: int, spot := -1) -> Array:
 	var events: Array = []
 	if not can_play(col):
 		return events
+	if spot < 0 or open[spot] != null:
+		spot = open.find(null)
 	var zone: Vector2i = level.columns[col][tops[col]]
-	var filled := 0
-	for s in slots.size():
-		if filled < zone.y and slots[s] >= 0 and level.queue[slots[s]] == zone.x:
-			events.append([Ev.FROM_WAIT, slots[s], filled, s])
-			slots[s] = -1
-			filled += 1
-	while filled < zone.y:
-		var person := head
-		head += 1
-		if level.queue[person] == zone.x:
-			events.append([Ev.FROM_QUEUE, person, filled])
-			filled += 1
-			continue
-		var free := slots.find(-1)
-		if free < 0:
-			lost = true
-			events.append([Ev.OVERFLOW, person, -1])
-			return events
-		slots[free] = person
-		events.append([Ev.TO_WAIT, person, free])
 	tops[col] += 1
-	events.append([Ev.ZONE_FULL, -1, -1])
+	_serial += 1
+	open[spot] = [zone.x, zone.y, 0, _serial]
+	while head < level.queue.size():
+		var at := _spot_for(level.queue[head])
+		if at < 0:
+			break
+		events.append([Ev.ENTER, head, at, open[at][2]])
+		head += 1
+		open[at][2] += 1
+		if open[at][2] == open[at][1]:
+			open[at] = null
+			events.append([Ev.FULL, -1, at, -1])
+	if head < level.queue.size() and free_spots() == 0:
+		lost = true
+		events.append([Ev.STUCK, head, -1, -1])
 	return events
+
+
+## Bij twee open vakken van dezelfde kleur loopt het oudste eerst vol.
+func _spot_for(kind: int) -> int:
+	var best := -1
+	for i in open.size():
+		if open[i] != null and open[i][0] == kind and (best < 0 or open[i][3] < open[best][3]):
+			best = i
+	return best
+
+
+## Unieke omschrijving van de stand; op welke plek een vak staat maakt niet uit.
+func key() -> String:
+	var rows: Array = open.filter(func(z: Variant) -> bool: return z != null)
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[3] < b[3] if a[0] == b[0] else a[0] < b[0])
+	var out := str(tops)
+	for z: Array in rows:
+		out += "|%d.%d" % [z[0], z[1] - z[2]]
+	return out
