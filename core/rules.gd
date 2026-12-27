@@ -118,7 +118,7 @@ func lane(i: int, where: Vector2i, side: int) -> Dictionary:
 	return out
 
 
-## De poort waar de groep vanaf deze plek recht doorheen kan, of -1.
+## De poort waar de groep tegenaan staat en doorheen kan, of -1.
 func way_out(i: int, where: Vector2i, taken: Dictionary) -> int:
 	for g in gates.size():
 		if gates[g][2] != kinds[i] or closed(g):
@@ -128,7 +128,8 @@ func way_out(i: int, where: Vector2i, taken: Dictionary) -> int:
 		var wide := sizes[i].x if side % 2 == 0 else sizes[i].y
 		if from < gates[g][1] or from + wide > gates[g][1] + 2:
 			continue
-		if lane(i, where, side).keys().all(func(p: Vector2i) -> bool: return taken.get(p, i) == i):
+		var gap: int = [where.y, W - sizes[i].x - where.x, H - sizes[i].y - where.y, where.x][side]
+		if gap == 0 and lane(i, where, side).keys().all(func(p: Vector2i) -> bool: return taken.get(p, i) == i):
 			return g
 	return -1
 

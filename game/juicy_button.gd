@@ -4,7 +4,9 @@ extends Control
 
 signal pressed
 
-enum Icon { NONE, NEXT, RETRY, CLOSE, GEAR, MUSIC, SPEAKER, BUZZ, PAUSE, SURF, ARTIST, FILM, LOCK, HOME, SHOP, TROPHY, GRID, COINS, CHECK, NO_ADS }
+enum Icon { NONE, NEXT, RETRY, CLOSE, GEAR, MUSIC, SPEAKER, BUZZ, PAUSE, SURF, ARTIST, FILM, LOCK, HOME, SHOP, TROPHY, GRID, COINS, CHECK, NO_ADS, LIVES }
+
+var count := 0               # getal in het hart
 
 var color := Palette.CREAM
 var ink := Palette.INK
@@ -110,6 +112,21 @@ func _draw() -> void:
 			draw_circle(at, u * .23, Palette.GOOD, true, -1, true)
 			for d: Vector2 in [Vector2(.12, 0), Vector2(0, .12)]:
 				draw_line(at - d * u, at + d * u, Palette.CREAM, u * .07, true)
+		Icon.LIVES:
+			var heart := mid + Vector2(-size.x * .5 + u * .55, 0)
+			draw_heart(self, heart, u * .37)
+			var what := "∞" if count < 0 else str(count)
+			if count < 0:
+				for s: float in [-1.0, 1.0]:
+					draw_arc(heart + Vector2(.095 * s, -.02) * u, u * .085, 0, TAU, 24, Palette.CREAM, u * .055, true)
+			else:
+				var hs := int(u * .48)
+				draw_string(_font, heart + Vector2(-_font.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, hs).x / 2, hs * .29), what, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Palette.CREAM)
+			if count >= 0 and count < Wallet.LIVES:
+				var plus := mid + Vector2(size.x * .5 - u * .42, 0)
+				draw_circle(plus, u * .23, Palette.GOOD, true, -1, true)
+				for d: Vector2 in [Vector2(.12, 0), Vector2(0, .12)]:
+					draw_line(plus - d * u, plus + d * u, Palette.CREAM, u * .07, true)
 		Icon.CHECK:
 			draw_polyline(PackedVector2Array([mid + Vector2(-.2, .02) * u, mid + Vector2(-.05, .16) * u, mid + Vector2(.22, -.15) * u]), ink, u * .11, true)
 		Icon.NO_ADS:
@@ -154,10 +171,12 @@ func _draw() -> void:
 	if text != "":
 		var fs := int(u * .56)
 		var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var room := size.x * .86 if icon == Icon.NONE else size.x - u * 1.75
+		var room := size.x * .86 if icon == Icon.NONE else size.x - u * (1.95 if icon == Icon.LIVES else 1.75)
 		if w > room:
 			fs = int(fs * room / w)
 			w = room
+		if icon == Icon.LIVES:
+			mid.x += u * (.12 if count >= 0 and count < Wallet.LIVES else .4)
 		draw_string(_font, mid + Vector2(-w / 2, fs * .33), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 	if star:
 		_poly(Palette.shape(2), Vector2(size.x - u * .12, push + u * .12), u * .2, Color("ffc21c"), true)
@@ -190,6 +209,16 @@ static func draw_coin(on: CanvasItem, at: Vector2, r: float) -> void:
 	for v in Palette.shape(2):
 		p.append(at + Vector2(v.x, -v.y) * r * .52)
 	on.draw_colored_polygon(p, Color("fff3c4"))
+
+
+static func draw_heart(on: CanvasItem, at: Vector2, r: float, c := Color("ff3f58")) -> void:
+	for ring: Array in [[r * 1.12, c.darkened(.25)], [r, c]]:
+		var p := PackedVector2Array()
+		for v in Palette.shape(0):
+			p.append(at + Vector2(v.x, -v.y) * ring[0])
+		on.draw_colored_polygon(p, ring[1])
+		p.append(p[0])
+		on.draw_polyline(p, ring[1], 2.0, true)
 
 
 static func draw_gift(on: CanvasItem, at: Vector2, s: float) -> void:

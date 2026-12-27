@@ -55,6 +55,22 @@ func in_panel() -> Array:
 	return m._hud._panel.get_children().filter(func(c: Node) -> bool: return c is JuicyButton)
 
 
+func find(on: Node, what: String) -> JuicyButton:
+	if on is JuicyButton and on.text == what:
+		return on
+	for c in on.get_children():
+		var hit := find(c, what)
+		if hit:
+			return hit
+	return null
+
+
+func tab(i: int) -> void:
+	var bar: Control = m._hud._home._bar
+	await touch(bar.global_position + Vector2((i + .5) * bar.size.x / 5.0, 90))
+	await wait(30)
+
+
 func level(id: int) -> void:
 	m._start(id)
 	await wait(75)
@@ -197,7 +213,7 @@ func _run() -> void:
 		await wait(40)
 	var coins := w.coins
 	await wait(300)
-	check(w.coins == coins + 20, "20 munten verdiend")
+	check(w.coins == coins + 20 + (0 if m._cards.have.size() > 0 else 5) and m._cards.have.size() > 0, "20 munten en een kaart verdiend")
 	check(b.crowd.people.all(func(p: Person) -> bool: return p.pos.z < -17.0), "iedereen is bij het podium")
 	await shot("b_gewonnen")
 	await level(8)
@@ -254,43 +270,124 @@ func _run() -> void:
 	check(b.puzzle._held < 0 or b.puzzle._spot.distance_to(b.puzzle._want) < .5, "groep komt waar je vinger is")
 	b.lift()
 
+	# Poort zuigt pas aan van dichtbij, en niet door een ander heen
+	await level(1)
+	r = b.puzzle.rules
+	var step := r.easy_step()
+	var g := r.way_out(step[0], step[1], r.grid(step[0]))
+	var out := Vector2(Rules.DIRS[r.gates[g][0]])
+	b.puzzle._held = step[0]
+	b.puzzle._spot = Vector2(step[1]) - out * 2.0
+	b.puzzle._want = b.puzzle._spot
+	await wait(20)
+	check(b.puzzle._held == step[0], "twee vakken weg: nog niet weg")
+	b.puzzle._want = Vector2(step[1]) - out * .8
+	await wait(20)
+	check(b.puzzle._held < 0 and r.at[step[0]] == null, "vlakbij: de poort zuigt hem naar binnen")
+	b.lift()
+
 	# Beginscherm
 	m._done = {1: true, 2: true, 3: true, 4: true}
 	m._level_id = 5
+	b.puzzle._started = false
 	m._go_home()
 	await wait(40)
-	check(hud.at_home and b.puzzle == null and not hud._top.visible and b.crowd.people.size() == 20, "beginscherm met publiek")
+	check(hud.at_home and b.puzzle == null and not hud._top.visible and b.crowd.people.size() == 34, "beginscherm met publiek")
 	check(m._rivals.began > 0, "ranglijst is begonnen")
 	await shot("e_begin")
-	await button(hud._home._row[1])
-	await wait(30)
-	await shot("f_ranglijst")
-	check(hud.is_open(), "ranglijst opent")
-	await button(in_panel()[0])
-	await wait(20)
-	await button(hud._home._row[0])
-	await wait(30)
+	await tab(Home.Tab.RANKING)
+	check(not hud.is_open(), "ranglijst nog dicht in level 5")
+	m._done[5] = true
+	m._refresh()
+	await tab(Home.Tab.RANKING)
+	check(hud.is_open() and hud._home.tab == Home.Tab.RANKING, "ranglijst opent vanaf level 6")
+	await tab(Home.Tab.CARDS)
+	check(hud._home.tab == Home.Tab.CARDS, "van blad naar blad")
+	await tab(Home.Tab.HOME)
+	check(not hud.is_open(), "terug naar huis")
+	await tab(Home.Tab.SHOP)
 	await shot("g_winkel")
 	var had := w.coins
-	await button(in_panel()[0].get_parent().get_children().filter(func(c: Node) -> bool: return not c is JuicyButton and c.get_child_count() > 0)[0].get_child(0))
+	await button(find(hud._panel, "€ 1,99"))
 	await wait(30)
 	await shot("h_test")
 	check(w.coins == had, "eerst bevestigen")
 	await button(in_panel()[1])
 	await wait(35)
-	await shot("i_cadeau")
-	check(w.coins == had + 1500 and w.starter_bought, "startpakket gekregen")
+	check(w.coins == had + 1500 and w.starter_bought and w.endless(m._now()), "startpakket gekregen, met oneindig levens")
 	await button(in_panel()[0])
 	await wait(30)
+	var all := w.coins
+	for n in Wallet.FILMS_A_DAY + 1:
+		await button(in_panel()[-1])
+		await wait(215)
+	check(w.coins == all + Wallet.FILM_COINS * Wallet.FILMS_A_DAY, "hooguit %d filmpjes per dag" % Wallet.FILMS_A_DAY)
+	w.bought("festival", m._now())
+	check(w.no_ads, "geen reclame bij het festivalpakket")
+	w.no_ads = false
+	await tab(Home.Tab.HOME)
+
+	# Profiel
+	await touch(hud._home._face.get_global_rect().get_center())
+	await wait(30)
+	check(hud.is_open(), "profiel opent")
+	var looks: int = m._stats.face
+	await button(in_panel()[2])
+	check(m._stats.face == looks + 1, "ander gezicht gekozen")
 	await button(in_panel()[0])
 	await wait(20)
-	for n in Wallet.FILMS_A_DAY + 1:
-		await button(hud._home._row[2])
-		await wait(200)
-		if hud.is_open():
-			hud.hide_overlay()
-			await wait(15)
-	check(w.coins == had + 1500 + Wallet.FILM_COINS * Wallet.FILMS_A_DAY, "hooguit %d filmpjes per dag" % Wallet.FILMS_A_DAY)
+
+	# Levens
+	w.endless_until = 0
+	w.lives = Wallet.LIVES
+	await level(8)
+	hud.retry.emit()
+	await wait(40)
+	check(w.lives == Wallet.LIVES and not hud.is_open(), "nog niet begonnen: opnieuw kost niets")
+	b.puzzle._started = true
+	hud.retry.emit()
+	await wait(30)
+	check(hud.is_open() and w.lives == Wallet.LIVES, "halverwege: eerst vragen")
+	await shot("k_stoppen")
+	await button(in_panel()[1])
+	await wait(60)
+	check(w.lives == Wallet.LIVES - 1 and not hud.is_open(), "stoppen kost een leven")
+	w.lives = 1
+	b.puzzle._started = true
+	b.puzzle._left = .1
+	await wait(110)
+	hud.retry.emit()
+	await wait(70)
+	check(w.lives == 0 and hud.at_home and hud.is_open(), "levens op: thuis, met de keuze")
+	await shot("l_levens")
+	await button(in_panel()[1])
+	await wait(230)
+	check(w.lives == 1 and not hud.is_open(), "filmpje geeft een leven")
+	w.life_from = m._now() - Wallet.LIFE_TIME * 2 - 5
+	w.refresh_lives(m._now())
+	check(w.lives == 3 and w.life_left(m._now()) == Wallet.LIFE_TIME - 5, "levens komen vanzelf terug")
+
+	# Vooraf hulpjes kiezen
+	w.stock = [1, 0, 0]
+	w.coins = Wallet.PRICE[1]
+	m._level_id = 8
+	m._refresh()
+	await button(hud._home._play)
+	await wait(35)
+	await shot("m_kiezen")
+	await button(in_panel()[1])
+	await button(in_panel()[2])
+	await button(in_panel()[-1])
+	await wait(150)
+	check(not hud.at_home and w.stock[0] == 0 and w.stock[1] == 0 and w.coins == 0, "twee gekozen, een met munten gekocht")
+	check(b.puzzle.done >= 1 and b.puzzle._left == b.puzzle.rules.time + Wallet.HEAD_START, "meteen voorsprong")
+	check(b.accept_input, "en je kunt spelen")
+
+	# Kaarten
+	var cards := Cards.new()
+	for n in 400:
+		cards.draw()
+	check(cards.have.size() == Cards.total() and cards.full_sets() == 4, "alle kaarten zijn te krijgen")
 
 	# Cadeau per tien levels, en prijs als de ranglijst om is
 	for n in range(1, 11):
@@ -321,6 +418,8 @@ func _run() -> void:
 
 	# Spelen en weer naar huis
 	await button(hud._home._play)
+	await wait(30)
+	await button(in_panel()[-1])
 	await wait(40)
 	check(not hud.at_home and b.puzzle != null and hud._top.visible, "speelknop start het level")
 	# Reclame tussen levels, behalve als je die hebt weggekocht
@@ -330,7 +429,10 @@ func _run() -> void:
 	m._on_next()
 	check(hud._film != null, "reclame na drie levels")
 	await wait(230)
-	check(m._level_id == 13, "daarna het volgende level")
+	check(m._level_id == 12 and hud.is_open(), "daarna kiezen voor het volgende level")
+	hud.begin.emit(13, [])
+	await wait(40)
+	check(m._level_id == 13 and not hud.is_open(), "en dan begint het")
 	w.no_ads = true
 	m._wins = 3
 	m._last_ad = -9999999
@@ -354,7 +456,7 @@ func _run() -> void:
 	again._save = m._save
 	again._count = m._count
 	again._read_progress()
-	check(again._wallet.coins == w.coins and again._done.has(8), "munten en levels blijven bewaard")
+	check(again._wallet.coins == w.coins and again._done.has(8) and again._cards.have.size() == m._cards.have.size() and again._stats == m._stats, "munten en levels blijven bewaard")
 	again.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(m._save))
 	print("hulpjestest klaar, %d fouten" % errors)

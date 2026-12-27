@@ -7,7 +7,8 @@ const C := 1.3                           # maat van een vak
 const EDGE := Vector2(Rules.W * C / 2, Rules.H * C / 2)
 const WALL := .19                        # hart van de muur, vanaf de rand van het veld
 const RING := Vector2(5.0, 6.35)         # hart van de rondweg, gelijk aan art/build_art.py
-const SNAP := .1                         # zo lang op de goede plek = gaan, ook met je vinger erop
+const PULL := 1.0                        # zo dichtbij (in vakken) zuigt een poort zijn kleur aan
+const CLOCK := Color("4b3a86")
 
 var board: Board
 var rules: Rules
@@ -20,7 +21,6 @@ var _held := -1
 var _grab := Vector2.ZERO
 var _spot := Vector2.ZERO                # plek van de vastgepakte groep, in vakken
 var _want := Vector2.ZERO
-var _dwell := 0.0
 var _leaving: Array = []                 # [vakken die nog bezet zijn, poort, tijd tot vrij, vroegste volgende]
 var _look := true                        # er is iets veranderd: kijk wie er kan gaan
 var _left := 0.0
@@ -30,8 +30,7 @@ var aiming := -1                         # hulpje dat wacht tot je een groep aan
 var _no_until := 0.0
 var _slide_after := 0.0
 var frozen := 0.0                        # zo lang staat de klok nog stil
-var _clock := Label3D.new()
-var _clock_pill := Art.toy(Color("4b3a86"))
+var _second := 0
 
 
 func start(d: Dictionary, with_hint: bool) -> void:
@@ -56,18 +55,6 @@ func start(d: Dictionary, with_hint: bool) -> void:
 		m.setup(board, rules.kinds[i], rules.shapes[i].map(func(c: Vector2i) -> Vector3: return Vector3(c.x, 0, c.y) * C), C, 1.0, _world(Vector2(rules.at[i])), rules.axes[i], rules.under[i])
 		_mats.append(m)
 	_locks()
-	var pill := MeshInstance3D.new()
-	pill.mesh = MeshKit.new().use(MeshKit.Mat.TINT).prism(Palette.round_rect(3.7, 1.42, .68), .2, .06).build()
-	pill.material_override = _clock_pill
-	pill.transform = Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(Board.PITCH)), Vector3(0, .3, 9.0))
-	add_child(pill)
-	_clock.font = preload("res://game/baloo2.ttf")
-	_clock.font_size = 128
-	_clock.pixel_size = .0079
-	_clock.outline_size = 0
-	_clock.position.z = .24
-	pill.add_child(_clock)
-	_show_time()
 	if with_hint:
 		_hint = rules.easy_step()
 
@@ -173,7 +160,6 @@ func press(screen: Vector2) -> void:
 			_held = who
 			_spot = Vector2(rules.at[who])
 			_want = _spot
-			_dwell = 0.0
 			_grab = _cell_at(screen, .4) - _spot
 			_started = true
 			_hint = []
@@ -261,15 +247,38 @@ func _follow(delta: float) -> void:
 		if board.now > _slide_after:
 			_slide_after = board.now + .11
 			Sound.play("slide", .9 + .06 * ((cell.x + cell.y) % 4))
-	# Staat hij goed en is de weg vrij, dan hoef je niet eens los te laten.
-	var g := rules.way_out(_held, cell, taken)
-	var across: int = 0 if g < 0 else rules.gates[g][0] % 2       # alleen links-rechts van de poort telt
-	if g >= 0 and absf(_spot[across] - cell[across]) < .35:
-		_dwell += delta
-		if _dwell > SNAP:
-			_drop(cell)
-	else:
-		_dwell = 0.0
+	# Dicht bij de poort van zijn kleur: die zuigt hem naar binnen, ook met je vinger er nog op.
+	var to := _pull(taken)
+	if to.x >= 0:
+		var m := _mats[_held]
+		_drop(to)
+		var tw := m.fresh().set_parallel()
+		tw.tween_property(m, "position", _world(Vector2(to)), .09)
+		tw.tween_property(m, "scale", Vector3.ONE, .09)
+
+
+## Het vak tegen de poort waar de vastgepakte groep naartoe gezogen wordt, of (-1, -1).
+func _pull(taken: Dictionary) -> Vector2i:
+	for g: Array in rules.gates:
+		if g[2] != rules.kinds[_held]:
+			continue
+		var beside: int = g[0] % 2           # 0: poort boven of onder, dus x telt als opzij
+		var ahead := 1 - beside
+		var wide: int = rules.sizes[_held][beside]
+		if wide > 2:
+			continue
+		var to := Vector2i.ZERO
+		to[beside] = clampi(roundi(_spot[beside]), g[1], g[1] + 2 - wide)
+		to[ahead] = 0 if g[0] in [0, 3] else [Rules.W, Rules.H][ahead] - rules.sizes[_held][ahead]
+		var off := (Vector2(to) - _spot).abs()
+		if off[ahead] > PULL or off[beside] > .7 or (rules.axes[_held] > 0 and off[2 - rules.axes[_held]] > .01):
+			continue
+		# Niet door een ander heen: ook het vak ervoor moet vrij zijn.
+		if off[ahead] > .06 and not rules.fits(_held, to - Rules.DIRS[g[0]], taken):
+			continue
+		if rules.way_out(_held, to, taken) >= 0:
+			return to
+	return Vector2i(-1, -1)
 
 
 func _around(budget: float, taken: Dictionary) -> void:
@@ -339,28 +348,36 @@ func _go(i: int, g: int, cells: Dictionary) -> void:
 	var first: float = ahead.call(order[0])
 	var far := 0.0
 	var here := Vector2i(rules.at[i])
+	var shift := _world(Vector2(here)) - m.position     # hij schuift nog het laatste stukje aan
+	shift.y = 0.0
+	first += Vector2(shift.x, shift.z).dot(dir)
 	rules.take(i)
 	for n: int in order:
 		var p := m.people[n]
-		var gap: float = first - ahead.call(n)
+		var gap: float = first - ahead.call(n) - Vector2(shift.x, shift.z).dot(dir)
 		far = maxf(far, gap)
-		var path := _route(p.pos, side)
+		var path := _route(p.pos + shift, side)
 		p.want_yaw = atan2(dir.x, dir.y)
 		p.bump(4.0)
-		board.after(.06 + gap * .035, func() -> void: board.to_show(p, path))
+		board.after(.03 + gap * .03, func() -> void:
+			board.to_show(p, path)
+			p.speed = 9.0)
 	var to_edge := (EDGE.y if side % 2 == 0 else EDGE.x) - first
 	var passes := .25 + to_edge / 9.0
 	_leaving.append([cells, g, board.now + passes + far / 9.0, board.now + .2 + far / 9.0])
 	board.after(passes, func() -> void:
 		_gates[g].nudge()
 		board.confetti.burst(_gate_pos(g) + Vector3(0, 1.3, 0)))
-	_gone(i, here)
+	_gone(i, here, side)
 
 
 ## Voor elke groep die weg is, lopend of opgetild.
-func _gone(i: int, here: Vector2i) -> void:
+func _gone(i: int, here: Vector2i, side := -1) -> void:
 	_hint = []
-	if rules.at[i] == null:
+	if rules.at[i] == null and side >= 0:
+		var out := Vector3(Rules.DIRS[side].x, 0, Rules.DIRS[side].y)
+		_mats[i].suck(_world(Vector2(here)), out, C * (.5 + (rules.sizes[i][1 - side % 2] - 1 if side in [1, 2] else 0)))
+	elif rules.at[i] == null:
 		_mats[i].leave()
 	else:
 		_mats[i].peel(_world(Vector2(here)), rules.kinds[i])
@@ -369,7 +386,7 @@ func _gone(i: int, here: Vector2i) -> void:
 	# Elke volgende groep klinkt een toon hoger.
 	Sound.play("go", pow(2.0, [0, 2, 4, 7, 9][done % 5] / 12.0) * (.75 if done % 10 < 5 else 1.0))
 	Sound.play("steps", 1.0 + .08 * (done % 3))
-	Sound.buzz(18)
+	Sound.buzz(35)
 	if _locks():
 		_look = true
 		board.after(.25, func() -> void:
@@ -386,9 +403,6 @@ func _gone(i: int, here: Vector2i) -> void:
 func freeze() -> void:
 	frozen = Wallet.PAUSE_TIME
 	_started = true
-	_clock_pill.set_shader_parameter("tint", Color("1f9fd8"))
-	_clock.scale = Vector3.ONE * 1.6
-	create_tween().tween_property(_clock, "scale", Vector3.ONE, .5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Sound.play("unlock", .8)
 	Sound.buzz(20)
 
@@ -407,13 +421,41 @@ func _help(who: int) -> void:
 	var kind := aiming
 	aiming = -1
 	board.arrow.hide()
+	board.helped.emit(kind)
+	_send(kind, who)
+
+
+func _send(kind: int, who: int) -> void:
 	var all: Array = [who]
 	if kind == Wallet.ARTIST:
 		all = range(rules.at.size()).filter(func(i: int) -> bool: return rules.at[i] != null and rules.kinds[i] == rules.kinds[who])
-	board.helped.emit(kind)
 	for n in all.size():
 		_surf(all[n], .12 * n)
 	_look = true
+
+
+## Vooraf gekozen hulpje: begint vanzelf, bij de lastigste groep of de grootste kleur.
+func head_start(kind: int) -> void:
+	if not board.accept_input or done == total:
+		return
+	if kind == Wallet.PAUSE:
+		_left += Wallet.HEAD_START
+		Sound.play("unlock")
+		return
+	var best := -1
+	var most := -1
+	for i in rules.at.size():
+		if rules.at[i] == null or i == _held or board.now < _mats[i].ready_at:
+			continue
+		var worth: int = rules.shapes[i].size() + (10 if rules.locked(i) else 0)
+		if kind == Wallet.ARTIST:
+			worth = range(rules.at.size()).filter(func(n: int) -> bool: return rules.at[n] != null and rules.kinds[n] == rules.kinds[i]).size()
+		if worth > most:
+			most = worth
+			best = i
+	if best >= 0:
+		lift()
+		_send(kind, best)
 
 
 ## Crowdsurfen: over iedereen heen naar de dichtstbijzijnde poort van hun kleur.
@@ -448,8 +490,6 @@ func _surf(i: int, wait: float) -> void:
 ## Toegift nadat de tijd om was.
 func extra_time() -> void:
 	_left = Wallet.EXTRA_TIME
-	_clock_pill.set_shader_parameter("tint", Color("4b3a86"))
-	_show_time()
 	_look = true
 
 
@@ -484,11 +524,22 @@ func _route(from: Vector3, side: int) -> PackedVector3Array:
 
 # --- verloop -----------------------------------------------------------------------------
 
-func _show_time() -> void:
+func _tick_sound() -> void:
 	var s := ceili(_left)
-	if s < 10 and s > 0 and _clock.text != "%d:%02d" % [s / 60, s % 60]:
+	if s < 10 and s > 0 and _second != s:
 		Sound.play("tick", 1.0 if s % 2 else .84)
-	_clock.text = "%d:%02d" % [s / 60, s % 60]
+	_second = s
+
+
+func clock_text() -> String:
+	var s := ceili(_left)
+	return "%d:%02d" % [s / 60, s % 60]
+
+
+func clock_color() -> Color:
+	if frozen > 0.0:
+		return Color("1f9fd8")
+	return CLOCK.lerp(Palette.DANGER, .5 + .5 * sin(board.now * 8.0)) if _left < 10.0 else CLOCK
 
 
 func tick(delta: float) -> void:
@@ -518,13 +569,10 @@ func tick(delta: float) -> void:
 		if frozen > 0.0:
 			frozen = maxf(0.0, frozen - delta)
 			if frozen == 0.0:
-				_clock_pill.set_shader_parameter("tint", Color("4b3a86"))
 				Sound.play("tick")
 		else:
 			_left = maxf(0.0, _left - delta)
-			_show_time()
-		if _left < 10.0 and frozen == 0.0:
-			_clock_pill.set_shader_parameter("tint", Color("4b3a86").lerp(Palette.DANGER, .5 + .5 * sin(board.now * 8.0)))
+			_tick_sound()
 		if _left == 0.0:
 			lift()
 			board.lose()

@@ -6,6 +6,7 @@ enum { PAUSE, SURF, ARTIST }
 
 const PRICE: Array[int] = [40, 60, 100]  # klok stil, één groep, hele kleur
 const PAUSE_TIME := 10.0
+const HEAD_START := 10.0                 # klok vooraf gekozen: zoveel seconden erbij
 const EXTRA_TIME := 30.0
 const EXTRA_PRICE := 50
 const START := 100
@@ -46,12 +47,16 @@ static func reward(level: int, first_time: bool) -> int:
 # --- winkel ------------------------------------------------------------------------------
 # Prijzen zijn voorbeelden; in de echte apps komen ze van Google en Apple.
 
+# hours: zo lang oneindig levens.
 const SHOP: Array[Dictionary] = [
-	{"id": "starter", "coins": 1500, "help": 3, "price": "€ 1,99"},
-	{"id": "no_ads", "coins": 0, "help": 0, "price": "€ 3,99"},
-	{"id": "small", "coins": 1000, "help": 0, "price": "€ 1,99"},
-	{"id": "medium", "coins": 3000, "help": 0, "price": "€ 4,99"},
-	{"id": "large", "coins": 8000, "help": 0, "price": "€ 9,99"},
+	{"id": "starter", "coins": 1500, "help": 3, "hours": 1, "no_ads": false, "price": "€ 1,99"},
+	{"id": "friends", "coins": 2500, "help": 5, "hours": 3, "no_ads": false, "price": "€ 4,99"},
+	{"id": "festival", "coins": 6000, "help": 10, "hours": 12, "no_ads": true, "price": "€ 9,99"},
+	{"id": "vip", "coins": 14000, "help": 25, "hours": 48, "no_ads": true, "price": "€ 19,99"},
+	{"id": "small", "coins": 1000, "help": 0, "hours": 0, "no_ads": false, "price": "€ 1,99"},
+	{"id": "medium", "coins": 3000, "help": 0, "hours": 0, "no_ads": false, "price": "€ 4,99"},
+	{"id": "large", "coins": 8000, "help": 0, "hours": 0, "no_ads": false, "price": "€ 9,99"},
+	{"id": "no_ads", "coins": 0, "help": 0, "hours": 0, "no_ads": true, "price": "€ 3,99"},
 ]
 const FILM_COINS := 30
 const FILMS_A_DAY := 5
@@ -83,9 +88,60 @@ func add(more_coins: int, help: int) -> void:
 		stock[kind] += help
 
 
-func bought(id: String) -> void:
+func bought(id: String, now: int) -> void:
 	for item in SHOP:
 		if item.id == id:
 			add(item.coins, item.help)
-	no_ads = no_ads or id == "no_ads"
+			no_ads = no_ads or item.no_ads
+			if item.hours > 0:
+				endless_until = maxi(endless_until, now) + item.hours * 3600
 	starter_bought = starter_bought or id == "starter"
+
+
+# --- levens ------------------------------------------------------------------------------
+# Je verliest er alleen een als je een level niet haalt of halverwege stopt.
+
+const LIVES := 5
+const LIFE_TIME := 20 * 60               # zo snel komt er een bij
+const LIVES_PRICE := 100                 # in één keer vol
+
+var lives := LIVES
+var life_from := 0                       # sinds wanneer het volgende leven onderweg is
+var endless_until := 0
+
+
+func refresh_lives(now: int) -> void:
+	# Klok van de telefoon teruggezet? Dan begint het wachten gewoon opnieuw.
+	life_from = mini(life_from, now)
+	while lives < LIVES and now - life_from >= LIFE_TIME:
+		lives += 1
+		life_from += LIFE_TIME
+
+
+func endless(now: int) -> bool:
+	return now < endless_until
+
+
+func can_play(now: int) -> bool:
+	refresh_lives(now)
+	return lives > 0 or endless(now)
+
+
+func lose_life(now: int) -> void:
+	refresh_lives(now)
+	if endless(now) or lives == 0:
+		return
+	if lives == LIVES:
+		life_from = now
+	lives -= 1
+
+
+## Seconden tot het volgende leven.
+func life_left(now: int) -> int:
+	return life_from + LIFE_TIME - now
+
+
+# --- vrijspelen --------------------------------------------------------------------------
+
+const CARDS_FROM := 4                    # collectie
+const RANKING_FROM := 6                  # ranglijst

@@ -9,9 +9,14 @@ signal settings_changed
 signal boost(kind: int)
 signal buy_time
 signal go_home
-signal ranking
+signal tab(which: int)                  # Home.Tab
+signal profile
+signal hearts
+signal fill_lives
+signal buy_help(kind: int)
+signal begin(level_id: int, picks: Array)
 signal buy(id: String)
-signal film_seen(kind: int)              # -1 = extra tijd, -2 = tussen levels, -3 = gratis munten
+signal film_seen(kind: int)              # -1 = extra tijd, -2 = tussen levels, -3 = gratis munten, -4 = leven
 
 const BOOST: Array = [[JuicyButton.Icon.PAUSE, Color("1f9fd8")], [JuicyButton.Icon.SURF, Color("e8527f")], [JuicyButton.Icon.ARTIST, Color("6a3fc4")]]
 
@@ -19,6 +24,11 @@ var _root := Control.new()
 var _top := Control.new()
 var _chip: JuicyButton
 var _bar := Control.new()
+var board: Board              # voor de klok
+var _clock := ""
+var _clock_color := Color.WHITE
+var _clock_pop := 0.0
+var _was_frozen := false
 var _bar_value := 0.0
 var _bar_target := 0.0
 var _moving_until := 0
@@ -29,11 +39,15 @@ var _height := .5             # 0 = bovenaan, 1 = onderaan
 var _stats: Label
 var _film: Control
 var _home: Home
+var pages := Pages.new(self)
+var _page_tab := -1            # open tabblad, of -1
+var _fit := 1.0
 var at_home := false
 var _wallet: Wallet
 var films_left := 0
 var _curtain := ColorRect.new()
 var _opening: Tween
+var _closing: Tween
 const PER_PAGE := 25
 var _low := Control.new()                # onderin: munten en hulpjes
 var _low_on := false
@@ -77,6 +91,9 @@ func _ready() -> void:
 	_root.add_child(_home)
 	_home.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_home.hide()
+	_root.add_child(_home.frame)
+	_home.frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_home.frame.hide()
 	_root.add_child(_overlay)
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.hide()
@@ -104,15 +121,15 @@ func _layout() -> void:
 	_chip.position = Vector2(40, 0)
 	_top.get_node("Again").position = Vector2(width - 312, 0)
 	_top.get_node("Gear").position = Vector2(width - 168, 0)
-	_bar.position = Vector2(270, 34)
-	_bar.size = Vector2(width - 270 - 352, 56)
+	_bar.position = Vector2(width / 2 - 170, 0)
+	_bar.size = Vector2(340, 122)
 	_bar.queue_redraw()
 	var under := 0.0
 	if OS.has_feature("mobile"):
 		var safe := DisplayServer.get_display_safe_area()
 		var window := DisplayServer.window_get_size()
 		under = maxf(0.0, window.y - safe.end.y) * size.y / maxf(window.y, 1.0)
-	_home.arrange(size, 36 + inset, under)
+	_home.arrange(size, 20 + inset, under)
 	_low.position = Vector2(_top.position.x, size.y - (236 + under) * _low_in)
 	_low.size = Vector2(width, 200)
 	_purse.position = Vector2(40, 45)
@@ -120,7 +137,14 @@ func _layout() -> void:
 	for i in _boosts.size():
 		_boosts[i].position = Vector2(width - 40 - 190 - (2 - i) * 212, 0)
 	if _panel:
-		_panel.position = Vector2((size.x - _panel.size.x) / 2, (size.y - _panel.size.y) * _height)
+		# Past het niet, dan wordt het hele venster iets kleiner.
+		var free := Rect2(20, 30, size.x - 40, size.y - 60)
+		if _page_tab >= 0 and at_home:
+			free = Rect2(20, _home.inset + Home.TOP + 25, size.x - 40, size.y - _home.inset - Home.TOP - Home.BAR - under - 90)
+		_fit = minf(1.0, minf(free.size.x / _panel.size.x, free.size.y / _panel.size.y))
+		if _opening == null or not _opening.is_running():
+			_panel.scale = Vector2.ONE * _fit
+		_panel.position = free.position + (free.size - _panel.size) * Vector2(.5, _height)
 
 
 func set_level(id: int) -> void:
@@ -148,6 +172,16 @@ func _process(delta: float) -> void:
 	if absf(_bar_target - _bar_value) > .0005:
 		_bar_value = lerpf(_bar_value, _bar_target, 1.0 - exp(-9.0 * delta))
 		_bar.queue_redraw()
+	if board and board.puzzle and not at_home:
+		var p := board.puzzle
+		if p.frozen > 0.0 and not _was_frozen:
+			_clock_pop = 1.0
+		_was_frozen = p.frozen > 0.0
+		_clock_pop = move_toward(_clock_pop, 0.0, delta * 2.5)
+		if _clock != p.clock_text() or _clock_color != p.clock_color() or _clock_pop > 0.0:
+			_clock = p.clock_text()
+			_clock_color = p.clock_color()
+			_bar.queue_redraw()
 	if _stats and is_instance_valid(_stats):
 		_stats.text = "%d fps  %.1f ms  %dp  %s" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 			DisplayServer.window_get_size().x * get_viewport().scaling_3d_scale, ProjectSettings.get_setting("application/config/version", "dev")]
@@ -161,14 +195,20 @@ func _box(on: CanvasItem, rect: Rect2, c: Color, r: float) -> void:
 	on.draw_style_box(sb, rect)
 
 
+## Klok met de voortgang als licht randje eronder.
 func _draw_bar() -> void:
-	var h := _bar.size.y
-	_box(_bar, Rect2(Vector2.ZERO, _bar.size), Palette.CREAM, h / 2)
-	var inner := _bar.size.x - 16
-	var w := maxf(h - 16, inner * _bar_value)
+	var size := _bar.size
+	_box(_bar, Rect2(Vector2(0, 8), size), _clock_color.darkened(.35), size.y / 2)
+	_box(_bar, Rect2(Vector2.ZERO, size), _clock_color, size.y / 2)
+	# Vergroten en niet een grotere letter: elke lettermaat kost blijvend geheugen.
+	_bar.draw_set_transform(Vector2(size.x / 2, size.y / 2 - 10), 0.0, Vector2.ONE * (1.0 + .33 * _clock_pop))
+	_text(_bar, Vector2.ZERO, _clock, 78, Palette.CREAM)
+	_bar.draw_set_transform(Vector2.ZERO)
+	var line := Rect2(60, size.y - 26, size.x - 120, 12)
+	_box(_bar, line, Color(Palette.INK, .35), 6)
 	if _bar_value > .001:
-		_box(_bar, Rect2(8, 8, w, h - 16), Palette.GOOD, h / 2 - 8)
-	_star(_bar, Vector2(_bar.size.x - 14, h / 2), 40.0, Color("ffc21c") if _bar_value > .985 else Color("e2cfb0"))
+		line.size.x = maxf(12, line.size.x * _bar_value)
+		_box(_bar, line, Color("ffc21c"), 6)
 
 
 func _star(on: CanvasItem, at: Vector2, r: float, c: Color) -> void:
@@ -198,10 +238,15 @@ func change(what: Callable) -> void:
 func show_home(on: bool) -> void:
 	at_home = on
 	_home.visible = on
+	_home.frame.visible = on
 	_top.visible = not on
 	if on:
 		_tip = ""
 		_coach.queue_redraw()
+
+
+func keep_moving(ms: int) -> void:
+	_moving_until = maxi(_moving_until, Time.get_ticks_msec() + ms)
 
 
 ## Menu open: de klok staat stil.
@@ -218,15 +263,28 @@ func hide_overlay() -> void:
 	if not _overlay.visible:
 		return
 	_moving_until = Time.get_ticks_msec() + 400
-	var tw := create_tween().set_parallel()
+	_page_tab = -1
+	_home.tab = Home.Tab.HOME
+	_closing = create_tween().set_parallel()
+	var tw := _closing
 	tw.tween_property(_overlay, "modulate:a", 0.0, .16)
 	if _panel:
-		tw.tween_property(_panel, "scale", Vector2.ONE * .85, .16).set_ease(Tween.EASE_IN)
+		tw.tween_property(_panel, "scale", Vector2.ONE * _fit * .85, .16).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(_overlay.hide)
 
 
-func _open(size_px: Vector2, height := .5, dark := .55) -> Control:
+## page: tabblad van het beginscherm; dan blijven de balken boven en onder in beeld.
+func _open(size_px: Vector2, height := .5, dark := .55, page := -1) -> Control:
 	_height = height
+	if _closing:
+		_closing.kill()          # anders verbergt het vorige venster dit nieuwe
+	var was_page := _page_tab
+	_page_tab = page if at_home else -1
+	if _page_tab >= 0:
+		_home.tab = page as Home.Tab
+	if at_home and (_home.frame.get_index() > _overlay.get_index()) != (_page_tab >= 0):
+		_root.move_child(_home.frame, _overlay.get_index())
+	var switching := was_page >= 0 and _page_tab >= 0 and _overlay.visible
 	_scrim.color.a = dark
 	_moving_until = Time.get_ticks_msec() + 900
 	if _panel:
@@ -240,32 +298,37 @@ func _open(size_px: Vector2, height := .5, dark := .55) -> Control:
 	panel.draw.connect(func() -> void:
 		_box(panel, Rect2(Vector2(0, 16), size_px), Palette.INK.lightened(.1), 90)
 		_box(panel, Rect2(Vector2.ZERO, size_px), Palette.CREAM, 90))
+	_opening = null if _opening and not _opening.is_valid() else _opening
 	_layout()
 	_overlay.show()
-	_overlay.modulate.a = 0.0
-	panel.scale = Vector2.ONE * .6
+	_overlay.modulate.a = 1.0 if switching else 0.0
+	panel.scale = Vector2.ONE * _fit * (.93 if switching else .6)
+	if _opening:
+		_opening.kill()
 	_opening = create_tween().set_parallel()
 	var tw := _opening
 	tw.tween_property(_overlay, "modulate:a", 1.0, .15)
-	tw.tween_property(panel, "scale", Vector2.ONE, .42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "scale", Vector2.ONE * _fit, .42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return panel
 
 
-func show_win(coins: int, place: int, before: int) -> void:
+func show_win(coins: int, place: int, before: int, card: Array) -> void:
 	# Laag en zonder donkere waas: het feest blijft in beeld.
-	var panel := _open(Vector2(720, 790), .8, 0.0)
+	var panel := _open(Vector2(720, 880), .85, 0.0)
 	_art(panel, 212, _draw_win)
 	var row := Control.new()
-	row.position = Vector2(360, 495)
+	row.position = Vector2(360, 535)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(row)
 	var shown := [0]
 	row.draw.connect(func() -> void:
-		_draw_coins(row, Vector2(-165, 0), "+%d" % shown[0], 80)
+		_draw_coins(row, Vector2(-220 if place > 0 else -165, 0), "+%d" % shown[0], 72)
+		if place == 0:
+			return
 		# Plek op de ranglijst, met een pijl als je gestegen bent.
-		var w := _text(row, Vector2(165, 0), "#%d" % place, 80, Palette.INK)
+		var w := _text(row, Vector2(215, 0), "#%d" % place, 72, Palette.INK)
 		if place < before:
-			var at := Vector2(165 + w / 2 + 42, 0)
+			var at := Vector2(215 + w / 2 + 34, 0)
 			row.draw_colored_polygon(PackedVector2Array([at + Vector2(-26, 18), at + Vector2(0, -24), at + Vector2(26, 18)]), Palette.GOOD))
 	var tw := row.create_tween()
 	tw.tween_interval(.45)
@@ -273,8 +336,29 @@ func show_win(coins: int, place: int, before: int) -> void:
 		shown[0] = roundi(v)
 		row.queue_redraw(), 0.0, float(coins), .5)
 	tw.parallel().tween_callback(Sound.play.bind("pop", 1.3))
-	var b := _button(panel, Vector2(400, 180), Vector2(260, 565), Palette.GOOD, JuicyButton.Icon.NEXT)
-	_button(panel, Vector2(170, 180), Vector2(60, 565), Color("f3dfbd"), JuicyButton.Icon.HOME).pressed.connect(func() -> void: go_home.emit())
+	if not card.is_empty():
+		# De kaart draait om; dubbel levert munten op.
+		var art := Control.new()
+		art.position = Vector2(0 if place > 0 else 165, 0)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var open := [false]
+		art.draw.connect(func() -> void:
+			pages.card(art, Vector2.ZERO, card[0], open[0], .92)
+			if open[0] and not card[1]:
+				_box(art, Rect2(-62, 58, 124, 50), Palette.CREAM, 25)
+				_draw_coins(art, Vector2(0, 83), "+%d" % Cards.DOUBLE, 38))
+		row.add_child(art)
+		var flip := art.create_tween()
+		flip.tween_interval(.7)
+		flip.tween_property(art, "scale:x", .01, .12)
+		flip.tween_callback(func() -> void:
+			open[0] = true
+			art.queue_redraw()
+			Sound.play("unlock")
+			Sound.buzz(15))
+		flip.tween_property(art, "scale:x", 1.0, .28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var b := _button(panel, Vector2(400, 180), Vector2(260, 660), Palette.GOOD, JuicyButton.Icon.NEXT)
+	_button(panel, Vector2(170, 180), Vector2(60, 660), Color("f3dfbd"), JuicyButton.Icon.HOME).pressed.connect(func() -> void: go_home.emit())
 	b.ink = Palette.CREAM
 	b.pressed.connect(func() -> void: next.emit())
 
@@ -311,7 +395,7 @@ func show_offer(kind: int) -> void:
 	what.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var shop := _button(panel, Vector2(280, 200), Vector2(375, 535), Color("e8527f"), JuicyButton.Icon.SHOP)
 	shop.ink = Palette.CREAM
-	shop.pressed.connect(show_shop)
+	shop.pressed.connect(pages.show_shop)
 	var film := _button(panel, Vector2(280, 200), Vector2(65, 535), Palette.GOOD, JuicyButton.Icon.FILM)
 	film.ink = Palette.CREAM
 	film.pressed.connect(_play_film.bind(kind))
@@ -478,14 +562,15 @@ func show_picker(count: int, current: int, done: Dictionary, page := -1) -> void
 	var fresh := page < 0
 	page = (current - 1) / PER_PAGE if fresh else page
 	_page = page
-	var pages := ceili(count / float(PER_PAGE))
-	var panel := _open(Vector2(960, 1260))
+	var last := ceili(count / float(PER_PAGE))
+	var panel := _open(Vector2(960, 1260), .5, .55, Home.Tab.LEVELS)
 	if not fresh:
 		# Bladeren: niet opnieuw laten opspringen.
 		_overlay.modulate.a = 1.0
 		_opening.kill()
-		panel.scale = Vector2.ONE
-	_button(panel, Vector2(110, 110), Vector2(805, 45), Color("f3dfbd"), JuicyButton.Icon.CLOSE).pressed.connect(hide_overlay)
+		panel.scale = Vector2.ONE * _fit
+	pages._close(panel)
+	_art(panel, 105, func(on: Control) -> void: _text(on, Vector2.ZERO, tr("TAB_LEVELS"), 72, Palette.INK, 600))
 	for i in mini(PER_PAGE, count - page * PER_PAGE):
 		var id := page * PER_PAGE + i + 1
 		var b := _button(panel, Vector2(150, 150), Vector2(61 + (i % 5) * 172, 190 + (i / 5) * 172), Color("f3dfbd"), JuicyButton.Icon.NONE, str(id))
@@ -505,7 +590,7 @@ func show_picker(count: int, current: int, done: Dictionary, page := -1) -> void
 			else:
 				b.refuse())
 	for side: int in [-1, 1]:
-		if page + side >= 0 and page + side < pages:
+		if page + side >= 0 and page + side < last:
 			var b := _button(panel, Vector2(200, 120), Vector2(380 + side * 319, 1080), Color("f3dfbd"), JuicyButton.Icon.NEXT)
 			b.flip = side < 0
 			b.pressed.connect(func() -> void: show_picker(count, current, done, page + side))
@@ -513,81 +598,15 @@ func show_picker(count: int, current: int, done: Dictionary, page := -1) -> void
 	dots.position = Vector2(480, 1135)
 	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dots.draw.connect(func() -> void:
-		for i in pages:
-			dots.draw_circle(Vector2((i - (pages - 1) / 2.0) * 46, 0), 13, Palette.KINDS[4] if i == page else Color("e2cfb0"), true, -1, true))
+		for i in last:
+			dots.draw_circle(Vector2((i - (last - 1) / 2.0) * 46, 0), 13, Palette.KINDS[4] if i == page else Color("e2cfb0"), true, -1, true))
 	panel.add_child(dots)
 
 
-# --- winkel, ranglijst, cadeaus ----------------------------------------------------------
-
-func ask_free_coins(from: JuicyButton) -> void:
-	if films_left > 0:
-		_play_film(-3)
-	else:
-		from.refuse()
-
-
-func show_shop() -> void:
-	var panel := _open(Vector2(980, 1480))
-	_button(panel, Vector2(110, 110), Vector2(825, 40), Color("f3dfbd"), JuicyButton.Icon.CLOSE).pressed.connect(hide_overlay)
-	_art(panel, 95, func(on: Control) -> void: _draw_coins(on, Vector2.ZERO, str(_wallet.coins), 84))
-	var y := 180.0
-	for item in Wallet.SHOP:
-		if (item.id == "starter" and _wallet.starter_bought) or (item.id == "no_ads" and _wallet.no_ads):
-			continue
-		_shop_row(panel, y, item)
-		y += 212
-	_shop_row(panel, y, {"id": "film", "coins": Wallet.FILM_COINS, "help": 0, "price": ""})
-
-
-func _shop_row(panel: Control, y: float, item: Dictionary) -> void:
-	var special: bool = item.id == "starter"
-	var row := Control.new()
-	row.position = Vector2(45, y)
-	row.size = Vector2(890, 192)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.draw.connect(func() -> void:
-		_box(row, Rect2(Vector2.ZERO, row.size), Color("ffe08a") if special else Color("f7e8cd"), 50)
-		if item.id == "no_ads":
-			_text(row, Vector2(380, 96), tr("NO_ADS"), 54, Palette.INK, 360)
-			return
-		var n: int = {"film": 1, "small": 2, "starter": 3, "medium": 3, "large": 5}[item.id]
-		for i in n:
-			JuicyButton.draw_coin(row, Vector2(105 + (i - (n - 1) / 2.0) * 26, 96 - (i % 2) * 24), 46)
-		_text(row, Vector2(370, 66 if special else 96), str(item.coins), 78, Palette.INK)
-		if special:
-			_text(row, Vector2(370, 140), tr("STARTER") % item.help, 40, Palette.INK, 380))
-	panel.add_child(row)
-	if item.id == "no_ads":
-		var icon := _button(row, Vector2(150, 150), Vector2(30, 21), Color("8a7bd0"), JuicyButton.Icon.NO_ADS)
-		icon.ink = Palette.CREAM
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var b := _button(row, Vector2(270, 140), Vector2(595, 26), Palette.GOOD, JuicyButton.Icon.NONE, item.price)
-	b.ink = Palette.CREAM
-	if item.id == "film":
-		b.icon = JuicyButton.Icon.FILM
-		if films_left <= 0:
-			b.color = Color("a9b8ae")
-		b.pressed.connect(func() -> void: ask_free_coins(b))
-	else:
-		b.pressed.connect(func() -> void: _confirm_test(item))
-
-
-## In de testversie kost niets echt geld; dat moet niemand kunnen missen.
-func _confirm_test(item: Dictionary) -> void:
-	var panel := _open(Vector2(760, 640))
-	_button(panel, Vector2(110, 110), Vector2(605, 40), Color("f3dfbd"), JuicyButton.Icon.CLOSE).pressed.connect(show_shop)
-	_art(panel, 270, func(on: Control) -> void:
-		_text(on, Vector2(0, -130), "TEST", 90, Palette.DANGER)
-		_text(on, Vector2(0, -10), item.price, 84, Palette.INK)
-		_text(on, Vector2(0, 85), tr("TEST_BUY"), 44, Palette.INK, 680))
-	var b := _button(panel, Vector2(360, 170), Vector2(200, 420), Palette.GOOD, JuicyButton.Icon.CHECK)
-	b.ink = Palette.CREAM
-	b.pressed.connect(func() -> void: buy.emit(item.id))
-
+# --- cadeaus en instellingen -------------------------------------------------------------
 
 ## Cadeau, aankoop of prijs van de ranglijst. Staat al op je rekening; dit is het feestje erbij.
-func show_prize(coins: int, help: int, note: String, then: Callable) -> void:
+func show_prize(coins: int, help: int, note: String, then: Callable, hours := 0) -> void:
 	var panel := _open(Vector2(760, 860))
 	_art(panel, 250, func(on: Control) -> void:
 		for i in 12:
@@ -599,61 +618,14 @@ func show_prize(coins: int, help: int, note: String, then: Callable) -> void:
 		if coins > 0:
 			_draw_coins(on, Vector2(-130 if help > 0 else 0, 55), "+%d" % coins, 76)
 		if help > 0:
-			_text(on, Vector2(190, 55), tr("HELPERS") % help, 44, Palette.INK, 290))
+			_text(on, Vector2(190, 55), tr("HELPERS") % help, 44, Palette.INK, 290)
+		if hours > 0:
+			JuicyButton.draw_heart(on, Vector2(250, -170), 62)
+			_text(on, Vector2(250, -170), tr("HOURS") % hours, 40, Palette.CREAM))
 	var b := _button(panel, Vector2(360, 170), Vector2(200, 645), Palette.GOOD, JuicyButton.Icon.CHECK)
 	b.ink = Palette.CREAM
 	b.pressed.connect(then)
 	Sound.play("win")
-
-
-## De eerste drie, en de plekken rond jou.
-func show_ranking(table: Array, left: int) -> void:
-	var me := 0
-	for i in table.size():
-		if table[i][3]:
-			me = i
-	var from := clampi(me - 2, 3, table.size() - 5)
-	var shown := range(3) + range(from, from + 5)
-	var panel := _open(Vector2(980, 1400))
-	_button(panel, Vector2(110, 110), Vector2(825, 40), Color("f3dfbd"), JuicyButton.Icon.CLOSE).pressed.connect(hide_overlay)
-	var list := Control.new()
-	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	list.draw.connect(func() -> void:
-		_text(list, Vector2(430, 70), tr("RANKING"), 72, Palette.INK, 640)
-		_text(list, Vector2(430, 135), tr("TIME_LEFT") % [left / 86400, left / 3600 % 24], 42, Color(Palette.INK, .65))
-		for n in shown.size():
-			var i: int = shown[n]
-			var y := 195.0 + n * 134 + (24 if n >= 3 else 0)
-			var row: Array = table[i]
-			_box(list, Rect2(45, y, 890, 120), Color("ffc21c") if row[3] else Color("f7e8cd"), 44)
-			if i < 3:
-				list.draw_circle(Vector2(115, y + 60), 42, [Color("ffb800"), Color("b9c3d6"), Color("d9935a")][i], true, -1, true)
-				list.draw_arc(Vector2(115, y + 60), 42, 0, TAU, 40, Palette.CREAM, 5, true)
-			_text(list, Vector2(115, y + 60), str(i + 1), 52, Palette.CREAM if i < 3 else Palette.INK)
-			_face(list, Vector2(230, y + 60), row[2])
-			var name: String = tr("YOU") if row[3] else row[0]
-			list.draw_string(_font, Vector2(300, y + 78), name, HORIZONTAL_ALIGNMENT_LEFT, 330, 54, Palette.INK)
-			var prize := Rivals.prize(i + 1)
-			if prize > 0:
-				_draw_coins(list, Vector2(610, y + 60), str(prize), 40)
-			var w := _font.get_string_size(str(row[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 54).x
-			list.draw_string(_font, Vector2(895 - w, y + 78), str(row[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Palette.INK)
-		_text(list, Vector2(490, 1335), tr("BOTS"), 36, Color(Palette.INK, .6), 880))
-	panel.add_child(list)
-
-
-## Hoofd met muts, zoals de mensen in het spel.
-func _face(on: CanvasItem, at: Vector2, i: int) -> void:
-	on.draw_circle(at + Vector2(0, 4), 42, Palette.HAIR[i * 3 % Palette.HAIR.size()], true, -1, true)
-	on.draw_circle(at + Vector2(0, 10), 35, Palette.SKIN[(i * 7 + 3) % Palette.SKIN.size()], true, -1, true)
-	var cap := PackedVector2Array()
-	for n in 17:
-		cap.append(at + Vector2(0, -6) + Vector2.from_angle(PI + PI * n / 16.0) * 43)
-	on.draw_colored_polygon(cap, Palette.KINDS[i % 6])
-	on.draw_line(at + Vector2(-42, -6), at + Vector2(42, -6), Palette.CREAM, 12, true)
-	for x: float in [-13.0, 13.0]:
-		on.draw_circle(at + Vector2(x, 13), 5, Palette.INK, true, -1, true)
-	on.draw_arc(at + Vector2(0, 20), 11, .3, PI - .3, 12, Palette.INK, 4, true)
 
 
 ## Muziek, geluid en (waar het kan) trillen aan of uit.

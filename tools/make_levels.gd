@@ -103,26 +103,34 @@ func _make(plan: Array, least := 2) -> Dictionary:
 			var x := rng.randi_range(0, Rules.W - 1)
 			var y := rng.randi_range(0, Rules.H - 1)
 			var gate: Array = data.gates[data.blocks.size() % plan[1]]
+			# Een pijlgroep staat meteen recht voor zijn poort; opzij kan hij niet.
+			var tied: bool = data.blocks.size() < plan[6]
+			if tied:
+				var wide: int = shape.map(func(c: Array) -> int: return c[gate[0] % 2]).max() + 1
+				var at: int = gate[1] + rng.randi_range(0, maxi(0, 2 - wide))
+				if gate[0] % 2:
+					y = at
+				else:
+					x = at
 			if shape.any(func(c: Array) -> bool: return x + c[0] >= Rules.W or y + c[1] >= Rules.H or taken.has(Vector2i(x + c[0], y + c[1])) \
 				or c[1 if gate[0] % 2 else 0] > 1):
 				continue
 			for c: Array in shape:
 				taken[Vector2i(x + c[0], y + c[1])] = true
-			data.blocks.append([gate[2], shape, x, y])
+			data.blocks.append([gate[2], shape, x, y] + ([0, "-" if gate[0] % 2 else "|"] if tied else []))
 		if data.blocks.size() < plan[0]:
 			continue
 		for n: int in plan[5]:
-			var b: Array = data.blocks[n * 3 + rng.randi_range(0, 1)]
-			b.append(rng.randi_range(2, 3 + n * 2))
-		# Pijlen en dubbele groepen op groepen zonder slot; dichte poorten als laatste.
-		var free := range(data.blocks.size()).filter(func(i: int) -> bool: return data.blocks[i].size() == 4)
-		if free.size() < plan[6] + plan[7]:
-			continue
-		for n: int in plan[6] + plan[7]:
-			var b: Array = data.blocks[free.pop_at(rng.randi_range(0, free.size() - 1))]
-			if n < plan[6]:
-				b.append_array([0, "-|"[rng.randi_range(0, 1)]])
+			var b: Array = data.blocks[mini(plan[6] + n * 3 + rng.randi_range(0, 1), data.blocks.size() - 1)]
+			if b.size() > 4:
 				continue
+			b.append(rng.randi_range(2, 3 + n * 2))
+		# Dubbele groepen op groepen zonder slot; dichte poorten als laatste.
+		var free := range(data.blocks.size()).filter(func(i: int) -> bool: return data.blocks[i].size() == 4)
+		if free.size() < plan[7]:
+			continue
+		for n: int in plan[7]:
+			var b: Array = data.blocks[free.pop_at(rng.randi_range(0, free.size() - 1))]
 			# De kleur eronder moet ook door zijn poort passen.
 			var fits: Array = data.gates.filter(func(g: Array) -> bool: return g[2] != b[0] and b[1].all(func(c: Array) -> bool: return c[1 if g[0] % 2 else 0] <= 1))
 			if fits.is_empty():

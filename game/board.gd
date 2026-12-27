@@ -7,9 +7,10 @@ signal helped(kind: int)                 # een hulpje is echt gebruikt
 signal progress(done: int, total: int)
 
 const SHOW_Z := -35.0                    # gelijk aan art/build_art.py
-const TOP := -8.6                        # speelveld van boven tot onder
-const BOTTOM := 10.2
-const PITCH := 52.0
+const FIELD := Vector2(9.7, 12.9)        # speelveld met poorten: vult het scherm
+const PITCH := 68.0                      # spelen: bijna recht van boven
+const SHOW_PITCH := 52.0                 # feest
+const HOME_PITCH := 30.0                 # beginscherm: laag, voor het podium
 
 var crowd := Crowd.new()
 var camera := Camera3D.new()
@@ -24,9 +25,12 @@ var arrow := MeshInstance3D.new()        # uitleg zonder tekst, tot de eerste ti
 
 var _stage := ShowStage.new()
 var _timeline: Array = []
-var _view := Vector2(11, 20)
-var _play_z := 0.0
-var _show_z := 0.0
+# Drie standen van de camera: hoek, plaats, breedte van het beeld.
+var _play_cam := Vector3(PITCH, 0, 10)
+var _show_cam := Vector3(SHOW_PITCH, 0, 12.5)
+var _home_cam := Vector3(HOME_PITCH, 0, 12.5)
+var _aspect := .5
+var _swing: Tween
 var _showing := false
 var _home := false                       # beginscherm: publiek danst bij het podium
 var _big := false                        # groot feest na dit level
@@ -83,7 +87,9 @@ func load_level(id: int) -> void:
 	arrow.hide()
 	if _warm <= 0:
 		_stage.hide()
-	camera.position = _cam(_play_z)
+	if _swing:
+		_swing.kill()
+	_look_from(_play_cam)
 	crowd.min_z = _top_z() - 1.0
 	puzzle = Puzzle.new()
 	puzzle.board = self
@@ -140,27 +146,37 @@ func report() -> void:
 
 func _fit_camera() -> void:
 	var screen := get_viewport().get_visible_rect().size
-	var aspect := screen.x / screen.y
-	var width := maxf(12.5, 20.0 * aspect)
-	var height := width / aspect
-	_view = Vector2(width, height)
-	var tilt := deg_to_rad(PITCH)
-	var hud := 175.0 / screen.x * width
-	var bar := 262.0 / screen.x * width      # hulpjes onderin
-	var slack := maxf(0.0, height - hud - bar - (BOTTOM - TOP) * sin(tilt))
-	_play_z = -(-TOP * sin(tilt) + hud + slack * .5 - height / 2.0) / sin(tilt)
-	_show_z = -((-SHOW_Z + 1.0) * sin(tilt) + 4.4 * cos(tilt) + hud - height / 2.0) / sin(tilt)
-	camera.basis = Basis(Vector3.RIGHT, -tilt)
-	camera.position = _cam(_show_z if _showing or _home else _play_z)
+	_aspect = screen.x / screen.y
+	# Spelen: zo groot als kan tussen de balk bovenin en de hulpjes onderin.
+	const BAR := 185.0
+	const LOW := 250.0
+	var tall := FIELD.y * sin(deg_to_rad(PITCH))
+	var width := maxf(FIELD.x, tall / (screen.y - BAR - LOW) * screen.x)
+	var free := (screen.y - BAR - LOW) / screen.x * width - tall
+	_play_cam = Vector3(PITCH, _place(width, PITCH, BAR / screen.x * width + free * .5, Vector3(0, 0, -FIELD.y / 2)), width)
+	width = maxf(12.5, 20.0 * _aspect)
+	_show_cam = Vector3(SHOW_PITCH, _place(width, SHOW_PITCH, 175.0 / screen.x * width, Vector3(0, 4.4, SHOW_Z - 1.0)), width)
+	width = maxf(10.6, 17.5 * _aspect)
+	_home_cam = Vector3(HOME_PITCH, _place(width, HOME_PITCH, width / _aspect * .15, Vector3(0, 4.6, SHOW_Z - 1.0)), width)
+	if _swing:
+		_swing.kill()
+	_look_from(_home_cam if _home else _show_cam if _showing else _play_cam)
 	crowd.min_z = -999.0 if _showing or _home else _top_z() - 1.0
 
 
-func _cam(z: float) -> Vector3:
-	return camera.basis.z * (_view.x / 2.0 / tan(deg_to_rad(camera.fov / 2.0))) + Vector3(0, 0, z)
+## Waar de camera heen moet kijken zodat `at` op `down` onder de bovenrand staat.
+func _place(width: float, pitch: float, down: float, at: Vector3) -> float:
+	var tilt := deg_to_rad(pitch)
+	return (at.z * sin(tilt) - at.y * cos(tilt) - down + width / _aspect / 2.0) / sin(tilt)
+
+
+func _look_from(cam: Vector3) -> void:
+	camera.basis = Basis(Vector3.RIGHT, -deg_to_rad(cam.x))
+	camera.position = camera.basis.z * (cam.z / 2.0 / tan(deg_to_rad(camera.fov / 2.0))) + Vector3(0, 0, cam.y)
 
 
 func _top_z() -> float:
-	return _play_z - _view.y / 2.0 / sin(deg_to_rad(PITCH))
+	return _play_cam.y - _play_cam.z / _aspect / 2.0 / sin(deg_to_rad(PITCH))
 
 
 ## Punt op het veld (x, z) onder de vinger, op hoogte y.
@@ -288,8 +304,8 @@ func win() -> void:
 		Sound.party(true)
 		Sound.play("win")
 		Sound.buzz(45)
-		var tw := create_tween()
-		tw.tween_property(camera, "position", _cam(_show_z), .85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT))
+		_swing = create_tween()
+		_swing.tween_method(_look_from, _play_cam, _show_cam, .85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT))
 	for i in (16 if _big else 5):
 		after(1.25 + .16 * i, confetti.burst.bind(Vector3([-3.6, 3.6, -1.4, 1.4, 0.0][i % 5], 1.4, SHOW_Z + [1.6, 1.6, 6, 6, 9][i % 5])))
 	after(2.7 + long, _finish)

@@ -11,7 +11,9 @@ Laadscherm: pas `web/shell.src.html` aan en draai `python3 web/make_shell.py <So
 aosolutions-logo, uit npm-pakket @fontsource-variable/sora); dat schrijft `web/shell.html`. Beeld: stap `poster` in
 `art/build_art.py`; het rennende poppetje is stap `runner`, daarna omgezet naar `web/runner.webp`.
 
-Het spel begint op het beginscherm: winkel, ranglijst, gratis munten, levels en de speelknop (`game/home.gd`). De
+Het spel begint op het beginscherm (`game/home.gd`) met tabbladen voor winkel, ranglijst, collectie en levels (`game/pages.gd`).
+Levens, prijzen en vanaf welk level iets opengaat staan in `game/wallet.gd`, de kaarten in `game/cards.gd`.
+Een poort zuigt een groep pas aan als die vlakbij is (`_pull` in `game/puzzle.gd`). De
 ranglijst is tegen verzonnen rivalen (`game/rivals.gd`); dat staat er in het spel ook bij. Aankopen en filmpjes zijn nog nep
 en herkenbaar als TEST. Met `?level=7` sla je het beginscherm over.
 

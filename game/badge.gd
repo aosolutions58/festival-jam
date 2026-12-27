@@ -12,7 +12,7 @@ static func _plate(wide: float, high: float) -> MeshKit:
 
 func _init(at: Vector3) -> void:
 	basis = Basis(Vector3.RIGHT, -deg_to_rad(Board.PITCH))
-	position = at + basis.z * 2.0
+	position = at + basis.z * 1.3
 
 
 func _show(mesh: Mesh, at := Vector3.ZERO, tint := Color.WHITE) -> MeshInstance3D:

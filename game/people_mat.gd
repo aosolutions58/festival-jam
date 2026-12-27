@@ -54,7 +54,7 @@ func setup(board: Board, what: int, cells: Array, side: float, size: float, at: 
 		if c.z > front.z + .1:
 			front = c
 	var row := cells.filter(func(c: Vector3) -> bool: return absf(c.z - front.z) < .1)
-	var middle := Vector3((row[0].x + row[-1].x) / 2, up + .2, front.z + side * .3)
+	var middle := Vector3((row[0].x + row[-1].x) / 2, up + .2, front.z + side * .2)
 	if axis > 0:
 		_mark = Badge.new(middle).as_arrow(axis)
 	elif under >= 0:
@@ -130,6 +130,18 @@ func leave() -> void:
 	var tw := fresh()
 	tw.tween_property(self, "scale", Vector3(1.0, .05, 1.0), .16).set_ease(Tween.EASE_IN)
 	tw.tween_property(self, "scale", Vector3.ONE * .001, .12)
+	tw.tween_callback(hide)
+
+
+## De poort slokt de mat op: de voorkant blijft bij de poort, de rest schuift erin.
+func suck(at: Vector3, out: Vector3, lead: float) -> void:
+	people = []
+	var tw := fresh()
+	tw.tween_property(self, "position", at, .06)
+	tw.parallel().tween_property(self, "scale", Vector3.ONE, .06)
+	tw.tween_method(func(t: float) -> void:
+		scale = Vector3.ONE - out.abs() * t * .99
+		position = at + out * (lead + .15) * t, 0.0, 1.0, .24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(hide)
 
 

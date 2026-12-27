@@ -15,9 +15,33 @@ TIME_LEFT,%dd %dh left,nog %dd %du,noch %dT %dStd,%dg %ds kaldı
 YOU,You,Jij,Du,Sen
 BOTS,Your rivals are played by the game,Je rivalen worden door het spel gespeeld,Deine Rivalen spielt das Spiel,Rakiplerini oyun oynatır
 NO_ADS,No ads,Geen reclame,Keine Werbung,Reklamsız
-STARTER,+ %d of every helper,+ %d van elk hulpje,+ %d von jeder Hilfe,+ her yardımdan %d
 HELPERS,+%d helpers each,+%d van elk hulpje,+%d je Hilfe,+%d her yardım
 TEST_BUY,No real money: this is a test,Geen echt geld: dit is een test,Kein echtes Geld: nur ein Test,Gerçek para değil: bu bir test
 GIFT,10 levels done!,10 levels gehaald!,10 Level geschafft!,10 seviye bitti!
 PLACE,You finished #%d!,Je bent #%d geworden!,Du bist #%d geworden!,%d. oldun!
 THANKS,Thank you!,Bedankt!,Danke!,Teşekkürler!
+TAB_SHOP,Shop,Winkel,Shop,Mağaza
+TAB_RANKING,Ranking,Ranglijst,Rangliste,Sıralama
+TAB_HOME,Home,Thuis,Start,Ana sayfa
+TAB_CARDS,Collection,Collectie,Sammlung,Koleksiyon
+TAB_LEVELS,Levels,Levels,Level,Seviyeler
+FULL,Full,Vol,Voll,Dolu
+DAYS,%dd %dh,%dd %du,%dT %dh,%dg %ds
+HOURS,%dh,%du,%dh,%ds
+PACK_STARTER,Starter pack,Startpakket,Starterpaket,Başlangıç paketi
+PACK_FRIENDS,Friends pack,Vriendenpakket,Freundepaket,Arkadaş paketi
+PACK_FESTIVAL,Festival pack,Festivalpakket,Festivalpaket,Festival paketi
+PACK_VIP,VIP pack,VIP-pakket,VIP-Paket,VIP paketi
+SET_0,DJs,DJ's,DJs,DJ'ler
+SET_1,Summer,Zomer,Sommer,Yaz
+SET_2,Rock,Rock,Rock,Rock
+SET_3,Royal,Koninklijk,Königlich,Kraliyet
+SET_DONE,Band complete!,Band compleet!,Band komplett!,Grup tamamlandı!
+STAT_WON,Levels won,Levels gewonnen,Level gewonnen,Kazanılan seviye
+STAT_FIRST,Won per try,Gewonnen per poging,Siege pro Versuch,Deneme başına galibiyet
+STAT_PEOPLE,Visitors brought in,Bezoekers binnengebracht,Besucher gebracht,Getirilen ziyaretçi
+STAT_STREAK,Best streak,Langste reeks,Beste Serie,En iyi seri
+STAT_PLACE,Best place,Hoogste plek,Bester Platz,En iyi sıra
+READY,Choose your head start,Kies je voorsprong,Wähle deinen Vorsprung,Avantajını seç
+NEXT_LIFE,Next life in %s,Volgend leven over %s,Nächstes Leben in %s,Sonraki can: %s
+QUIT,Stopping costs a life,Stoppen kost een leven,Aufhören kostet ein Leben,Bırakmak bir can götürür

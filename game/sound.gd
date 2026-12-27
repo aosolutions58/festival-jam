@@ -12,6 +12,7 @@ var music_on := true
 var effects_on := true
 var buzz_on := true
 
+var _tik := false
 var _streams := {}
 var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -23,6 +24,7 @@ var _party_want := 0.0
 
 func _ready() -> void:
 	it = self
+	_tik = OS.has_feature("web") and bool(JavaScriptBridge.eval("!!window.tik"))
 	for n: String in EFFECTS:
 		_streams[n] = load("res://game/sound/%s.wav" % n)
 	for i in 10:
@@ -52,15 +54,20 @@ static func play(what: String, pitch := 1.0) -> void:
 	v.play()
 
 
-## Trillen in milliseconden. Safari op de iPhone kent dit niet; daar gebeurt er niets.
+## Trillen in milliseconden. Safari op de iPhone kent dat niet; daar proberen we het tikje
+## van een schakelaar (web/shell.src.html, `tik`).
 static func buzz(ms: int) -> void:
-	if it and it.buzz_on:
+	if it == null or not it.buzz_on:
+		return
+	if it._tik:
+		JavaScriptBridge.eval("tik()")
+	else:
 		Input.vibrate_handheld(ms)
 
 
 static func can_buzz() -> bool:
 	if OS.has_feature("web"):
-		return bool(JavaScriptBridge.eval("'vibrate' in navigator && navigator.maxTouchPoints > 0"))
+		return it._tik or bool(JavaScriptBridge.eval("'vibrate' in navigator && navigator.maxTouchPoints > 0"))
 	return OS.has_feature("mobile")
 
 

@@ -35,8 +35,8 @@ func rival(i: int, now: int) -> int:
 
 
 ## [[naam, punten, soort, ben jij het], ...] van hoog naar laag. Bij gelijke stand sta jij boven.
-func table(now: int) -> Array:
-	var out: Array = [["", points, 0, true]]
+func table(now: int, face := 0) -> Array:
+	var out: Array = [["", points, face, true]]
 	for i in NAMES.size():
 		out.append([NAMES[i], rival(i, now), i, false])
 	out.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1] or (a[1] == b[1] and a[3] and not b[3]))
