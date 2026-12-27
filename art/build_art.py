@@ -696,55 +696,145 @@ def cheer(model, amount):
     return model
 
 
-def poster():
-    """Beeld voor het laadscherm."""
-    global DETAIL
-    s = reset()
-    DETAIL = 1.7
-    s.view_settings.exposure = .35
-    bpy.ops.mesh.primitive_circle_add(vertices=96, radius=13.5, fill_type="NGON", rotation=(-math.pi / 2, 0, 0))
-    bpy.context.object.data.materials.append(node_ground())
-    back = move(0, .5, -2.6) @ size(.86)
-    painted(main_stage(), "podium", "8d4be6").matrix_world = back
-    painted(dj(), "dj", "ffffff").matrix_world = back @ move(0, .78, -.2) @ size(1.25)
-    skins, hairs = ["ffd9b8", "a86d45", "f2bd92", "7a4a2e", "d79a6b", "ffd9b8"], ["6b4030", "2b1f2a", "e3b04f", "2b1f2a", "3b2a3a", "a8623a"]
-    #     x     y    z     draai armen
-    spots = [(-1.05, .5, 1.0, 12, 1.75), (1.05, .42, 1.0, -14, 1.7), (.0, .8, 1.2, 0, 1.8),
-             (-1.35, .0, 2.5, 16, 1.75), (1.35, .0, 2.5, -16, 1.75), (.02, .0, 3.5, 4, 1.8)]
-    for i, (x, y, z, t, up) in enumerate(spots):
-        painted(cheer(person([0, 2, 1, 3, 5, 4][i]), up), "p%d" % i, KINDS[[0, 2, 1, 3, 5, 4][i]], skins[i], hairs[i]) \
-            .matrix_world = move(x, y, z) @ rot(y=t) @ size(1.12)
-    k = Model()
-    tent(k, -3.3, -5.4, 1.15, "ee4f4f", CREAM)
-    tent(k, 3.5, -6.2, 1.3, "5a8df5", CREAM)
-    for i, (x, z, q) in enumerate(((-3.6, -1.6, 1.0), (3.7, -1.9, 1.05), (-5.4, -4, 1.4), (5.8, -4.6, 1.4), (0, -9, 1.2), (-1.8, -8.6, 1.0), (1.9, -9.4, 1.1))):
-        tree(k, x, z, q, i)
-    bush(k, -2.6, .3, .9, 2)
-    bush(k, 2.7, .2, .9, 5)
-    bunting(k, (-3.4, 5.3, -1.0), (3.4, 5.3, -1.0), .6, 13)
-    for i in range(120):
-        c = rnd.choice(KINDS)
-        k.box((rnd.uniform(-3, 3), rnd.uniform(1.2, 6.2), rnd.uniform(-1, 2.4)), (.13, .08, .012), 0, m=None, color=c)
-    painted(k, "decor", "ffffff")
-    light_world(top=(.1, .42, 1), side=(.62, .86, 1), low=(.62, .6, .66), power=.85)
-    sun(SUN, 2.5, 6)
+def glowing(ob, power=5.0):
+    """Lampjes (materiaal LAMP) geven echt licht."""
+    nt = ob.data.materials[0].node_tree
+    b = nt.nodes["Principled BSDF"]
+    uv = nt.nodes.new("ShaderNodeUVMap")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    near = nt.nodes.new("ShaderNodeMath")
+    near.operation = "COMPARE"
+    near.inputs[1].default_value = 1.0 - LAMP
+    near.inputs[2].default_value = .2
+    much = nt.nodes.new("ShaderNodeMath")
+    much.operation = "MULTIPLY"
+    much.inputs[1].default_value = power
+    nt.links.new(uv.outputs[0], sep.inputs[0])
+    nt.links.new(sep.outputs["Y"], near.inputs[0])
+    nt.links.new(near.outputs[0], much.inputs[0])
+    b.inputs["Emission Color"].default_value = (*lin("ffc956"), 1)
+    nt.links.new(much.outputs[0], b.inputs["Emission Strength"])
+    return ob
+
+
+def look(eye, aim, lens, w, h):
+    s = bpy.context.scene
     cam = bpy.data.cameras.new("c")
-    cam.lens = 58
+    cam.lens = lens
     cam.sensor_fit = "VERTICAL"
     o = bpy.data.objects.new("c", cam)
-    eye, aim = Vector((0, 6.2, 17.2)), Vector((0, 2.0, 0))
+    eye, aim = Vector(eye), Vector(aim)
     back = (eye - aim).normalized()
     right = Vector((0, 1, 0)).cross(back).normalized()
     up = back.cross(right)
     o.matrix_world = Matrix(((right.x, up.x, back.x, eye.x), (right.y, up.y, back.y, eye.y), (right.z, up.z, back.z, eye.z), (0, 0, 0, 1)))
     bpy.context.collection.objects.link(o)
     s.camera = o
-    s.render.resolution_x, s.render.resolution_y = 780, 1520
-    s.cycles.samples = 28
+    s.render.resolution_x, s.render.resolution_y = w, h
+    s.cycles.samples = 32
     s.cycles.use_denoising = True
+
+
+def lamp(at, aim, color, power, wide):
+    l = bpy.data.lights.new("lamp", "AREA")
+    l.energy, l.size, l.color = power, wide, lin(color)
+    o = bpy.data.objects.new("lamp", l)
+    o.rotation_mode = "QUATERNION"
+    o.rotation_quaternion = (Vector(aim) - Vector(at)).to_track_quat("-Z", "Y")
+    o.location = at
+    bpy.context.collection.objects.link(o)
+
+
+SKINS, HAIRS = ["ffd9b8", "a86d45", "f2bd92", "7a4a2e", "d79a6b", "ffd9b8"], ["6b4030", "2b1f2a", "e3b04f", "2b1f2a", "3b2a3a", "a8623a"]
+
+
+def poster():
+    """Laadscherm: het feest in avondlicht. Bovenaan ruimte voor de titel, onderaan voor de balk."""
+    global DETAIL
+    s = reset()
+    DETAIL = 1.6
+    s.view_settings.exposure = .1
+    bpy.ops.mesh.primitive_circle_add(vertices=96, radius=22, fill_type="NGON", rotation=(-math.pi / 2, 0, 0))
+    bpy.context.object.data.materials.append(node_ground())
+    # Avondlucht van perzik naar diep paars.
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 14, -21))
+    sky = bpy.context.object
+    sky.scale = (60, 40, 1)
+    m = bpy.data.materials.new("lucht")
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    co = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    em = nt.nodes.new("ShaderNodeEmission")
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(co.outputs["UV"], sep.inputs[0])
+    nt.links.new(sep.outputs["Y"], ramp.inputs[0])
+    nt.links.new(ramp.outputs[0], em.inputs[0])
+    nt.links.new(em.outputs[0], out.inputs[0])
+    e = ramp.color_ramp.elements
+    e[0].position, e[0].color = .13, (*lin("ffb27d"), 1)
+    e[1].position, e[1].color = .62, (*lin("2c1a70"), 1)
+    for at, c in ((.21, "ff7fa8"), (.33, "b050d8"), (.46, "5a2fb8")):
+        ramp.color_ramp.elements.new(at).color = (*lin(c), 1)
+    sky.data.materials.append(m)
+    sky.visible_diffuse = sky.visible_glossy = False
+    back = move(0, .2, -4.2) @ size(1.0)
+    glowing(painted(main_stage(), "podium", "8d4be6"), 1.6).matrix_world = back
+    painted(dj(), "dj", "ffffff").matrix_world = back @ move(0, .78, -.2) @ size(1.3)
+    #     x     y    z     draai armen kleur
+    spots = [(-1.12, .5, 2.6, 14, 1.75, 0), (1.12, .4, 2.6, -14, 1.7, 2), (.0, .1, 4.0, 4, 1.8, 4),
+             (-1.62, .0, 4.6, 18, 1.75, 3), (1.62, .1, 4.6, -18, 1.75, 5), (.0, .75, 1.2, 0, 1.6, 1),
+             (-2.15, .3, .7, 14, 1.7, 5), (2.15, .1, .7, -14, 1.7, 3), (-1.1, .1, -.3, 6, 1.5, 2), (1.1, .35, -.3, -8, 1.7, 0)]
+    for i, (x, y, z, t, up, kind) in enumerate(spots):
+        painted(cheer(person(kind), up), "p%d" % i, KINDS[kind], SKINS[(i * 5 + 1) % 6], HAIRS[(i * 5 + 1) % 6]) \
+            .matrix_world = move(x, y, z) @ rot(y=t) @ size(1.12)
+    k = Model()
+    tent(k, -5.0, -8.4, 1.3, "ee4f4f", CREAM)
+    tent(k, 5.2, -9.0, 1.4, "5a8df5", CREAM)
+    for i, (x, z, q) in enumerate(((-4.6, -3.0, 1.1), (4.7, -3.2, 1.15), (-7.2, -6, 1.5), (7.4, -6.6, 1.5), (-1.8, -11, 1.3), (1.9, -11.6, 1.4), (-3.9, 2.4, .8), (4.0, 2.2, .8))):
+        tree(k, x, z, q, i)
+    bush(k, -3.5, 1.0, .9, 2)
+    bush(k, 3.6, .9, .9, 5)
+    bunting(k, (-5.2, 6.2, -1.6), (0, 6.9, -3.4), .7, 11)
+    bunting(k, (0, 6.9, -3.4), (5.2, 6.2, -1.6), .7, 11, 3)
+    glowing(painted(k, "decor", "ffffff"), 4)
+    light_world(top=(.42, .3, .95), side=(.95, .5, .75), low=(.45, .3, .6), power=.55)
+    sun((-.4, .62, .68), 2.3, 10, (1, .86, .74))
+    lamp((-5, 5, -3), (0, .8, 3), "ff5fb0", 420, 2)
+    lamp((5, 5, -3), (0, .8, 3), "5f9cff", 420, 2)
+    lamp((0, 6.5, 1), (0, 1.5, -4), "ffd9a0", 260, 3)
+    look((0, 5.6, 21.5), (0, 3.45, 0), 52, 780, 1600)
+    # Zachte gloed om de lampjes.
+    s.use_nodes = True
+    ct = s.node_tree
+    ct.nodes.clear()
+    rl, gl, co = ct.nodes.new("CompositorNodeRLayers"), ct.nodes.new("CompositorNodeGlare"), ct.nodes.new("CompositorNodeComposite")
+    gl.glare_type = "BLOOM"
+    gl.inputs["Threshold"].default_value = 1.3
+    gl.inputs["Strength"].default_value = .5
+    gl.inputs["Size"].default_value = .4
+    ct.links.new(rl.outputs[0], gl.inputs[0])
+    ct.links.new(gl.outputs[0], co.inputs[0])
     s.render.image_settings.file_format = "JPEG"
-    s.render.image_settings.quality = 80
+    s.render.image_settings.quality = 82
     s.render.filepath = os.path.join(os.path.dirname(OUT), "..", "web", "poster.jpg")
+    bpy.ops.render.render(write_still=True)
+
+
+def runner():
+    """Het poppetje dat over de laadbalk rent, met doorzichtige achtergrond."""
+    s = reset()
+    ob = painted(cheer(person(0), 1.5), "p", KINDS[0], SKINS[2], HAIRS[1])
+    ob.matrix_world = rot(z=-7) @ rot(y=38)
+    light_world(top=(.8, .8, 1), side=(.8, .7, .95), low=(.6, .5, .7), power=.8)
+    sun((-.4, .62, .68), 2.6, 10)
+    look((0, 1.6, 9), (0, .84, 0), 90, 150, 168)
+    s.render.film_transparent = True
+    s.render.image_settings.file_format = "PNG"
+    s.render.image_settings.color_mode = "RGBA"
+    s.render.filepath = os.path.join(os.path.dirname(OUT), "..", "web", "runner.png")
     bpy.ops.render.render(write_still=True)
 
 
@@ -1073,7 +1163,7 @@ def trial_ground():
     ground_shot(pol, [trial_scenery().build("decor", ao=0), stage_ob], LW, LH, LZ, (1062, 4096), "../../proto/trial_ground")
 
 
-STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows, "poster": poster, "trial": trial, "trialground": trial_ground}
+STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows, "poster": poster, "runner": runner, "trial": trial, "trialground": trial_ground}
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(STEPS)
 for a in args:
     STEPS[a]()

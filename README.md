@@ -8,6 +8,10 @@ nergens door, dan is het verloren. Wie binnen is danst voor het podium.
 Proef: `?spel=proef` opent kleine puzzels om te vergelijken (map `proto/`): level 1 kaartjesstapel,
 level 2 schuif naar je poort, level 3 kaartpiramide. Maken en controleren: `godot --headless --path . -s tools/make_trial.gd`.
 
+Laadscherm: pas `web/shell.src.html` aan en draai `python3 web/make_shell.py <Sora.woff2>` (lettertype van het
+aosolutions-logo, uit npm-pakket @fontsource-variable/sora); dat schrijft `web/shell.html`. Beeld: stap `poster` in
+`art/build_art.py`; het rennende poppetje is stap `runner`, daarna omgezet naar `web/runner.webp`.
+
 ## Indeling
 
 | Map | Wat |
