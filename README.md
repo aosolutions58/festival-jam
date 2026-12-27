@@ -5,8 +5,8 @@ Kies welke kaart op een van de drie poortjes komt: die kleur mag naar binnen, zo
 stippen op staan. Daarna is het poortje weer vrij. Zijn alle poortjes bezet en mag de voorste
 nergens door, dan is het verloren. Wie binnen is danst voor het podium.
 
-Proef: `?spel=proef` opent drie kleine puzzels (map `proto/`): level 1 kaartjesstapel, level 2 schuif
-naar je poort, level 3 wie kan eruit. Maken en controleren: `godot --headless --path . -s tools/make_trial.gd`.
+Proef: `?spel=proef` opent kleine puzzels om te vergelijken (map `proto/`): level 1 kaartjesstapel,
+level 2 schuif naar je poort, level 3 kaartpiramide. Maken en controleren: `godot --headless --path . -s tools/make_trial.gd`.
 
 ## Indeling
 

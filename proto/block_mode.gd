@@ -48,12 +48,12 @@ func start(d: Dictionary) -> void:
 	for i in total:
 		var m := PeopleMat.new()
 		add_child(m)
-		m.setup(board, rules.kinds[i], rules.shapes[i].map(func(c: Vector2i) -> Vector3: return Vector3(c.x, 0, c.y) * C), C, false, 1.16, _world(Vector2(rules.at[i])))
+		m.setup(board, rules.kinds[i], rules.shapes[i].map(func(c: Vector2i) -> Vector3: return Vector3(c.x, 0, c.y) * C), C, 1.16, _world(Vector2(rules.at[i])))
 		_mats.append(m)
 	var pill := MeshInstance3D.new()
 	pill.mesh = MeshKit.new().use(MeshKit.Mat.TINT).prism(Palette.round_rect(4.4, 1.7, .8), .2, .06).build()
 	pill.material_override = _clock_pill
-	pill.transform = Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(TrialBoard.PITCH)), Vector3(0, .3, 8.6))
+	pill.transform = Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(TrialBoard.PITCH)), Vector3(0, .3, 8.9))
 	add_child(pill)
 	_clock.font = preload("res://game/baloo2.ttf")
 	_clock.font_size = 128
@@ -73,7 +73,7 @@ func _gate_pos(g: Array) -> Vector3:
 	match g[0]:
 		0: return _world(Vector2(along, -.75))
 		1: return _world(Vector2(BlockRules.W - .3, along))
-		2: return _world(Vector2(along, BlockRules.H + .05))
+		2: return _world(Vector2(along, BlockRules.H + .3))
 	return _world(Vector2(-.7, along))
 
 

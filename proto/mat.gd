@@ -1,6 +1,6 @@
 class_name PeopleMat
 extends Node3D
-## Gekleurde mat met een groep mensen erop, gebruikt in proef 2 en 3.
+## Gekleurde mat met een groep mensen erop, gebruikt in de schuifpuzzel.
 
 var kind := 0
 var people: Array[Person] = []
@@ -11,7 +11,7 @@ var _last := Vector3.ZERO
 
 
 ## cells: middelpunten van de vakken ten opzichte van de mat; side: maat van een vak.
-func setup(board: TrialBoard, what: int, cells: Array, side: float, skip_first: bool, size: float, at: Vector3) -> void:
+func setup(board: TrialBoard, what: int, cells: Array, side: float, size: float, at: Vector3) -> void:
 	kind = what
 	position = at
 	_last = at
@@ -30,20 +30,8 @@ func setup(board: TrialBoard, what: int, cells: Array, side: float, skip_first: 
 	body.material_override = _paint
 	add_child(body)
 	for i in cells.size():
-		if i == 0 and skip_first:
-			continue
 		_offsets.append(cells[i] + Vector3(0, .31, .04))
 		people.append(board.add_person(kind, at + _offsets.back(), size))
-
-
-func add_arrow(dir: Vector3) -> void:
-	var p := PackedVector2Array([Vector2(-.12, -.36), Vector2(.12, -.36), Vector2(.12, .02), Vector2(.34, .02), Vector2(0, .4), Vector2(-.34, .02), Vector2(-.12, .02)])
-	var m := MeshInstance3D.new()
-	m.mesh = MeshKit.new().use(MeshKit.Mat.FIXED, Color.WHITE).prism(p, .05, .015, MeshKit.flat()).build()
-	m.material_override = Art.toy()
-	m.position.y = .3
-	m.rotation.y = atan2(-dir.x, -dir.z)
-	add_child(m)
 
 
 func flash() -> void:

@@ -7,6 +7,7 @@ const BOARD := Vector3(0, 2.4, .42)     # hier landt de kaart
 const BOARD_TILT := -46.0
 const BOARD_SIZE := .84
 
+var base := 1.0                         # vaste schaal van het poortje
 var _mat := Art.toy(NEUTRAL)
 var _flaps: Array[Node3D] = []
 var _color := NEUTRAL
@@ -16,6 +17,7 @@ var _tween: Tween
 
 
 func _ready() -> void:
+	scale = Vector3.ONE * base
 	_part("gate", self)
 	for side: float in [-1.0, 1.0]:
 		var hinge := Node3D.new()
@@ -62,8 +64,8 @@ func nudge() -> void:
 
 func _hop(much: float) -> void:
 	var tw := create_tween()
-	tw.tween_property(self, "scale", Vector3(1.0 + much * .5, 1.0 - much, 1.0 + much * .5), .05)
-	tw.tween_property(self, "scale", Vector3.ONE, .2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "scale", Vector3(1.0 + much * .5, 1.0 - much, 1.0 + much * .5) * base, .05)
+	tw.tween_property(self, "scale", Vector3.ONE * base, .2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Het laatste vrije poortje klopt rood.

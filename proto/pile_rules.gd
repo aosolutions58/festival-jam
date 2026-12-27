@@ -3,26 +3,29 @@ extends RefCounted
 ## Proef 1, kaartjesstapel: alleen een kaart waar niets op ligt mag naar een vrije poort.
 
 const GATES := 3
-const SIZE := 1.25                       # schaal van een kaart in de stapel
-const HALF := Vector2(1.16, .78) * SIZE
+const HALF := Vector2(1.16, .78)
 
 var queue := PackedInt32Array()
+var size := 1.25                         # schaal van een kaart in de stapel
+var hidden := false                      # bedekte kaarten liggen omgekeerd
 var cards: Array = []                    # {kind, size, x, z, layer, turn}
 var above: Array = []                    # per kaart: welke kaarten erop liggen
 
 
 func _init(d: Dictionary) -> void:
+	size = d.size
+	hidden = d.hidden
 	for ch: String in d.queue:
 		queue.append("RBYGPK".find(ch))
 	for c: Array in d.cards:
-		cards.append({"kind": "RBYGPK".find(c[0]), "size": int(c[1]), "x": c[2], "z": c[3], "layer": int(c[4]), "turn": c[5]})
+		cards.append({"kind": "RBYGPK".find(c[0]), "size": int(c[1]), "x": c[2], "z": c[3], "layer": int(c[4]), "turn": c[5], "scale": size})
 	above = covers(cards)
 
 
 static func outline(c: Dictionary, shrink := 0.0) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		out.append((corner * (HALF - Vector2.ONE * shrink)).rotated(-deg_to_rad(c.turn)) + Vector2(c.x, c.z))
+		out.append((corner * (HALF * float(c.scale) - Vector2.ONE * shrink)).rotated(-deg_to_rad(c.turn)) + Vector2(c.x, c.z))
 	return out
 
 

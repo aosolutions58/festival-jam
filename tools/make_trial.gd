@@ -1,5 +1,5 @@
 extends SceneTree
-## Levels voor de drie proefpuzzels.
+## Levels voor de proefpuzzels.
 ##   godot --headless --path . -s tools/make_trial.gd            controleren
 ##   godot --headless --path . -s tools/make_trial.gd -- 2       level 2 opnieuw maken
 
@@ -17,7 +17,7 @@ func _init() -> void:
 	if ask.is_empty():
 		_check()
 		return
-	var data: Dictionary = [_pile, _blocks, _arrows][int(ask[0]) - 1].call()
+	var data: Dictionary = [_pile.bind(0), _blocks, _pile.bind(1)][int(ask[0]) - 1].call()
 	if data.is_empty():
 		printerr("geen level gevonden")
 		quit(1)
@@ -29,22 +29,17 @@ func _init() -> void:
 
 func _check() -> void:
 	var errors := 0
-	var pile := PileRules.new(read(1))
-	var way: Array = read(1).solution.map(func(v: float) -> int: return int(v))
-	var left := pile.simulate(func(_f: Array, _k: int) -> int: return way.pop_front())
-	errors += int(left > 0)
-	print("proef 1: %d mensen, %d kaarten, zomaar tikken wint %.0f%%, kleur volgen %.0f%%, oplossing %s" % [pile.queue.size(), pile.cards.size(),
-		_chance(pile, 300, false) * 100, _chance(pile, 300, true) * 100, "goed" if left == 0 else "FOUT"])
+	for id: int in [1, 3]:
+		var pile := PileRules.new(read(id))
+		var way: Array = read(id).solution.map(func(v: float) -> int: return int(v))
+		var left := pile.simulate(func(_f: Array, _k: int) -> int: return way.pop_front())
+		errors += int(left > 0)
+		print("proef %d: %d mensen, %d kaarten, zomaar tikken wint %.0f%%, kleur volgen %.0f%%, oplossing %s" % [id, pile.queue.size(), pile.cards.size(),
+			_chance(pile, 300, false) * 100, _chance(pile, 300, true) * 100, "goed" if left == 0 else "FOUT"])
 	var blocks := BlockRules.new(read(2))
 	var steps := blocks.solve()
 	errors += int(steps.is_empty())
 	print("proef 2: %d groepen, oplossing in %d keer schuiven" % [blocks.shapes.size(), steps.size()])
-	var arrows := ArrowRules.new(read(3))
-	var first := arrows.movable().size()
-	while not arrows.movable().is_empty():
-		arrows.gone[arrows.movable()[0]] = true
-	errors += int(arrows.gone.size() < arrows.cells.size())
-	print("proef 3: %d groepen, %d kunnen er meteen uit, %s" % [arrows.cells.size(), first, "goed" if arrows.gone.size() == arrows.cells.size() else "FOUT"])
 	print("%d fouten" % errors)
 	quit(1 if errors > 0 else 0)
 
@@ -61,16 +56,23 @@ func _chance(p: PileRules, games: int, clever: bool) -> float:
 	return won / float(games)
 
 
-const PLACES := [[-3.35, 3.1, 0, 7], [.1, 2.9, 0, -5], [3.35, 3.2, 0, 8], [-3.4, 5.9, 0, -7], [3.4, 6.0, 0, -6], [-3.3, 8.7, 0, 5], [0, 9.1, 0, -3], [3.35, 8.8, 0, 7],
-	[-1.75, 4.2, 1, -10], [1.8, 4.3, 1, 9], [-1.9, 7.2, 1, 9], [1.9, 7.3, 1, -9], [0, 5.7, 2, 5]]
+# x, z, laag, draaiing
+const PLACES := [
+	[[-3.35, 3.9, 0, 5], [0, 3.6, 0, -3], [3.35, 3.9, 0, -5], [-3.35, 8.2, 0, -5], [0, 8.6, 0, 3], [3.35, 8.2, 0, 5],
+		[-1.75, 4.9, 1, -6], [1.95, 5.0, 1, 6], [-1.75, 7.3, 1, 6], [1.95, 7.3, 1, -6], [-1.4, 6.1, 2, 4]],
+	[[0, 3.8, 0, 0], [-1.2, 5.1, 1, 0], [1.2, 5.1, 1, 0], [-2.4, 6.4, 2, 0], [0, 6.4, 2, 0], [2.4, 6.4, 2, 0],
+		[-3.55, 7.7, 3, 0], [-1.2, 7.7, 3, 0], [1.2, 7.7, 3, 0], [3.55, 7.7, 3, 0]],
+]
 
-func _pile() -> Dictionary:
+func _pile(style: int) -> Dictionary:
+	var places: Array = PLACES[style]
+	var look := {"size": [1.3, 1.0][style], "hidden": style == 1}
 	var best := {}
 	var score := INF
 	var until := Time.get_ticks_msec() + 25000
 	while Time.get_ticks_msec() < until and score > .02:
-		var cards: Array = PLACES.map(func(p: Array) -> Array: return [L[rng.randi_range(0, 4)], rng.randi_range(3, 5), p[0], p[1], p[2], p[3]])
-		var rules := PileRules.new({"queue": "", "cards": cards})
+		var cards: Array = places.map(func(p: Array) -> Array: return [L[rng.randi_range(0, 3 + style)], rng.randi_range(3, 5), p[0], p[1], p[2], p[3]])
+		var rules := PileRules.new({"queue": "", "cards": cards}.merged(look))
 		var gone := {}
 		var gates: Array = []
 		var queue := ""
@@ -91,14 +93,14 @@ func _pile() -> Dictionary:
 				g[1] -= 1
 			if g[1] == 0:
 				gates.erase(g)
-		var data := {"queue": queue, "cards": cards, "solution": way}
+		var data := {"queue": queue, "cards": cards, "solution": way}.merged(look)
 		var p := PileRules.new(data)
 		var list := way.duplicate()
-		if p.simulate(func(_f: Array, _k: int) -> int: return list.pop_front()) > 0 or not p.is_free(12, {}):
+		if p.simulate(func(_f: Array, _k: int) -> int: return list.pop_front()) > 0:
 			continue
-		var off := absf(_chance(p, 60, false) - .15) + absf(_chance(p, 60, true) - .8)
+		var off := absf(_chance(p, 60, false) - .25) + absf(_chance(p, 60, true) - .85)
 		# De eerste keuze moet kloppen met wie er vooraan staat.
-		if cards[12][0] != queue[0]:
+		if not range(cards.size()).any(func(i: int) -> bool: return p.is_free(i, {}) and cards[i][0] == queue[0]):
 			continue
 		if off < score:
 			score = off
@@ -144,42 +146,3 @@ func _blocks() -> Dictionary:
 			best = data
 	return best
 
-
-func _arrows() -> Dictionary:
-	var best := {}
-	var most := -INF
-	var until := Time.get_ticks_msec() + 20000
-	while Time.get_ticks_msec() < until:
-		var r := ArrowRules.new({"groups": []})
-		var groups: Array = []
-		for n in 500:
-			var size: int = [2, 3, 3, 4][rng.randi_range(0, 3)] if n < 380 else 2
-			var side := rng.randi_range(0, 3)
-			var dir := BlockRules.DIRS[side]
-			var front := Vector2i(rng.randi_range(0, 6), rng.randi_range(0, 9))
-			var back := front - dir * (size - 1)
-			if back.x < 0 or back.y < 0 or back.x > 6 or back.y > 9:
-				continue
-			var taken := r.grid()
-			if range(size).any(func(k: int) -> bool: return taken.has(front - dir * k)):
-				continue
-			r.add(0, dir, front, size)
-			if r.room(r.cells.size() - 1, taken) >= 0:
-				r.kinds.pop_back()
-				r.dirs.pop_back()
-				r.cells.pop_back()
-				continue
-			# Buren krijgen een andere kleur.
-			var near := {}
-			for c: Vector2i in r.cells.back():
-				for d in BlockRules.DIRS:
-					if taken.has(c + d):
-						near[r.kinds[taken[c + d]]] = true
-			var pick := range(6).filter(func(k: int) -> bool: return not near.has(k))
-			r.kinds[-1] = pick[rng.randi_range(0, pick.size() - 1)] if not pick.is_empty() else 0
-			groups.append([L[r.kinds[-1]], side, front.x, front.y, size])
-		var worth := r.grid().size() - r.movable().size() * 2.5
-		if worth > most:
-			most = worth
-			best = {"groups": groups}
-	return best

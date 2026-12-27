@@ -1,5 +1,5 @@
 extends SceneTree
-## Speelt de drie proefpuzzels via echte aanrakingen op het bord:
+## Speelt de proefpuzzels via echte aanrakingen op het bord:
 ##   godot --headless --fixed-fps 60 --path . -s tools/playtest_trial.gd
 
 var board: TrialBoard
@@ -19,31 +19,33 @@ func _run() -> void:
 	board = TrialBoard.new()
 	root.add_child(board)
 	board.finished.connect(func(won: bool) -> void: result = int(won))
-	await _begin(1)
-	var way: Array = JSON.parse_string(FileAccess.get_file_as_string("res://proto/levels/t1.json")).solution
-	for i: float in way:
-		while board.mode._at_gate.find(null) < 0 and clock < 200.0:
-			await _frames(1)
-		board.tap(_screen(board.mode._home(int(i)).origin))
-		await _frames(150)
-	await _end("1 oplossing", true)
+	for id: int in [1, 3]:
+		await _begin(id)
+		var way: Array = JSON.parse_string(FileAccess.get_file_as_string("res://proto/levels/t%d.json" % id)).solution
+		for i: float in way:
+			while board.mode.free_gate() < 0 and clock < 200.0:
+				await _frames(1)
+			board.tap(_screen(board.mode._home(int(i)).origin))
+			if not board.mode._gone.has(int(i)):
+				_fail("kaart %d niet gepakt" % int(i))
+			await _frames(150)
+		await _end("%d oplossing" % id, true)
 	await _begin(2)
 	for step: Array in board.mode.rules.solve():
 		await _slide(step[0], step[1])
 	await _end("2 oplossing", true)
-	await _begin(3)
-	while not board.mode.rules.movable().is_empty():
-		_tap_group(board.mode.rules.movable()[0])
-		await _frames(12)
-	await _end("3 oplossing", true)
 	# Fout spelen moet netjes verliezen.
-	await _begin(1)
+	# Wild tikken, ook op de extra poort: moet altijd ergens eindigen.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
-	while result < 0 and clock < 100.0:
-		board.tap(_screen(Vector3(rng.randf_range(-5, 5), .3, rng.randf_range(2, 10))))
-		await _frames(6)
-	await _end("1 wild", false)
+	for n in 6:
+		await _begin([1, 3][n % 2])
+		while result < 0 and clock < 100.0:
+			board.tap(_screen(Vector3(rng.randf_range(-5, 5), .3, rng.randf_range(2, 10))))
+			if board.mode._stuck and board.mode._open == 3:
+				board.tap(_screen(board.mode._lock.position))
+			await _frames(rng.randi_range(4, 60))
+		await _end("%d wild" % [1, 3][n % 2], board.mode.done == board.mode.total)
 	await _begin(2)
 	while result < 0 and clock < 130.0:
 		board.tap(_screen(Vector3(rng.randf_range(-5, 5), .4, rng.randf_range(-7, 5))))
@@ -54,22 +56,12 @@ func _run() -> void:
 		_check_blocks()
 		await _frames(3)
 	await _end("2 wild", board.mode.done == board.mode.total)
-	await _begin(3)
-	for i in board.mode.total:
-		if board.mode.rules.room(i, board.mode.rules.grid()) >= 0:
-			_tap_group(i)
-			await _frames(30)
-	await _end("3 fout", false)
 	print("speltest proef klaar, %d fouten" % errors)
 	quit(1 if errors > 0 else 0)
 
 
 func _screen(at: Vector3) -> Vector2:
 	return board.camera.unproject_position(at)
-
-
-func _tap_group(i: int) -> void:
-	board.tap(_screen(board.mode._world(board.mode.rules.cells[i][0]) + Vector3(0, .3, 0)))
 
 
 func _slide(i: int, to: Vector2i) -> void:

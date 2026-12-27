@@ -1,7 +1,7 @@
 class_name TrialBoard
 extends Node3D
-## Gedeeld bord voor de drie proefpuzzels: camera, mensen, podium na de winst.
-## Level 1 = kaartjesstapel, 2 = schuif naar je poort, 3 = wie kan eruit.
+## Gedeeld bord voor de proefpuzzels: camera, mensen, podium na de winst.
+## Level 1 = kaartjesstapel, 2 = schuif naar je poort, 3 = kaartpiramide.
 
 signal finished(won: bool)
 signal progress(done: int, total: int)
@@ -79,7 +79,7 @@ func load_level(id: int) -> void:
 	camera.position = _cam(_play_z)
 	crowd.min_z = _top_z() - 1.0
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://proto/levels/t%d.json" % id))
-	mode = [PileMode, BlockMode, ArrowMode][id - 1].new()
+	mode = [PileMode, BlockMode, PileMode][id - 1].new()
 	mode.board = self
 	add_child(mode)
 	mode.start(data)

@@ -7,6 +7,7 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform float glow = 0.0;   // lampjes
 uniform float flash = 0.0;
 uniform float fade = 0.0;    // kaarten achterin iets lichter
+uniform float shade = 0.0;   // kaart ligt onder een andere
 uniform float gone = 0.0;    // stippen die al gebruikt zijn
 
 varying vec3 view_normal;
@@ -30,5 +31,6 @@ void vertex() {
 void fragment() {
 	vec3 col = lit(COLOR.rgb, FRONT_FACING ? view_normal : -view_normal, COLOR.a, 0.38);
 	col = mix(col, vec3(1.0, 0.89, 0.7), fade);
+	col *= mix(vec3(1.0), vec3(0.56, 0.5, 0.68), shade);
 	ALBEDO = mix(col, vec3(1.0, 0.97, 0.75), lamp) + flash;
 }

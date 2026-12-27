@@ -68,6 +68,11 @@ func queue_at(where: Transform3D, size_now: float, depth: int, delay := 0.0, fro
 	tw.tween_method(_set_fade, _fade, 0.0 if depth == 0 else (.3 if depth < 9 else .5), .2).set_delay(delay)
 
 
+## Ligt er iets op? Dan is de kaart donker.
+func shade(on: bool) -> void:
+	create_tween().tween_method(func(v: float) -> void: _mat.set_shader_parameter("shade", v), float(not on), float(on), .2)
+
+
 ## Directe reactie op de vinger, ook als het poortje nog even bezet is.
 func press() -> void:
 	_set_fade(0.0)
@@ -85,7 +90,7 @@ func fly_to(target: Gate) -> void:
 	gate = target
 	gate_x = target.position.x
 	var from := position
-	var to := target.position + Gate.BOARD
+	var to := target.position + Gate.BOARD * target.base
 	var lift := Vector3(0, 3.2, 1.0)
 	var tilt := rotation.x
 	var skew := rotation.z
