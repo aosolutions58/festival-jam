@@ -62,6 +62,7 @@ func update(delta: float, now: float) -> void:
 			continue
 		var x := p.transform(now)
 		_meshes[p.kind].set_instance_transform(n, x)
+		_meshes[p.kind].set_instance_color(n, Color(1, 1, 1, 1.0 - p.dim))
 		_meshes[p.kind].set_instance_custom_data(n, Color(p.phase, p.walk, p.cheer, p.skin))
 		counts[p.kind] = n + 1
 		# Schaduw blijft op de grond en krimpt als iemand springt.

@@ -46,10 +46,10 @@ func _process(delta: float) -> void:
 	_energy = lerpf(_energy, _want, 1.0 - exp(-4.0 * delta))
 	_clock += delta
 	_mat.set_shader_parameter("glow", .35 + .65 * _energy)
-	var beat := absf(sin(_clock * 4.7))
+	var beat := absf(sin(_clock * Person.BEAT))
 	var bounce := .35 + .65 * _energy
-	_dj.position = Vector3(sin(_clock * 2.35) * .1 * bounce, .78 + beat * .16 * bounce, -.2)
-	_dj.rotation.z = sin(_clock * 2.35) * .1 * bounce
+	_dj.position = Vector3(sin(_clock * Person.BEAT * .5) * .1 * bounce, .78 + beat * .16 * bounce, -.2)
+	_dj.rotation.z = sin(_clock * Person.BEAT * .5) * .1 * bounce
 	var stretch := (beat - .5) * .08 * bounce
 	_dj.scale = Vector3(1.0 - stretch, 1.0 + stretch, 1.0 - stretch) * 1.25
 	for i in _beams.size():

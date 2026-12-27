@@ -16,6 +16,7 @@ var confetti := Confetti.new()
 var puzzle: Puzzle
 var now := 0.0
 var accept_input := false
+var paused := false
 var arrow := MeshInstance3D.new()        # uitleg zonder tekst, tot de eerste tik
 
 var _stage := ShowStage.new()
@@ -70,6 +71,7 @@ func load_level(id: int) -> void:
 	_timeline.clear()
 	crowd.people.clear()
 	_showing = false
+	Sound.party(false)
 	arrow.hide()
 	if _warm <= 0:
 		_stage.hide()
@@ -218,6 +220,7 @@ func win() -> void:
 		_stage.position = Vector3(0, 0, SHOW_Z)
 		_stage.show()
 		_stage.set_energy(1.0)
+		Sound.party(true)
 		var tw := create_tween()
 		tw.tween_property(camera, "position", _cam(_show_z), 1.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT))
 	for i in 6:

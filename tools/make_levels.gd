@@ -3,9 +3,14 @@ extends SceneTree
 
 const SHAPES := [[[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]], [[0, 0], [0, 1], [1, 1]], [[1, 0], [0, 1], [1, 1]],
 	[[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0]]]
-# groepen, poorten, hooguit meteen los, keer opzij, seconden
-const PLAN := [[4, 3, 4, 0, 90], [6, 4, 4, 0, 90], [8, 4, 3, 1, 100], [9, 5, 3, 1, 100], [9, 5, 2, 2, 100],
-	[11, 6, 3, 1, 110], [11, 6, 2, 2, 120], [12, 6, 2, 2, 120], [13, 6, 3, 2, 130], [13, 6, 2, 3, 130]]
+# groepen, poorten, hooguit meteen los, keer opzij, plantenbakken, groepen op slot
+# Na elk zwaar level een lichter; 11 leert de plantenbakken, 16 het slot.
+const PLAN := [[4, 3, 4, 0, 0, 0], [6, 4, 4, 0, 0, 0], [8, 4, 3, 1, 0, 0], [9, 5, 3, 1, 0, 0], [9, 5, 2, 2, 0, 0],
+	[11, 6, 3, 1, 0, 0], [11, 6, 2, 2, 0, 0], [12, 6, 2, 2, 0, 0], [13, 6, 3, 2, 0, 0], [13, 6, 2, 3, 0, 0],
+	[8, 5, 3, 1, 3, 0], [10, 6, 2, 1, 3, 0], [11, 6, 2, 2, 3, 0], [10, 6, 3, 1, 5, 0], [12, 6, 2, 2, 4, 0],
+	[8, 5, 3, 1, 0, 1], [10, 6, 3, 1, 0, 2], [11, 6, 2, 2, 0, 2], [11, 6, 3, 1, 0, 3], [12, 6, 2, 3, 0, 3],
+	[10, 6, 3, 1, 3, 2], [11, 6, 2, 2, 3, 2], [12, 6, 2, 2, 3, 2], [11, 5, 3, 1, 4, 2], [12, 6, 2, 3, 3, 3],
+	[10, 6, 3, 1, 4, 3], [12, 6, 2, 2, 4, 3], [12, 6, 2, 3, 3, 3], [11, 6, 3, 2, 5, 3], [12, 6, 3, 3, 3, 4]]
 
 var rng := RandomNumberGenerator.new()
 
@@ -42,12 +47,19 @@ func _gates(n: int) -> Array:
 func _make(plan: Array) -> Dictionary:
 	var best := {}
 	var most := -INF
-	var until := Time.get_ticks_msec() + 28000
+	var until := Time.get_ticks_msec() + 24000
 	while Time.get_ticks_msec() < until:
-		var data := {"time": plan[4], "gates": _gates(plan[1]), "blocks": []}
+		var data := {"time": 0, "gates": _gates(plan[1]), "blocks": []}
 		if data.gates.size() < plan[1]:
 			continue
 		var taken := {}
+		if plan[4] > 0:
+			data.walls = []
+			while data.walls.size() < plan[4]:
+				var w := Vector2i(rng.randi_range(0, Rules.W - 1), rng.randi_range(1, Rules.H - 2))
+				if not taken.has(w):
+					taken[w] = true
+					data.walls.append([w.x, w.y])
 		for n in 60:
 			if data.blocks.size() >= plan[0]:
 				break
@@ -63,6 +75,9 @@ func _make(plan: Array) -> Dictionary:
 			data.blocks.append([gate[2], shape, x, y])
 		if data.blocks.size() < plan[0]:
 			continue
+		for n: int in plan[5]:
+			var b: Array = data.blocks[n * 3 + rng.randi_range(0, 1)]
+			b.append(rng.randi_range(2, 3 + n * 2))
 		var r := Rules.new(data)
 		var all := r.grid()
 		var loose := 0
@@ -70,6 +85,8 @@ func _make(plan: Array) -> Dictionary:
 			if r.way_out(i, r.at[i], all) >= 0:
 				loose = 99
 				break
+			if r.locked(i):
+				continue
 			var others := r.grid(i)
 			loose += int(r.reach(i).keys().any(func(p: Vector2i) -> bool: return r.way_out(i, p, others) >= 0))
 		if loose < 1 or loose > plan[2]:
@@ -79,6 +96,7 @@ func _make(plan: Array) -> Dictionary:
 		if steps.is_empty() or aside < mini(plan[3], 2) or aside > plan[3]:
 			continue
 		var worth := steps.size() * 3.0 + aside * 4.0 + taken.size() * .5 - loose
+		data.time = ceili((30 + 6 * steps.size() + 8 * aside) / 10.0) * 10
 		if worth > most:
 			most = worth
 			best = data

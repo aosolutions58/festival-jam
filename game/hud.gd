@@ -5,6 +5,7 @@ extends CanvasLayer
 signal retry
 signal next
 signal pick(level_id: int)
+signal settings_changed
 
 var _root := Control.new()
 var _top := Control.new()
@@ -31,6 +32,10 @@ func _ready() -> void:
 	again.name = "Again"
 	again.pressed.connect(func() -> void: retry.emit())
 	_top.add_child(again)
+	var gear := JuicyButton.new(Vector2(128, 128), Palette.CREAM, JuicyButton.Icon.GEAR)
+	gear.name = "Gear"
+	gear.pressed.connect(show_settings)
+	_top.add_child(gear)
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.draw.connect(_draw_bar)
 	_top.add_child(_bar)
@@ -55,9 +60,10 @@ func _layout() -> void:
 	_top.position = Vector2((size.x - width) / 2, 36 + inset)
 	_top.size = Vector2(width, 128)
 	_chip.position = Vector2(40, 0)
-	_top.get_node("Again").position = Vector2(width - 168, 0)
+	_top.get_node("Again").position = Vector2(width - 312, 0)
+	_top.get_node("Gear").position = Vector2(width - 168, 0)
 	_bar.position = Vector2(270, 34)
-	_bar.size = Vector2(width - 270 - 208, 56)
+	_bar.size = Vector2(width - 270 - 352, 56)
 	_bar.queue_redraw()
 	if _panel:
 		_panel.position = (size - _panel.size) / 2
@@ -110,6 +116,11 @@ func _star(on: CanvasItem, at: Vector2, r: float, c: Color) -> void:
 		on.draw_colored_polygon(p, ring[1])
 		p.append(p[0])
 		on.draw_polyline(p, ring[1], 2.0, true)
+
+
+## Menu open: de klok staat stil.
+func is_open() -> bool:
+	return _overlay.visible
 
 
 func hide_overlay() -> void:
@@ -183,23 +194,52 @@ func _draw_lose(on: Control) -> void:
 
 
 func show_picker(count: int, current: int, done: Dictionary) -> void:
-	var rows := ceili(count / 4.0)
-	var panel := _open(Vector2(900, 330 + rows * 200))
+	var rows := ceili(count / 5.0)
+	var panel := _open(Vector2(960, 250 + rows * 172))
 	var close := JuicyButton.new(Vector2(110, 110), Color("f3dfbd"), JuicyButton.Icon.CLOSE)
-	close.position = Vector2(745, 45)
+	close.position = Vector2(805, 45)
 	close.pressed.connect(hide_overlay)
 	panel.add_child(close)
 	for i in count:
 		var id := i + 1
-		var b := JuicyButton.new(Vector2(170, 170), Color("8d4be6") if id == current else Color("f3dfbd"),
+		var b := JuicyButton.new(Vector2(150, 150), Color("8d4be6") if id == current else Color("f3dfbd"),
 			JuicyButton.Icon.NONE, str(id))
 		b.ink = Palette.CREAM if id == current else Palette.INK
 		b.star = done.has(id)
-		b.position = Vector2(65 + (i % 4) * 200, 190 + (i / 4) * 200)
+		b.position = Vector2(61 + (i % 5) * 172, 190 + (i / 5) * 172)
 		b.pressed.connect(func() -> void: pick.emit(id))
 		panel.add_child(b)
+
+
+## Muziek, geluid en (waar het kan) trillen aan of uit.
+func show_settings() -> void:
+	var rows: Array = [[JuicyButton.Icon.MUSIC, Sound.it.music_on, func(on: bool) -> void: Sound.it.set_music(on)],
+		[JuicyButton.Icon.SPEAKER, Sound.it.effects_on, func(on: bool) -> void: Sound.it.effects_on = on]]
+	if Sound.can_buzz():
+		rows.append([JuicyButton.Icon.BUZZ, Sound.it.buzz_on, func(on: bool) -> void:
+			Sound.it.buzz_on = on
+			Sound.buzz(30)])
+	var panel := _open(Vector2(820, 560))
+	var close := JuicyButton.new(Vector2(110, 110), Color("f3dfbd"), JuicyButton.Icon.CLOSE)
+	close.position = Vector2(665, 45)
+	close.pressed.connect(hide_overlay)
+	panel.add_child(close)
+	for i in rows.size():
+		var b := JuicyButton.new(Vector2(200, 200), Palette.GOOD, rows[i][0])
+		var show := func(on: bool) -> void:
+			b.off = not on
+			b.color = Palette.GOOD if on else Color("e2cfb0")
+			b.ink = Palette.CREAM if on else Palette.INK
+			b.queue_redraw()
+		show.call(rows[i][1])
+		b.position = Vector2(410 - rows.size() * 120 + i * 240 + 20, 200)
+		b.pressed.connect(func() -> void:
+			show.call(b.off)
+			rows[i][2].call(not b.off)
+			settings_changed.emit())
+		panel.add_child(b)
 	_stats = Label.new()
-	_stats.position = Vector2(70, 65)
+	_stats.position = Vector2(70, 465)
 	_stats.add_theme_font_override("font", preload("res://game/baloo2.ttf"))
 	_stats.add_theme_font_size_override("font_size", 32)
 	_stats.add_theme_color_override("font_color", Color(Palette.INK, .6))

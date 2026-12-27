@@ -4,13 +4,14 @@ extends Control
 
 signal pressed
 
-enum Icon { NONE, NEXT, RETRY, CLOSE }
+enum Icon { NONE, NEXT, RETRY, CLOSE, GEAR, MUSIC, SPEAKER, BUZZ }
 
 var color := Palette.CREAM
 var ink := Palette.INK
 var icon := Icon.NONE
 var text := ""
 var star := false
+var off := false             # streep door het icoon
 var _down := 0.0
 var _vel := 0.0
 var _held := false
@@ -36,6 +37,7 @@ func _gui_input(event: InputEvent) -> void:
 			_held = false
 			_vel = -7.0
 			if Rect2(Vector2.ZERO, size).grow(40).has_point(event.position):
+				Sound.play("button")
 				pressed.emit()
 
 
@@ -68,6 +70,28 @@ func _draw() -> void:
 		Icon.CLOSE:
 			for s in [-1, 1]:
 				draw_line(mid + Vector2(-.17, -.17 * s) * u, mid + Vector2(.17, .17 * s) * u, ink, u * .11, true)
+		Icon.GEAR:
+			for i in 8:
+				var a := Vector2.from_angle(TAU * i / 8.0)
+				draw_line(mid + a * u * .16, mid + a * u * .29, ink, u * .11, true)
+			draw_arc(mid, u * .165, 0, TAU, 40, ink, u * .11, true)
+		Icon.MUSIC:
+			for s: float in [-1.0, 1.0]:
+				draw_circle(mid + Vector2(s * .16 - .05, .17 - s * .03) * u, u * .09, ink, true, -1, true)
+				draw_line(mid + Vector2(s * .16 + .015, .16 - s * .03) * u, mid + Vector2(s * .16 + .015, -.18 - s * .03) * u, ink, u * .05, true)
+			draw_line(mid + Vector2(-.17, -.13) * u, mid + Vector2(.2, -.19) * u, ink, u * .1, true)
+		Icon.SPEAKER:
+			_poly(Palette.grow(PackedVector2Array([Vector2(-.26, -.07), Vector2(-.17, -.07), Vector2(-.04, -.18), Vector2(-.04, .18), Vector2(-.17, .07), Vector2(-.26, .07)]), .025), mid, u)
+			for r2: float in [.13, .24]:
+				draw_arc(mid + Vector2(.02, 0) * u, u * r2, -PI * .28, PI * .28, 20, ink, u * .055, true)
+		Icon.BUZZ:
+			_poly(Palette.round_rect(.24, .42, .05), mid, u)
+			for s: float in [-1.0, 1.0]:
+				draw_line(mid + Vector2(.2 * s, -.11) * u, mid + Vector2(.2 * s, .11) * u, ink, u * .05, true)
+				draw_line(mid + Vector2(.29 * s, -.06) * u, mid + Vector2(.29 * s, .06) * u, ink, u * .05, true)
+	if off:
+		draw_line(mid + Vector2(-.24, .24) * u, mid + Vector2(.24, -.24) * u, color, u * .17, true)
+		draw_line(mid + Vector2(-.24, .24) * u, mid + Vector2(.24, -.24) * u, Palette.DANGER, u * .08, true)
 	if text != "":
 		var fs := int(u * .56)
 		var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x

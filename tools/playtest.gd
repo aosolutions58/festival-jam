@@ -1,6 +1,7 @@
 extends SceneTree
 ## Speelt alle levels via echte aanrakingen:
 ##   godot --headless --fixed-fps 60 --path . -s tools/playtest.gd
+## Met `-- 1 3` alleen het eerste van drie delen, om ze naast elkaar te draaien.
 
 var board := Board.new()
 var result := -1
@@ -22,7 +23,9 @@ func _run() -> void:
 	board.finished.connect(func(won: bool) -> void: result = int(won))
 	rng.seed = 4
 	var count := Rules.count_levels()
-	for id in range(1, count + 1):
+	var part := OS.get_cmdline_user_args()
+	var first := int(part[0]) if part.size() == 2 else 1
+	for id in range(first, count + 1, int(part[1]) if part.size() == 2 else 1):
 		await _begin(id)
 		while board.puzzle.done < board.puzzle.total and clock < 200.0:
 			var plan := board.puzzle.rules.solve()
@@ -32,19 +35,20 @@ func _run() -> void:
 			await _slide(plan[0][0], plan[0][1])
 			_check_groups()
 		await _end("%d oplossing" % id, true)
-	# Vasthouden tussen twee vakken in, recht voor de poort: ook dan gaan ze vanzelf.
-	await _begin(1)
-	var step := board.puzzle.rules.easy_step()
-	var from := board.puzzle._world(Vector2(board.puzzle.rules.at[step[0]] + board.puzzle.rules.shapes[step[0]][0])) + Vector3(0, .3, 0)
-	board.tap(_screen(from))
-	var side: int = board.puzzle.rules.gates[board.puzzle.rules.way_out(step[0], step[1], board.puzzle.rules.grid())][0]
-	var there := Vector2(step[1] - board.puzzle.rules.at[step[0]]) + Vector2(Rules.DIRS[side]) * .4
-	board.drag(_screen(from + Vector3(there.x, 0, there.y) * Puzzle.C))
-	await _frames(40)
-	if board.puzzle.done != 1:
-		_fail("groep blijft hangen onder de vinger")
-	board.lift()
-	for id: int in [2, count]:             # wild vegen: nooit door elkaar heen, altijd een einde
+	if first == 1:
+		# Vasthouden tussen twee vakken in, recht voor de poort: ook dan gaan ze vanzelf.
+		await _begin(1)
+		var step := board.puzzle.rules.easy_step()
+		var from := board.puzzle._world(Vector2(board.puzzle.rules.at[step[0]] + board.puzzle.rules.shapes[step[0]][0])) + Vector3(0, .3, 0)
+		board.tap(_screen(from))
+		var side: int = board.puzzle.rules.gates[board.puzzle.rules.way_out(step[0], step[1], board.puzzle.rules.grid())][0]
+		var there := Vector2(step[1] - board.puzzle.rules.at[step[0]]) + Vector2(Rules.DIRS[side]) * .4
+		board.drag(_screen(from + Vector3(there.x, 0, there.y) * Puzzle.C))
+		await _frames(40)
+		if board.puzzle.done != 1:
+			_fail("groep blijft hangen onder de vinger")
+		board.lift()
+	for id: int in [[2], [count], [20]][(first - 1) % 3] if part.size() == 2 else [2, 20, count]:             # wild vegen: nooit door elkaar heen, altijd een einde
 		await _begin(id)
 		while result < 0 and clock < 170.0 and board.accept_input:
 			board.tap(_screen(Vector3(rng.randf_range(-4, 4), .4, rng.randf_range(-5, 5))))
@@ -81,7 +85,7 @@ func _slide(i: int, to: Vector2i) -> void:
 
 
 func _check_groups() -> void:
-	var count := 0
+	var count := board.puzzle.rules.walls.size()
 	for i in board.puzzle.total:
 		if board.puzzle.rules.at[i] != null:
 			count += board.puzzle.rules.shapes[i].size()

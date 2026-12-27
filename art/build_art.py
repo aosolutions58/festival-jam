@@ -409,12 +409,37 @@ def main_stage():
     return k
 
 
+def planter():
+    """Plantenbak van één vak: staat in de weg."""
+    k = Model()
+    slab(k, 1.12, 1.12, 0, .42, .16, .06, color=CREAM)
+    slab(k, .9, .9, .3, .45, .1, .03, color="7a5138")
+    lumpy(k, (0, .66, 0), (.46, .36, .44), "4fb562", 4, 12, 7)
+    lumpy(k, (.18, .82, .08), (.28, .24, .28), "74cf73", 7, 10, 6)
+    for x, y, z, c in ((-.26, .86, .2, "ff9ec7"), (.1, .98, .3, "ffe27a"), (.34, .8, .28, "ff9ec7"), (-.05, .72, .42, "ffffff"), (-.3, .9, -.12, "ffe27a")):
+        k.ball((x, y, z), .085, 8, 5, color=c)
+    return k
+
+
+def padlock():
+    k = Model()
+    k.puffy(rrect(.44, .32, .08, 4), .07, .05, seg=2, color=GOLD, clean=True)
+    last = None
+    for i in range(9):
+        a = math.pi * i / 8
+        q = Vector((math.cos(a) * .16, .2 + math.sin(a) * .22, 0))
+        if last:
+            k.capsule(last, q, .055, sides=7, cuts=1, color="3a2b57")
+        last = q
+    return k
+
+
 def stages():
     global DETAIL
     reset()
     DETAIL = .9
     obs = []
-    make = [("gate", gate_frame, .5), ("dj", dj, .5), ("mainstage", main_stage, .6)]
+    make = [("gate", gate_frame, .5), ("planter", planter, .5), ("padlock", padlock, 0), ("dj", dj, .5), ("mainstage", main_stage, .6)]
     for name, f, ao in make:
         obs.append(f().build(name, ao=ao, ao_dist=.9, floor=0 if ao else None))
         obs[-1].hide_render = True          # anders werpt deze schaduw op de volgende

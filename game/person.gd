@@ -5,6 +5,7 @@ extends RefCounted
 enum Mode { STAND, WALK }
 
 const SIZE := 1.16
+const BEAT := PI * 128.0 / 60.0         # dansen op de maat van de muziek (art/make_sound.py)
 
 var index := 0
 var kind := 0
@@ -23,6 +24,7 @@ var squash_vel := 0.0
 var size := SIZE
 var want_size := SIZE
 var walk := 0.0
+var dim := 0.0               # op slot: donkerder
 var cheer := 0.0
 var want_cheer := 0.0
 
@@ -85,15 +87,15 @@ func _walk(delta: float) -> void:
 
 
 func dance_offset(now: float) -> Vector3:
-	var beat := absf(sin(now * 9.4 + phase * 0.35))
-	return Vector3(sin(now * 4.7 + phase) * 0.05, beat * 0.24, 0) * cheer
+	var beat := absf(sin(now * BEAT + phase * 0.35))
+	return Vector3(sin(now * BEAT * .5 + phase) * 0.05, beat * 0.24, 0) * cheer
 
 
 func transform(now: float) -> Transform3D:
 	var hop := dance_offset(now)
-	var turn := yaw + sin(now * 4.7 + phase) * 0.45 * cheer
+	var turn := yaw + sin(now * BEAT * .5 + phase) * 0.45 * cheer
 	var run_bob := absf(sin(now * 17.0 + phase)) * 0.07 * walk
-	var stretch := squash + (absf(sin(now * 9.4 + phase * 0.35)) - 0.5) * 0.14 * cheer
+	var stretch := squash + (absf(sin(now * BEAT + phase * 0.35)) - 0.5) * 0.14 * cheer
 	var basis := Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, 0.16 * walk)
 	basis = basis.scaled_local(Vector3(1.0 - stretch * 0.5, 1.0 + stretch, 1.0 - stretch * 0.5) * size)
 	var out := Transform3D(basis, pos + hop + Vector3.UP * run_bob)

@@ -7,12 +7,15 @@ const W := 6
 const H := 8
 const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]   # zijde 0..3
 const LETTERS := "RBYGPK"
+const WALL := 999
 
 var kinds: Array[int] = []
 var shapes: Array = []                   # per groep de vakken vanaf (0, 0)
 var sizes: Array[Vector2i] = []
 var at: Array = []                       # plek per groep, null = weg
 var gates: Array = []                    # [zijde, eerste vak, kleur]
+var walls: Array = []                    # vakken met een plantenbak
+var waits: Array[int] = []               # groep zit op slot tot er zoveel groepen weg zijn
 var time := 90.0
 
 
@@ -41,13 +44,22 @@ func _init(d: Dictionary) -> void:
 		for c: Vector2i in shapes.back():
 			size = size.max(c + Vector2i.ONE)
 		sizes.append(size)
+		waits.append(int(b[4]) if b.size() > 4 else 0)
+	for w: Array in d.get("walls", []):
+		walls.append(Vector2i(int(w[0]), int(w[1])))
 	for g: Array in d.gates:
 		gates.append([int(g[0]), int(g[1]), LETTERS.find(g[2])])
 
 
-## Bezette vakken: vak -> groep.
+func locked(i: int) -> bool:
+	return waits[i] > at.count(null)
+
+
+## Bezette vakken: vak -> groep, of WALL.
 func grid(but := -1) -> Dictionary:
 	var out := {}
+	for w: Vector2i in walls:
+		out[w] = WALL
 	for i in shapes.size():
 		if i != but and at[i] != null:
 			for c: Vector2i in shapes[i]:
@@ -112,7 +124,7 @@ func let_go() -> void:
 		again = false
 		var taken := grid()
 		for i in shapes.size():
-			if at[i] != null and way_out(i, at[i], taken) >= 0:
+			if at[i] != null and not locked(i) and way_out(i, at[i], taken) >= 0:
 				at[i] = null
 				again = true
 				break
@@ -121,7 +133,7 @@ func let_go() -> void:
 ## Eén keer schuiven waarna de groep zelf naar buiten kan: [groep, plek] of leeg.
 func easy_step() -> Array:
 	for i in shapes.size():
-		if at[i] == null:
+		if at[i] == null or locked(i):
 			continue
 		var taken := grid(i)
 		for p: Vector2i in reach(i):
@@ -159,7 +171,7 @@ func solve(limit := 300) -> Array:
 		seen[key] = true
 		var here := at
 		for i in shapes.size():
-			if here[i] == null:
+			if here[i] == null or locked(i):
 				continue
 			for p: Vector2i in reach(i):
 				if p != here[i]:

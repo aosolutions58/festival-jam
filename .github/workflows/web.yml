@@ -56,7 +56,11 @@ jobs:
         run: godot --headless --path . -s tools/check_levels.gd
 
       - name: Alle levels automatisch spelen
-        run: timeout 300 godot --headless --fixed-fps 60 --path . -s tools/playtest.gd
+        run: |
+          for deel in 1 2 3; do
+            timeout 300 godot --headless --fixed-fps 60 --path . -s tools/playtest.gd -- $deel 3 & taken="$taken $!"
+          done
+          for taak in $taken; do wait $taak; done
 
       - name: Webversie bouwen
         run: |

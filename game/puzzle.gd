@@ -44,12 +44,14 @@ func start(d: Dictionary, with_hint: bool) -> void:
 		gate.position = _gate_pos(g)
 		gate.rotation.y = atan2(out.x, out.y)
 		gate.appear(.15 + .11 * g)
+		board.after(.2 + .11 * g, Sound.play.bind("pop", 1.0 + .1 * g))
 		_gates.append(gate)
 	for i in total:
 		var m := PeopleMat.new()
 		add_child(m)
 		m.setup(board, rules.kinds[i], rules.shapes[i].map(func(c: Vector2i) -> Vector3: return Vector3(c.x, 0, c.y) * C), C, 1.0, _world(Vector2(rules.at[i])))
 		_mats.append(m)
+	_locks()
 	var pill := MeshInstance3D.new()
 	pill.mesh = MeshKit.new().use(MeshKit.Mat.TINT).prism(Palette.round_rect(3.7, 1.42, .68), .2, .06).build()
 	pill.material_override = _clock_pill
@@ -66,6 +68,20 @@ func start(d: Dictionary, with_hint: bool) -> void:
 		_hint = rules.easy_step()
 
 
+## Sloten bijwerken; geeft terug of er een openging.
+func _locks() -> bool:
+	var opened := false
+	var gone := rules.at.count(null)
+	for i in total:
+		if rules.waits[i] > 0 and rules.at[i] != null:
+			var mid := Vector2(rules.sizes[i] - Vector2i.ONE) / 2.0 * C
+			_mats[i].lock(maxi(0, rules.waits[i] - gone), Vector3(mid.x, 0, mid.y))
+			if rules.waits[i] <= gone:
+				rules.waits[i] = 0
+				opened = true
+	return opened
+
+
 func _build_floor() -> void:
 	var k := MeshKit.new().use(MeshKit.Mat.FIXED, Color("8f82c9"))
 	k.prism(Palette.round_rect(EDGE.x * 2 + .3, EDGE.y * 2 + .3, .1), .08, .01, MeshKit.flat())
@@ -73,6 +89,12 @@ func _build_floor() -> void:
 		for y in Rules.H:
 			k.use(MeshKit.Mat.FIXED, Color("b9b0e0") if (x + y) % 2 else Color("c6bfe8")).prism(
 				Palette.round_rect(C - .07, C - .07, .18), .02, .008, MeshKit.flat(_world(Vector2(x, y)) - Vector3(0, .02, 0)))
+	for w: Vector2i in rules.walls:
+		var box := MeshInstance3D.new()
+		box.mesh = Art.mesh("planter")
+		box.material_override = Art.toy()
+		box.position = _world(Vector2(w))
+		add_child(box)
 	# Muur rondom, met openingen bij de poorten.
 	k.use(MeshKit.Mat.FIXED, Color("7a63c8"))
 	for side in 4:
@@ -123,7 +145,14 @@ func press(screen: Vector2) -> void:
 	for y: float in [.4, 1.1]:
 		var at := _cell_at(screen, y)
 		var who: int = rules.grid().get(Vector2i(at.round()), -1)
-		if who >= 0:
+		if who >= 0 and who < total:
+			if rules.locked(who):
+				_mats[who].refuse()
+				Sound.play("locked")
+				Sound.buzz(20)
+				return
+			Sound.play("pick")
+			Sound.buzz(8)
 			_held = who
 			_spot = Vector2(rules.at[who])
 			_want = _spot
@@ -150,6 +179,7 @@ func lift() -> void:
 	var i := _held
 	var cell := Vector2i(_spot.round())
 	_drop(cell)
+	Sound.play("drop")
 	var tw := _mats[i].fresh().set_parallel()
 	tw.tween_property(_mats[i], "position", _world(Vector2(cell)), .14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_mats[i], "scale", Vector3.ONE, .14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -197,6 +227,7 @@ func _follow(delta: float) -> void:
 	var cell := Vector2i(_spot.round())
 	if cell != before:
 		_look = true
+		Sound.play("slide", .9 + .06 * ((cell.x + cell.y) % 4))
 	# Staat hij goed en is de weg vrij, dan hoef je niet eens los te laten.
 	var g := rules.way_out(_held, cell, taken)
 	var across: int = 0 if g < 0 else rules.gates[g][0] % 2       # alleen links-rechts van de poort telt
@@ -228,7 +259,7 @@ func _let_go() -> void:
 				for y: float in [floorf(_spot.y + .06), ceilf(_spot.y - .06)]:
 					taken[c + Vector2i(Vector2(x, y))] = _held
 	for i in total:
-		if i == _held or rules.at[i] == null:
+		if i == _held or rules.at[i] == null or rules.locked(i):
 			continue
 		var g := rules.way_out(i, rules.at[i], taken)
 		if g < 0:
@@ -266,6 +297,15 @@ func _go(i: int, g: int, cells: Dictionary) -> void:
 	var passes := .25 + to_edge / 9.0
 	_leaving.append([cells, g, board.now + passes + far / 9.0, board.now + .2 + far / 9.0])
 	m.leave()
+	# Elke volgende groep klinkt een toon hoger.
+	Sound.play("go", pow(2.0, [0, 2, 4, 7, 9][done % 5] / 12.0) * (.75 if done % 10 < 5 else 1.0))
+	Sound.play("steps", 1.0 + .08 * (done % 3))
+	Sound.buzz(18)
+	if _locks():
+		_look = true
+		board.after(.25, func() -> void:
+			Sound.play("unlock")
+			Sound.buzz(25))
 	board.after(passes, func() -> void:
 		_gates[g].nudge()
 		board.confetti.burst(_gate_pos(g) + Vector3(0, 1.3, 0)))
@@ -308,6 +348,8 @@ func _route(from: Vector3, side: int) -> PackedVector3Array:
 
 func _show_time() -> void:
 	var s := ceili(_left)
+	if s < 10 and s > 0 and _clock.text != "%d:%02d" % [s / 60, s % 60]:
+		Sound.play("tick", 1.0 if s % 2 else .84)
 	_clock.text = "%d:%02d" % [s / 60, s % 60]
 
 
@@ -324,7 +366,7 @@ func tick(delta: float) -> void:
 		m.carry()
 	for g in _gates:
 		g.tick(delta, board.now)
-	if _started and board.accept_input and done < total:
+	if _started and board.accept_input and not board.paused and done < total:
 		_left = maxf(0.0, _left - delta)
 		_show_time()
 		if _left < 10.0:

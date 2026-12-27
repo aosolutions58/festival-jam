@@ -8,6 +8,8 @@ var _offsets: Array[Vector3] = []
 var _paint: ShaderMaterial
 var _tween: Tween
 var _last := Vector3.ZERO
+var _badge: Node3D
+var _number: Label3D
 
 
 ## cells: middelpunten van de vakken ten opzichte van de mat; side: maat van een vak.
@@ -36,6 +38,64 @@ func setup(board: Board, what: int, cells: Array, side: float, size: float, at: 
 
 func flash() -> void:
 	create_tween().tween_method(func(v: float) -> void: _paint.set_shader_parameter("flash", v), .22, 0.0, .22)
+
+
+## Op slot tot er nog `left` groepen weg zijn. 0 = open.
+func lock(left: int, middle := Vector3.ZERO) -> void:
+	if _badge == null:
+		if left <= 0:
+			return
+		_badge = Node3D.new()
+		_badge.basis = Basis(Vector3.RIGHT, -deg_to_rad(Board.PITCH))
+		_badge.position = middle + Vector3(0, .75, .35) + _badge.basis.z * 2.0
+		add_child(_badge)
+		var plate := MeshInstance3D.new()
+		plate.mesh = MeshKit.new().use(MeshKit.Mat.FIXED, Palette.INK).prism(Palette.round_rect(1.62, .98, .48), .1, .04) \
+			.use(MeshKit.Mat.FIXED, Palette.CREAM).prism(Palette.round_rect(1.46, .82, .4), .15, .04).build()
+		plate.material_override = Art.toy()
+		_badge.add_child(plate)
+		var padlock := MeshInstance3D.new()
+		padlock.mesh = Art.mesh("padlock")
+		padlock.material_override = Art.toy()
+		padlock.position = Vector3(-.32, -.12, .22)
+		padlock.scale = Vector3.ONE * .95
+		_badge.add_child(padlock)
+		_number = Label3D.new()
+		_number.font = preload("res://game/baloo2.ttf")
+		_number.font_size = 96
+		_number.pixel_size = .0085
+		_number.outline_size = 14
+		_number.modulate = Palette.INK
+		_number.outline_modulate = Palette.INK
+		_number.position = Vector3(.3, -.02, .24)
+		_badge.add_child(_number)
+		_paint.set_shader_parameter("shade", .4)
+		for p in people:
+			p.dim = .4
+	if left > 0:
+		if _number.text != str(left):
+			_number.text = str(left)
+			_badge.scale = Vector3.ONE * 1.35
+			create_tween().tween_property(_badge, "scale", Vector3.ONE, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		return
+	var badge := _badge
+	_badge = null
+	_paint.set_shader_parameter("shade", 0.0)
+	flash()
+	for p in people:
+		p.dim = 0.0
+		p.bump(6.0)
+	var tw := create_tween()
+	tw.tween_property(badge, "scale", Vector3.ONE * 1.4, .1)
+	tw.tween_property(badge, "scale", Vector3.ONE * .001, .16)
+	tw.tween_callback(badge.queue_free)
+
+
+## Nog op slot: nee schudden.
+func refuse() -> void:
+	var tw := create_tween()
+	for x: float in [.14, -.12, .08, -.05, 0.0]:
+		tw.tween_property(_badge, "rotation:z", x * 1.6, .05)
 
 
 ## Iedereen op de mat beweegt mee.

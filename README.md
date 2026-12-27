@@ -3,7 +3,8 @@
 Mobiel puzzelspel in Godot 4.7.2, verticaal. Groepen bezoekers staan op een veld met gekleurde poorten
 aan alle kanten. Schuif een groep recht voor de poort van zijn kleur: is de weg ernaartoe vrij, dan lopen ze
 zelf naar buiten en over de rondweg naar het festival. Is iedereen weg voor de tijd om is, dan schuift het
-beeld naar het podium en is het feest.
+beeld naar het podium en is het feest. Vanaf level 11 staan er plantenbakken in de weg, vanaf level 16 zijn er
+groepen op slot tot er genoeg andere groepen weg zijn.
 
 Laadscherm: pas `web/shell.src.html` aan en draai `python3 web/make_shell.py <Sora.woff2>` (lettertype van het
 aosolutions-logo, uit npm-pakket @fontsource-variable/sora); dat schrijft `web/shell.html`. Beeld: stap `poster` in
@@ -30,8 +31,10 @@ godot --headless --fixed-fps 60 --path . -s tools/playtest.gd               # sp
 godot --headless --path . -s tools/make_levels.gd -- 7                      # level 7 opnieuw maken
 ```
 
+Alle geluiden en muziek zijn zelf gemaakt: `python3 art/make_sound.py` (numpy en ffmpeg nodig).
+
 Graphics opnieuw maken (Blender 4.5): `blender -b -P art/build_art.py`, of één deel met
-`-- people`, `stage`, `decor`, `ground`, `light`, `shadows` of `poster`. Daarna het project opnieuw importeren.
+`-- people`, `stage`, `decor`, `ground`, `light`, `shadows`, `poster` of `runner`. Daarna het project opnieuw importeren.
 
 Het spelpakket mag hooguit 8 MB zijn; de build faalt als het groter wordt.
 

@@ -13,12 +13,12 @@ func _init() -> void:
 			if not r.fits(i, r.at[i], all) or r.way_out(i, r.at[i], all) >= 0:
 				errors += 1
 				printerr("FOUT level %d: groep %d staat verkeerd" % [id, i])
-		if all.size() != people:
+		if all.size() != people + r.walls.size():
 			errors += 1
 			printerr("FOUT level %d: groepen over elkaar" % id)
 		var steps := r.solve()
 		errors += int(steps.is_empty())
-		print("level %2d: %2d groepen, %2d mensen, %d poorten, %s, %d keer opzij, %d s" % [id, r.shapes.size(), people, r.gates.size(),
+		print("level %2d: %2d groepen, %2d mensen, %d poorten, %d bakken, %d op slot, %s, %d keer opzij, %d s" % [id, r.shapes.size(), people, r.gates.size(), r.walls.size(), r.waits.filter(func(w: int) -> bool: return w > 0).size(),
 			"ONOPLOSBAAR" if steps.is_empty() else "%2d keer schuiven" % steps.size(),
 			steps.filter(func(s: Array) -> bool: return s.size() == 3).size(), r.time])
 	print("%d levels, %d fouten" % [count, errors])
