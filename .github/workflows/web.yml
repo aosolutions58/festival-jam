@@ -15,6 +15,7 @@ concurrency:
 
 env:
   GODOT: 4.7.2
+  VORIGE: 73d8230a3601c8f1eeb792811951eef62c3eda22   # 0.11.0, blijft op het hoofdadres staan; de nieuwe versie staat in /nieuw/
 
 jobs:
   build:
@@ -62,14 +63,17 @@ jobs:
           timeout 200 godot --headless --fixed-fps 60 --path . -s tools/stresstest.gd -- 1 2>&1 | tee stress.log
           test "${PIPESTATUS[0]}" -eq 0 && ! grep -q "SCRIPT ERROR" stress.log && rm stress.log
 
+      - name: Hulpjes, munten en vrijspelen
+        run: |
+          timeout 200 godot --headless --fixed-fps 60 --path . -s tools/helptest.gd 2>&1 | tee help.log
+          test "${PIPESTATUS[0]}" -eq 0 && ! grep -q "SCRIPT ERROR" help.log && rm help.log
+
       - name: Webversie bouwen
         run: |
           sed -i "s|^config/version=.*|config/version=\"0.1.${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7}\"|" project.godot
-          mkdir -p build/web
-          godot --headless --path . --export-release Web
-          cp web/poster.jpg build/web/
-          test -s build/web/index.wasm && cmp build/web/index.wasm <(unzip -p engine/web.zip godot.wasm)
-          size=$(stat -c %s build/web/index.pck)
+          tools/build_web.sh "$VORIGE"
+          test -s build/web/index.pck && cmp build/web/nieuw/index.wasm <(unzip -p engine/web.zip godot.wasm)
+          size=$(stat -c %s build/web/nieuw/index.pck)
           echo "Spelpakket: $((size / 1024)) KB (maximum 8192 KB)"
           test "$size" -gt 100000 && test "$size" -lt 8388608
 

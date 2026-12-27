@@ -4,13 +4,14 @@ extends Control
 
 signal pressed
 
-enum Icon { NONE, NEXT, RETRY, CLOSE, GEAR, MUSIC, SPEAKER, BUZZ }
+enum Icon { NONE, NEXT, RETRY, CLOSE, GEAR, MUSIC, SPEAKER, BUZZ, PAUSE, SURF, ARTIST, FILM, LOCK }
 
 var color := Palette.CREAM
 var ink := Palette.INK
 var icon := Icon.NONE
 var text := ""
 var star := false
+var sub := ""               # regel eronder: "x2", een prijs ("60") of "film"
 var off := false             # streep door het icoon
 var _down := 0.0
 var _vel := 0.0
@@ -59,7 +60,34 @@ func _draw() -> void:
 	_box(face, color, r)
 	var mid := face.get_center()
 	var u := face.size.y
+	if sub != "":
+		_draw_sub(mid + Vector2(0, u * .29), u * .3)
+		mid.y -= u * .14
+		u *= .74
 	match icon:
+		Icon.PAUSE:
+			draw_arc(mid, u * .29, 0, TAU, 40, ink, u * .08, true)
+			for s: float in [-1.0, 1.0]:
+				draw_line(mid + Vector2(.085 * s, -.11) * u, mid + Vector2(.085 * s, .11) * u, ink, u * .08, true)
+		Icon.SURF:
+			# Iemand met de armen omhoog, opgetild.
+			draw_circle(mid + Vector2(0, -.13) * u, u * .1, ink, true, -1, true)
+			for s: float in [-1.0, 1.0]:
+				draw_line(mid + Vector2(.05 * s, .06) * u, mid + Vector2(.21 * s, -.2) * u, ink, u * .075, true)
+				draw_line(mid + Vector2(.25 * s, .33) * u, mid + Vector2(0, .23) * u, ink, u * .08, true)
+			_poly(Palette.round_rect(.17, .2, .07), mid + Vector2(0, .08) * u, u)
+		Icon.ARTIST:
+			var tilt := Vector2(-.7, .7)
+			draw_line(mid - tilt * u * .06, mid + tilt * u * .36, ink, u * .11, true)
+			draw_circle(mid - tilt * u * .17, u * .15, ink, true, -1, true)
+			draw_line(mid + (-tilt * .05 + Vector2(-.13, -.13)) * u, mid + (-tilt * .05 + Vector2(.13, .13)) * u, color, u * .035, true)
+			for a: float in [-.75, -.05]:
+				draw_line(mid + (Vector2(.12, -.12) + Vector2.from_angle(a - .4) * .23) * u, mid + (Vector2(.12, -.12) + Vector2.from_angle(a - .4) * .31) * u, ink, u * .05, true)
+		Icon.FILM:
+			_film(mid, u)
+		Icon.LOCK:
+			draw_arc(mid + Vector2(0, -.06) * u, u * .13, PI, TAU, 24, ink, u * .07, true)
+			_poly(Palette.round_rect(.38, .28, .06), mid + Vector2(0, .1) * u, u)
 		Icon.NEXT:
 			var p := Palette.grow(PackedVector2Array([Vector2(-.13, -.19), Vector2(.2, 0), Vector2(-.13, .19)]), .06)
 			_poly(p, mid + Vector2(u * .01, 0), u)
@@ -98,6 +126,41 @@ func _draw() -> void:
 		draw_string(_font, mid + Vector2(-w / 2, fs * .33), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 	if star:
 		_poly(Palette.shape(2), Vector2(size.x - u * .12, push + u * .12), u * .2, Color("ffc21c"), true)
+
+
+func _film(at: Vector2, u: float) -> void:
+	_poly(Palette.round_rect(.62, .46, .1), at, u)
+	_poly(Palette.grow(PackedVector2Array([Vector2(-.06, -.1), Vector2(.1, 0), Vector2(-.06, .1)]), .02), at, u, color)
+
+
+func _draw_sub(at: Vector2, h: float) -> void:
+	if sub == "film":
+		_film(at, h * 1.7)
+		return
+	var fs := int(h * .95)
+	var w := _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var coin := 0.0 if sub.begins_with("x") else h * .95
+	if coin > 0.0:
+		draw_coin(self, at + Vector2(-w / 2 - h * .08, 0), h * .42)
+	draw_string(_font, at + Vector2((coin - w) / 2, fs * .34), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+
+
+static func draw_coin(on: CanvasItem, at: Vector2, r: float) -> void:
+	on.draw_circle(at, r, Color("d98a00"), true, -1, true)
+	on.draw_circle(at, r * .84, Color("ffc21c"), true, -1, true)
+	var p := PackedVector2Array()
+	for v in Palette.shape(2):
+		p.append(at + Vector2(v.x, -v.y) * r * .52)
+	on.draw_colored_polygon(p, Color("fff3c4"))
+
+
+## Kan nu niet: nee schudden.
+func refuse() -> void:
+	Sound.play("locked")
+	var x := position.x
+	var tw := create_tween()
+	for d: float in [12.0, -10.0, 6.0, 0.0]:
+		tw.tween_property(self, "position:x", x + d, .05)
 
 
 func _poly(p: PackedVector2Array, at: Vector2, s: float, c := ink, flip := false) -> void:

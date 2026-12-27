@@ -9,6 +9,7 @@ var _paint: ShaderMaterial
 var _tween: Tween
 var _last := Vector3.ZERO
 var _badge: Node3D
+var _up := 0.0               # wacht tot je kiest: zweeft een beetje
 var _number: Label3D
 
 
@@ -96,6 +97,13 @@ func refuse() -> void:
 	var tw := create_tween()
 	for x: float in [.14, -.12, .08, -.05, 0.0]:
 		tw.tween_property(_badge, "rotation:z", x * 1.6, .05)
+
+
+func float_up(want: float, delta: float, now: float) -> void:
+	if _up == 0.0 and want == 0.0:
+		return
+	_up = move_toward(_up, want, delta * 6.0)
+	position.y = .1 + _up * (.22 + .1 * sin(now * 7.0))
 
 
 ## Iedereen op de mat beweegt mee.

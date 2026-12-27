@@ -4,10 +4,10 @@ extends RefCounted
 
 const KINDS: Array[Color] = [
 	Color("ee3b3b"),  # R  hart
-	Color("2478f0"),  # B  vierkant
+	Color("1e9bf5"),  # B  vierkant
 	Color("ffc21c"),  # Y  ster
 	Color("12a06e"),  # G  driehoek
-	Color("8d4be6"),  # P  cirkel
+	Color("8a35d6"),  # P  cirkel
 	Color("ff86c3"),  # K  ruit
 ]
 const SKIN: Array[Color] = [

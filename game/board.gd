@@ -3,6 +3,7 @@ extends Node3D
 ## Alles rond de puzzel: camera, omgeving, mensen, en het podium na de winst.
 
 signal finished(won: bool)
+signal helped(kind: int)                 # een hulpje is echt gebruikt
 signal progress(done: int, total: int)
 
 const SHOW_Z := -35.0                    # gelijk aan art/build_art.py
@@ -112,7 +113,8 @@ func _fit_camera() -> void:
 	_view = Vector2(width, height)
 	var tilt := deg_to_rad(PITCH)
 	var hud := 175.0 / screen.x * width
-	var slack := maxf(0.0, height - hud - (BOTTOM - TOP) * sin(tilt))
+	var bar := 262.0 / screen.x * width      # hulpjes onderin
+	var slack := maxf(0.0, height - hud - bar - (BOTTOM - TOP) * sin(tilt))
 	_play_z = -(-TOP * sin(tilt) + hud + slack * .5 - height / 2.0) / sin(tilt)
 	_show_z = -((-SHOW_Z + 1.0) * sin(tilt) + 4.4 * cos(tilt) + hud - height / 2.0) / sin(tilt)
 	camera.basis = Basis(Vector3.RIGHT, -tilt)
@@ -221,9 +223,17 @@ func after(time: float, what: Callable) -> void:
 
 func lose() -> void:
 	if accept_input:
+		puzzle.aim(-1)
 		accept_input = false
 		arrow.hide()
 		after(1.0, func() -> void: finished.emit(false))
+
+
+## Tijd was om, toch verder.
+func go_on() -> void:
+	puzzle.extra_time()
+	accept_input = true
+	stay_busy(1.0)
 
 
 func win() -> void:

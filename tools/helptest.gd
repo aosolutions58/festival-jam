@@ -1,0 +1,191 @@
+extends SceneTree
+## Test hulpjes, munten, extra tijd en vrijspelen via echte aanrakingen op het hele spel.
+##   godot --headless --fixed-fps 60 --path . -s tools/helptest.gd
+## Met `-- map` erachter bewaart hij ook plaatjes in die map (dan zonder --headless).
+
+var m
+var b: Board
+var errors := 0
+var shots := ""
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func check(ok: bool, what: String) -> void:
+	print("goed  " if ok else "FOUT  ", what)
+	errors += int(not ok)
+
+
+func wait(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func touch(at: Vector2) -> void:
+	for on: bool in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.position = root.get_final_transform() * at
+		e.pressed = on
+		Input.parse_input_event(e)
+		await wait(3)
+
+
+func button(on: Control) -> void:
+	await touch(on.get_global_rect().get_center())
+
+
+func group(i: int) -> void:
+	await touch(b.camera.unproject_position(b.puzzle._world(Vector2(b.puzzle.rules.at[i] + b.puzzle.rules.shapes[i][0])) + Vector3(0, .5, 0)))
+
+
+func shot(name: String) -> void:
+	if shots != "":
+		# Alleen tekenen voor een plaatje; kan omdat we met --fixed-fps draaien.
+		RenderingServer.render_loop_enabled = true
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("%s/%s.png" % [shots, name])
+		RenderingServer.render_loop_enabled = false
+
+
+## De knoppen in het open venster, van boven naar beneden.
+func in_panel() -> Array:
+	return m._hud._panel.get_children().filter(func(c: Node) -> bool: return c is JuicyButton)
+
+
+func level(id: int) -> void:
+	m._start(id)
+	await wait(75)
+
+
+func _run() -> void:
+	shots = "".join(OS.get_cmdline_user_args())
+	root.size = Vector2i(540, 1080) if shots != "" else Vector2i(1080, 2160)
+	m = load("res://game/main.tscn").instantiate()
+	m._save = "user://helptest.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(m._save))
+	root.add_child(m)
+	b = m._board
+	var hud: Hud = m._hud
+	var w: Wallet = m._wallet
+	await wait(80)
+	check(m._level_id == 1 and w.coins == Wallet.START, "begint bij level 1 met %d munten" % w.coins)
+	check(not hud._boosts[0].visible, "in level 1 nog geen hulpjes")
+	await shot("1_level1")
+
+	m._done = {1: true, 2: true, 3: true}
+	hud.show_picker(m._count, 3, m._done)
+	await wait(30)
+	await shot("2_kiezer")
+	await button(in_panel()[5 + 1])
+	check(m._level_id == 1, "level 6 zit op slot")
+	await button(in_panel()[4])
+	check(m._level_id == 4, "level 4 is open")
+	await wait(80)
+	await shot("3_level4")
+
+	# Klok stil
+	await button(hud._boosts[Wallet.PAUSE])
+	var left := b.puzzle._left
+	await wait(300)
+	check(b.puzzle._left == left and w.stock[Wallet.PAUSE] == 1, "klok staat stil")
+	await shot("4_stil")
+	await wait(400)
+	check(b.puzzle._left < left and left - b.puzzle._left < 2.5, "klok loopt na 10 seconden weer")
+
+	# Eén groep
+	await level(16)
+	var locked := range(b.puzzle.total).filter(func(i: int) -> bool: return b.puzzle.rules.locked(i))
+	var before := b.puzzle.done
+	await button(hud._boosts[Wallet.SURF])
+	check(b.puzzle.aiming == Wallet.SURF, "wacht op een keuze")
+	await wait(20)
+	await shot("5_kiezen")
+	await button(hud._boosts[Wallet.SURF])
+	check(b.puzzle.aiming == -1 and w.stock[Wallet.SURF] == 2, "nog eens drukken: toch niet, kost niets")
+	await button(hud._boosts[Wallet.SURF])
+	await group(locked[0])
+	await wait(24)
+	await shot("6_surfen")
+	check(b.puzzle.rules.at[locked[0]] == null and b.puzzle.done > before and w.stock[Wallet.SURF] == 1, "ook een groep op slot gaat weg")
+	await wait(60)
+
+	# Hele kleur
+	var i: int = range(b.puzzle.total).filter(func(n: int) -> bool: return b.puzzle.rules.at[n] != null)[0]
+	var kind := b.puzzle.rules.kinds[i]
+	await button(hud._boosts[Wallet.ARTIST])
+	await group(i)
+	await wait(30)
+	await shot("7_kleur")
+	check(not range(b.puzzle.total).any(func(n: int) -> bool: return b.puzzle.rules.at[n] != null and b.puzzle.rules.kinds[n] == kind), "de hele kleur is weg")
+	check(w.stock[Wallet.ARTIST] == 1, "kost één stuk")
+
+	# Betalen met munten, en als die op zijn een filmpje
+	await level(8)
+	w.stock.fill(0)
+	w.coins = 60
+	m._refresh()
+	await button(hud._boosts[Wallet.SURF])
+	await group(0)
+	check(w.coins == 0 and b.puzzle.rules.at[0] == null, "betaald met munten")
+	await wait(30)
+	await button(hud._boosts[Wallet.SURF])
+	await wait(40)
+	check(hud.is_open(), "munten op: aanbod")
+	await shot("8_aanbod")
+	check(hud._scrim.get_global_rect().size == root.get_visible_rect().size, "waas achter het venster vult het scherm")
+	await group(3)
+	check(b.puzzle._held == -1 and b.puzzle.rules.at[3] != null, "niet door het venster heen tikken")
+	await button(in_panel()[2])
+	await wait(90)
+	await shot("9_filmpje")
+	check(hud._film.size == root.get_visible_rect().size, "filmpje vult het scherm")
+	await wait(130)
+	check(w.stock[Wallet.SURF] == 1 and not hud.is_open(), "filmpje geeft er eentje bij")
+
+	# Tijd om
+	b.puzzle._started = true
+	b.puzzle._left = .2
+	await wait(110)
+	check(in_panel().size() == 3, "tijd om: munten, filmpje of opnieuw")
+	await shot("a_tijd_om")
+	await button(in_panel()[0])
+	check(hud.is_open() and w.coins == 0, "zonder munten kan je niet kopen")
+	await wait(20)
+	await button(in_panel()[1])
+	await wait(200)
+	check(b.accept_input and b.puzzle._left > 28.0, "filmpje geeft 30 seconden")
+	b.puzzle._left = .2
+	w.coins = 70
+	await wait(110)
+	check(in_panel().size() == 2, "tweede keer geen filmpje meer")
+	await button(in_panel()[0])
+	await wait(20)
+	check(b.accept_input and w.coins == 20, "met munten verder")
+
+	# Winnen met alleen hulpjes: iedereen moet op tijd bij het podium zijn
+	w.coins = 5000
+	while b.puzzle.done < b.puzzle.total:
+		await button(hud._boosts[Wallet.ARTIST])
+		await group(range(b.puzzle.total).filter(func(n: int) -> bool: return b.puzzle.rules.at[n] != null)[0])
+		await wait(40)
+	var coins := w.coins
+	await wait(300)
+	check(w.coins == coins + 20, "20 munten verdiend")
+	check(b.crowd.people.all(func(p: Person) -> bool: return p.pos.z < -17.0), "iedereen is bij het podium")
+	await shot("b_gewonnen")
+	await level(8)
+	check(m._done.has(8) and Wallet.reward(8, false) == 5, "nog eens spelen: 5 munten")
+
+	# Bewaren
+	var again: Variant = load("res://game/main.gd").new()
+	again._save = m._save
+	again._count = m._count
+	again._read_progress()
+	check(again._wallet.coins == w.coins and again._done.has(8), "munten en levels blijven bewaard")
+	again.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(m._save))
+	print("hulpjestest klaar, %d fouten" % errors)
+	quit(1 if errors else 0)

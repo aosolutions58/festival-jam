@@ -1,14 +1,17 @@
 extends Node3D
 ## Verloop van het spel: level laden, winnen, verliezen, voortgang bewaren.
 
-const SAVE := "user://slide.cfg"
+const SAVE := "user://festival.cfg"      # eigen bestand: de vorige versie staat op hetzelfde adres
 
 var _board := Board.new()
 var _hud := Hud.new()
 var _sound := Sound.new()
 var _level_id := 1
 var _count := 0
+var _save := SAVE
 var _done := {}
+var _wallet := Wallet.new()
+var _film_used := false      # één filmpje per poging voor extra tijd
 var _warmup := 4.0
 var _measured := 0.0
 var _measured_frames := 0
@@ -26,6 +29,24 @@ func _ready() -> void:
 	add_child(_hud)
 	_board.finished.connect(_on_finished)
 	_board.progress.connect(_hud.set_progress)
+	_board.helped.connect(func(kind: int) -> void:
+		_wallet.use(kind)
+		_write_progress()
+		_refresh())
+	_hud.boost.connect(_on_boost)
+	_hud.film_seen.connect(func(kind: int) -> void:
+		if kind < 0:
+			_film_used = true
+			_go_on()
+		else:
+			_wallet.stock[kind] += 1
+			_write_progress()
+			_hud.hide_overlay()
+			_refresh())
+	_hud.buy_time.connect(func() -> void:
+		_wallet.coins -= Wallet.EXTRA_PRICE
+		_write_progress()
+		_go_on())
 	_hud.retry.connect(func() -> void: _start(_level_id))
 	_hud.next.connect(func() -> void: _start(_level_id % _count + 1))
 	_hud.settings_changed.connect(_write_progress)
@@ -47,17 +68,56 @@ func _start(id: int) -> void:
 	_hud.hide_overlay()
 	_hud.set_level(id)
 	_board.load_level(id)
+	_film_used = false
 	_write_progress()
+	_refresh()
+	_hud.show_bar(true, id >= Wallet.FROM_LEVEL)
+
+
+func _refresh() -> void:
+	_hud.set_wallet(_wallet, _board.puzzle.aiming)
+
+
+func _go_on() -> void:
+	_hud.hide_overlay()
+	_board.go_on()
+	_refresh()
+
+
+func _on_boost(kind: int) -> void:
+	var p := _board.puzzle
+	if not _board.accept_input or p.done == p.total:
+		return
+	if p.aiming == kind:
+		p.aim(-1)
+	elif kind == Wallet.PAUSE and p.frozen > 0.0:
+		return
+	elif not _wallet.can(kind):
+		p.aim(-1)
+		_hud.show_offer(kind)
+	elif kind == Wallet.PAUSE:
+		p.freeze()
+		_board.helped.emit(kind)
+	else:
+		p.aim(kind)
+	_refresh()
 
 
 func _on_finished(won: bool) -> void:
+	var reward := 0
 	if won:
+		reward = Wallet.reward(_level_id, not _done.has(_level_id))
+		_wallet.coins += reward
 		_done[_level_id] = true
 		_write_progress()
+	_refresh()
 	if not won:
 		Sound.play("lose")
 		Sound.buzz(70)
-	_hud.show_result(won)
+	if won:
+		_hud.show_win(reward)
+	else:
+		_hud.show_lose(_wallet.coins >= Wallet.EXTRA_PRICE, not _film_used)
 
 
 ## Elke aanraking, ook op een knop, maakt het beeld meteen weer vlot.
@@ -92,6 +152,8 @@ func _rest(calm: bool) -> void:
 ## (bijvoorbeeld een telefoon die zelf op 30 fps vastzet), dan zetten we het terug.
 func _process(delta: float) -> void:
 	_board.paused = _hud.is_open()
+	if _board._showing:
+		_hud.show_bar(false)
 	_rest(_board.is_calm() and not _hud.is_moving())
 	_warmup -= delta
 	_full_speed = 0.0 if _calm else _full_speed + delta
@@ -119,9 +181,13 @@ func _process(delta: float) -> void:
 
 func _read_progress() -> void:
 	var f := ConfigFile.new()
-	if f.load(SAVE) != OK:
+	if f.load(_save) != OK:
 		return
 	_level_id = clampi(int(f.get_value("game", "level", 1)), 1, maxi(_count, 1))
+	_wallet.coins = maxi(0, int(f.get_value("wallet", "coins", Wallet.START)))
+	var stock: Array = f.get_value("wallet", "stock", [])
+	for i in mini(stock.size(), _wallet.stock.size()):
+		_wallet.stock[i] = maxi(0, int(stock[i]))
 	_sound.music_on = f.get_value("sound", "music", true)
 	_sound.effects_on = f.get_value("sound", "effects", true)
 	_sound.buzz_on = f.get_value("sound", "buzz", true)
@@ -133,7 +199,9 @@ func _write_progress() -> void:
 	var f := ConfigFile.new()
 	f.set_value("game", "level", _level_id)
 	f.set_value("game", "done", _done.keys())
+	f.set_value("wallet", "coins", _wallet.coins)
+	f.set_value("wallet", "stock", Array(_wallet.stock))
 	f.set_value("sound", "music", _sound.music_on)
 	f.set_value("sound", "effects", _sound.effects_on)
 	f.set_value("sound", "buzz", _sound.buzz_on)
-	f.save(SAVE)
+	f.save(_save)

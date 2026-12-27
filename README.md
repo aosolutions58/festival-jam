@@ -10,6 +10,13 @@ Laadscherm: pas `web/shell.src.html` aan en draai `python3 web/make_shell.py <So
 aosolutions-logo, uit npm-pakket @fontsource-variable/sora); dat schrijft `web/shell.html`. Beeld: stap `poster` in
 `art/build_art.py`; het rennende poppetje is stap `runner`, daarna omgezet naar `web/runner.webp`.
 
+Hulpjes vanaf level 3: klok 10 seconden stil, één groep laten crowdsurfen, of een hele kleur. Is de tijd om, dan
+kan je door met 30 extra seconden. Betalen gaat met munten of een (nu nog nep) filmpje; alle prijzen staan in
+`game/wallet.gd`.
+
+De vorige versie blijft op het hoofdadres staan, de nieuwe staat in `/nieuw/`: zie `VORIGE` in
+`.github/workflows/web.yml` en `tools/build_web.sh`.
+
 ## Indeling
 
 | Map | Wat |
@@ -30,6 +37,7 @@ godot --path .                                                              # sp
 godot --headless --path . -s tools/check_levels.gd                          # oplosbaarheid
 godot --headless --fixed-fps 60 --path . -s tools/playtest.gd               # speltest
 godot --headless --fixed-fps 60 --path . -s tools/stresstest.gd             # raar doen, mag nooit stuk
+godot --headless --fixed-fps 60 --path . -s tools/helptest.gd               # hulpjes, munten, vrijspelen
 godot --headless --path . -s tools/make_levels.gd -- 7                      # level 7 opnieuw maken
 ```
 

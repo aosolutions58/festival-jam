@@ -11,6 +11,7 @@ func _go() -> void:
 	rng.seed = int((OS.get_cmdline_user_args() + PackedStringArray(["1"]))[0])
 	root.size = Vector2i(1080, 2000)
 	m = load("res://game/main.tscn").instantiate()
+	m._save = "user://stresstest.cfg"
 	root.add_child(m)
 	for i in 30: await process_frame
 	var nodes0 := 0
@@ -18,7 +19,7 @@ func _go() -> void:
 	m._board.finished.connect(func(w: bool) -> void: wins[0] += int(w))
 	for n in 260:
 		var b = m._board
-		match rng.randi_range(0, 12):
+		match rng.randi_range(0, 15):
 			0: m._hud.retry.emit()
 			1: m._start(rng.randi_range(1, 30))
 			2: m._hud.show_settings()
@@ -26,6 +27,8 @@ func _go() -> void:
 			4: m._hud.hide_overlay()
 			5: root.size = [Vector2i(1080, 2000), Vector2i(800, 900), Vector2i(1500, 1000), Vector2i(1080, 2340)][rng.randi_range(0, 3)]
 			6: b.puzzle._left = minf(b.puzzle._left, 1.0); b.puzzle._started = true
+			7, 8: m._hud.boost.emit(rng.randi_range(0, 2))
+			9: m._wallet.coins = rng.randi_range(0, 200)
 			_:
 				var p := Vector2(rng.randf_range(0, root.size.x), rng.randf_range(0, root.size.y))
 				touch(p, true)
