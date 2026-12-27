@@ -28,6 +28,7 @@ var _started := false
 var _hint: Array = []
 var aiming := -1                         # hulpje dat wacht tot je een groep aantikt
 var _no_until := 0.0
+var _slide_after := 0.0
 var frozen := 0.0                        # zo lang staat de klok nog stil
 var _clock := Label3D.new()
 var _clock_pill := Art.toy(Color("4b3a86"))
@@ -224,6 +225,7 @@ func _follow(delta: float) -> void:
 	var before := Vector2i(_spot.round())
 	var far := (_want - _spot).limit_length(32.0 * delta)
 	var steps := ceili(maxf(absf(far.x), absf(far.y)) / .08)
+	var began := _spot
 	for n in steps:
 		var step := (_want - _spot).limit_length(.08)
 		for axis: int in ([0, 1] if absf(step.x) > absf(step.y) else [1, 0]):
@@ -248,11 +250,17 @@ func _follow(delta: float) -> void:
 			next[other] = roundf(next[other])
 			if absf(next[other] - _spot[other]) < .42 and _clear(next, taken):
 				_spot[other] = move_toward(_spot[other], next[other], .08)
-	_mats[_held].position = _world(_spot)
+	# Zit er iets tussen en kan het eromheen? Dan schuift de groep zelf de hoek om.
+	if (_want - _spot).length() > .3 and _spot.distance_to(began) < .02:
+		_around(32.0 * delta, taken)
+	# Vingersignalen komen niet gelijk met de beelden; een klein beetje naveren maakt het vloeiend.
+	_mats[_held].position = _mats[_held].position.lerp(_world(_spot), 1.0 - exp(-45.0 * delta))
 	var cell := Vector2i(_spot.round())
 	if cell != before:
 		_look = true
-		Sound.play("slide", .9 + .06 * ((cell.x + cell.y) % 4))
+		if board.now > _slide_after:
+			_slide_after = board.now + .11
+			Sound.play("slide", .9 + .06 * ((cell.x + cell.y) % 4))
 	# Staat hij goed en is de weg vrij, dan hoef je niet eens los te laten.
 	var g := rules.way_out(_held, cell, taken)
 	var across: int = 0 if g < 0 else rules.gates[g][0] % 2       # alleen links-rechts van de poort telt
@@ -262,6 +270,27 @@ func _follow(delta: float) -> void:
 			_drop(cell)
 	else:
 		_dwell = 0.0
+
+
+func _around(budget: float, taken: Dictionary) -> void:
+	var here := Vector2i(_spot.round())
+	var there := Vector2i(_want.round())
+	if here == there or not rules.fits(_held, here, taken):
+		return
+	var way := rules.route(_held, here, there, taken)
+	# Alleen een klein ommetje; ver om lopen voelt alsof hij er zelf vandoor gaat.
+	if way.size() < 2 or way.size() - 1 > absi(here.x - there.x) + absi(here.y - there.y) + 4:
+		return
+	var to := Vector2(way[1])
+	var along: int = 0 if way[1].y == here.y else 1
+	for axis: int in [1 - along, along]:
+		while budget > .0001 and absf(to[axis] - _spot[axis]) > .0005:
+			var next := _spot
+			next[axis] = move_toward(next[axis], to[axis], minf(.08, budget))
+			if not _clear(next, taken):
+				return
+			budget -= absf(next[axis] - _spot[axis])
+			_spot = next
 
 
 func _clear(p: Vector2, taken: Dictionary) -> bool:
@@ -464,6 +493,7 @@ func _show_time() -> void:
 
 func tick(delta: float) -> void:
 	if _held >= 0 and board.accept_input:
+		board.stay_busy(.6)             # vinger erop: altijd op volle snelheid
 		_follow(delta)
 	for l: Array in _leaving.duplicate():
 		if board.now >= l[2]:

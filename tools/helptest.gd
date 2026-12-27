@@ -65,6 +65,7 @@ func _run() -> void:
 	shots = "".join(OS.get_cmdline_user_args())
 	root.size = Vector2i(540, 1080) if shots != "" else Vector2i(1080, 2160)
 	m = load("res://game/main.tscn").instantiate()
+	m.direct = true
 	m._save = "user://helptest.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(m._save))
 	root.add_child(m)
@@ -83,6 +84,7 @@ func _run() -> void:
 	await button(in_panel()[5 + 1])
 	check(m._level_id == 1, "level 6 zit op slot")
 	await button(in_panel()[4])
+	await wait(15)
 	check(m._level_id == 4, "level 4 is open")
 	await wait(80)
 	await shot("3_level4")
@@ -160,7 +162,7 @@ func _run() -> void:
 	check(hud._scrim.get_global_rect().size == root.get_visible_rect().size, "waas achter het venster vult het scherm")
 	await group(3)
 	check(b.puzzle._held == -1 and b.puzzle.rules.at[3] != null, "niet door het venster heen tikken")
-	await button(in_panel()[2])
+	await button(in_panel()[3])
 	await wait(90)
 	await shot("9_filmpje")
 	check(hud._film.size == root.get_visible_rect().size, "filmpje vult het scherm")
@@ -171,7 +173,7 @@ func _run() -> void:
 	b.puzzle._started = true
 	b.puzzle._left = .2
 	await wait(110)
-	check(in_panel().size() == 3, "tijd om: munten, filmpje of opnieuw")
+	check(in_panel().size() == 4, "tijd om: munten, filmpje of opnieuw")
 	await shot("a_tijd_om")
 	await button(in_panel()[0])
 	check(hud.is_open() and w.coins == 0, "zonder munten kan je niet kopen")
@@ -182,7 +184,7 @@ func _run() -> void:
 	b.puzzle._left = .2
 	w.coins = 70
 	await wait(110)
-	check(in_panel().size() == 2, "tweede keer geen filmpje meer")
+	check(in_panel().size() == 3, "tweede keer geen filmpje meer")
 	await button(in_panel()[0])
 	await wait(20)
 	check(b.accept_input and w.coins == 20, "met munten verder")
@@ -239,6 +241,102 @@ func _run() -> void:
 		await group(range(r.at.size()).filter(func(n: int) -> bool: return r.at[n] != null)[0])
 		await wait(60)
 	check(not r.closed(shut[0]) and b.puzzle._gates[shut[0]]._bar == null, "en gaat open")
+
+	# Om een hoekje: de groep schuift er zelf omheen, en nooit door een ander heen
+	await level(1)
+	r = b.puzzle.rules
+	b.puzzle._held = 1
+	b.puzzle._spot = Vector2(r.at[1])
+	b.puzzle._want = Vector2(0, 0)
+	await wait(40)
+	b.puzzle._want = Vector2(2, 3.4)
+	await wait(40)
+	check(b.puzzle._held < 0 or b.puzzle._spot.distance_to(b.puzzle._want) < .5, "groep komt waar je vinger is")
+	b.lift()
+
+	# Beginscherm
+	m._done = {1: true, 2: true, 3: true, 4: true}
+	m._level_id = 5
+	m._go_home()
+	await wait(40)
+	check(hud.at_home and b.puzzle == null and not hud._top.visible and b.crowd.people.size() == 20, "beginscherm met publiek")
+	check(m._rivals.began > 0, "ranglijst is begonnen")
+	await shot("e_begin")
+	await button(hud._home._row[1])
+	await wait(30)
+	await shot("f_ranglijst")
+	check(hud.is_open(), "ranglijst opent")
+	await button(in_panel()[0])
+	await wait(20)
+	await button(hud._home._row[0])
+	await wait(30)
+	await shot("g_winkel")
+	var had := w.coins
+	await button(in_panel()[0].get_parent().get_children().filter(func(c: Node) -> bool: return not c is JuicyButton and c.get_child_count() > 0)[0].get_child(0))
+	await wait(30)
+	await shot("h_test")
+	check(w.coins == had, "eerst bevestigen")
+	await button(in_panel()[1])
+	await wait(35)
+	await shot("i_cadeau")
+	check(w.coins == had + 1500 and w.starter_bought, "startpakket gekregen")
+	await button(in_panel()[0])
+	await wait(30)
+	await button(in_panel()[0])
+	await wait(20)
+	for n in Wallet.FILMS_A_DAY + 1:
+		await button(hud._home._row[2])
+		await wait(200)
+		if hud.is_open():
+			hud.hide_overlay()
+			await wait(15)
+	check(w.coins == had + 1500 + Wallet.FILM_COINS * Wallet.FILMS_A_DAY, "hooguit %d filmpjes per dag" % Wallet.FILMS_A_DAY)
+
+	# Cadeau per tien levels, en prijs als de ranglijst om is
+	for n in range(1, 11):
+		m._done[n] = true
+	had = w.coins
+	m._go_home()
+	await wait(40)
+	check(w.coins == had + Wallet.GIFT_COINS and w.gifts == 1, "cadeau na tien levels")
+	hud.hide_overlay()
+	await wait(20)
+	m._rivals.began -= Rivals.ROUND
+	m._rivals.points = 99999
+	had = w.coins
+	m._go_home()
+	await wait(40)
+	check(w.coins == had + 300 and m._rivals.points == 0, "nummer 1 krijgt 300 munten, daarna begint een nieuwe")
+	hud.hide_overlay()
+	await wait(20)
+	var t: Rivals = m._rivals
+	var fine := true
+	for who in Rivals.NAMES.size():
+		var last := 0
+		for h in 73:
+			var now := t.rival(who, t.began + h * 3600)
+			fine = fine and now >= last
+			last = now
+	check(fine, "punten van rivalen lopen alleen op")
+
+	# Spelen en weer naar huis
+	await button(hud._home._play)
+	await wait(40)
+	check(not hud.at_home and b.puzzle != null and hud._top.visible, "speelknop start het level")
+	# Reclame tussen levels, behalve als je die hebt weggekocht
+	m._level_id = 12
+	m._wins = 3
+	m._last_ad = -9999999
+	m._on_next()
+	check(hud._film != null, "reclame na drie levels")
+	await wait(230)
+	check(m._level_id == 13, "daarna het volgende level")
+	w.no_ads = true
+	m._wins = 3
+	m._last_ad = -9999999
+	m._on_next()
+	check(hud._film == null, "zonder reclame als je die weg hebt")
+	await wait(40)
 
 	# Bladeren door de levels
 	hud.show_picker(m._count, 41, m._done)

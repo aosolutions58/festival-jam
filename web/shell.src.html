@@ -65,14 +65,15 @@ $GODOT_HEAD_INCLUDE
 	// 60 beelden per seconde als er iets beweegt, 30 als het stil is (main.gd zet `calm`), ook op schermen van 120 Hz.
 	// Hele schermbeurten overslaan houdt het ritme gelijkmatig.
 	const next = window.requestAnimationFrame.bind(window);
-	let gap = 1000 / 60, last = 0;
+	// Schermsnelheid = het midden van de laatste metingen; één rare tussentijd mag geen beeld kosten.
+	let gap = 1000 / 60, last = 0, seen = [];
 	window.calm = false;
 	window.requestAnimationFrame = (draw) => {
 		let skipped = 0;
 		const turn = (t) => {
 			const d = t - last;
 			last = t;
-			if (d > 3 && d < 40) gap += (d - gap) * (d < gap ? .2 : .01);
+			if (d > 3 && d < 40 && seen.push(d) === 45) { gap = seen.sort((a, b) => a - b)[22]; seen = []; }
 			if (++skipped < Math.floor(1000 / gap / (window.calm ? 30 : 60) + .3)) return next(turn);
 			draw(t);
 		};

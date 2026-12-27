@@ -151,6 +151,28 @@ func reach(i: int) -> Dictionary:
 	return from
 
 
+## Kortste weg van vak naar vak om alles heen, of leeg.
+func route(i: int, start: Vector2i, to: Vector2i, taken: Dictionary) -> Array:
+	var from := {start: null}
+	var open: Array = [start]
+	var next := 0
+	while next < open.size() and not from.has(to):
+		var p: Vector2i = open[next]
+		next += 1
+		for d in DIRS:
+			if axes[i] > 0 and d[2 - axes[i]] != 0:
+				continue
+			if not from.has(p + d) and fits(i, p + d, taken):
+				from[p + d] = p
+				open.append(p + d)
+	if not from.has(to):
+		return []
+	var out: Array = [to]
+	while from[out[0]] != null:
+		out.push_front(from[out[0]])
+	return out
+
+
 ## Iedereen die kan gaan, gaat; ook wie daardoor pas vrij komt.
 func let_go() -> void:
 	var again := true

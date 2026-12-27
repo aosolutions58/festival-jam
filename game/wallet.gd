@@ -41,3 +41,51 @@ static func reward(level: int, first_time: bool) -> int:
 	if not first_time:
 		return 5
 	return 50 if level % 5 == 0 else 20
+
+
+# --- winkel ------------------------------------------------------------------------------
+# Prijzen zijn voorbeelden; in de echte apps komen ze van Google en Apple.
+
+const SHOP: Array[Dictionary] = [
+	{"id": "starter", "coins": 1500, "help": 3, "price": "€ 1,99"},
+	{"id": "no_ads", "coins": 0, "help": 0, "price": "€ 3,99"},
+	{"id": "small", "coins": 1000, "help": 0, "price": "€ 1,99"},
+	{"id": "medium", "coins": 3000, "help": 0, "price": "€ 4,99"},
+	{"id": "large", "coins": 8000, "help": 0, "price": "€ 9,99"},
+]
+const FILM_COINS := 30
+const FILMS_A_DAY := 5
+const GIFT_EVERY := 10                   # cadeau na elke tien gehaalde levels
+const GIFT_COINS := 100
+const ADS_FROM := 10                     # reclame tussen levels: niet eerder, niet vaker
+const ADS_EVERY := 3
+const ADS_GAP := 120.0
+
+var no_ads := false
+var starter_bought := false
+var gifts := 0                           # al gekregen cadeaus
+var film_day := 0
+var films := 0
+
+
+func films_left(day: int) -> int:
+	return FILMS_A_DAY - (films if film_day == day else 0)
+
+
+func count_film(day: int) -> void:
+	films = films + 1 if film_day == day else 1
+	film_day = day
+
+
+func add(more_coins: int, help: int) -> void:
+	coins += more_coins
+	for kind in stock.size():
+		stock[kind] += help
+
+
+func bought(id: String) -> void:
+	for item in SHOP:
+		if item.id == id:
+			add(item.coins, item.help)
+	no_ads = no_ads or id == "no_ads"
+	starter_bought = starter_bought or id == "starter"

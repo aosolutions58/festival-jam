@@ -11,6 +11,7 @@ func _go() -> void:
 	rng.seed = int((OS.get_cmdline_user_args() + PackedStringArray(["1"]))[0])
 	root.size = Vector2i(1080, 2000)
 	m = load("res://game/main.tscn").instantiate()
+	m.direct = true
 	m._save = "user://stresstest.cfg"
 	root.add_child(m)
 	for i in 30: await process_frame

@@ -28,6 +28,7 @@ var _view := Vector2(11, 20)
 var _play_z := 0.0
 var _show_z := 0.0
 var _showing := false
+var _home := false                       # beginscherm: publiek danst bij het podium
 var _big := false                        # groot feest na dit level
 var _warm := 8
 
@@ -75,6 +76,7 @@ func load_level(id: int) -> void:
 	_timeline.clear()
 	crowd.people.clear()
 	_showing = false
+	_home = false
 	teaching = false
 	_big = id % 5 == 0
 	Sound.party(false)
@@ -90,6 +92,35 @@ func load_level(id: int) -> void:
 	accept_input = true
 	stay_busy(2.0)
 	report()
+
+
+## Beginscherm. Hoe meer levels gehaald, hoe voller het voor het podium staat.
+func show_home(visitors: int) -> void:
+	if puzzle:
+		puzzle.queue_free()
+		puzzle = null
+	_timeline.clear()
+	crowd.people.clear()
+	accept_input = false
+	teaching = false
+	_showing = false
+	_home = true
+	arrow.hide()
+	for i in visitors:
+		var p := add_person((i * 5 + i / 6) % Palette.KINDS.size(), _dance_spot(i), 1.05)
+		p.cheer = 1.0
+		p.want_cheer = 1.0
+	_stage.position = Vector3(0, 0, SHOW_Z)
+	_stage.show()
+	_stage.set_energy(1.0)
+	_warm = 0
+	Sound.party(true)
+	_fit_camera()
+	stay_busy(20.0)
+
+
+func _dance_spot(i: int) -> Vector3:
+	return Vector3((i % 8 - 3.5) * 1.12 + (.4 if i / 8 % 2 else -.1), Art.GROUND_Y, SHOW_Z + 3.6 + i / 8 * 1.35)
 
 
 ## Niets te zien dan ademende mensen? Dan mag het tekenen rustiger.
@@ -120,8 +151,8 @@ func _fit_camera() -> void:
 	_play_z = -(-TOP * sin(tilt) + hud + slack * .5 - height / 2.0) / sin(tilt)
 	_show_z = -((-SHOW_Z + 1.0) * sin(tilt) + 4.4 * cos(tilt) + hud - height / 2.0) / sin(tilt)
 	camera.basis = Basis(Vector3.RIGHT, -tilt)
-	camera.position = _cam(_show_z if _showing else _play_z)
-	crowd.min_z = -999.0 if _showing else _top_z() - 1.0
+	camera.position = _cam(_show_z if _showing or _home else _play_z)
+	crowd.min_z = -999.0 if _showing or _home else _top_z() - 1.0
 
 
 func _cam(z: float) -> Vector3:
@@ -143,7 +174,7 @@ func ground_at(screen: Vector2, y: float) -> Vector2:
 # --- invoer ------------------------------------------------------------------------------
 
 func tap(screen: Vector2) -> void:
-	stay_busy(.6)
+	stay_busy(10.0 if _home else .6)
 	if _showing:
 		_finish()
 	elif accept_input:
@@ -179,7 +210,7 @@ func add_person(kind: int, at: Vector3, size: float) -> Person:
 
 ## Loopt over het pad en dan door naar een eigen plek bij het podium.
 func to_show(p: Person, path: PackedVector3Array) -> void:
-	var spot := Vector3((p.index % 8 - 3.5) * 1.12 + (.4 if p.index / 8 % 2 else -.1), Art.GROUND_Y, SHOW_Z + 3.6 + p.index / 8 * 1.35)
+	var spot := _dance_spot(p.index)
 	path[0] = p.pos
 	path.append(Vector3(path[-1].x, Art.GROUND_Y, -18.5))
 	path.append(spot)
@@ -285,4 +316,4 @@ func _process(delta: float) -> void:
 		e[1].call()
 	if puzzle:
 		puzzle.tick(delta)
-		crowd.update(delta, now)
+	crowd.update(delta, now)

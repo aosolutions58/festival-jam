@@ -4,7 +4,7 @@ extends Control
 
 signal pressed
 
-enum Icon { NONE, NEXT, RETRY, CLOSE, GEAR, MUSIC, SPEAKER, BUZZ, PAUSE, SURF, ARTIST, FILM, LOCK }
+enum Icon { NONE, NEXT, RETRY, CLOSE, GEAR, MUSIC, SPEAKER, BUZZ, PAUSE, SURF, ARTIST, FILM, LOCK, HOME, SHOP, TROPHY, GRID, COINS, CHECK, NO_ADS }
 
 var color := Palette.CREAM
 var ink := Palette.INK
@@ -86,6 +86,36 @@ func _draw() -> void:
 				draw_line(mid + (Vector2(.12, -.12) + Vector2.from_angle(a - .4) * .23) * u, mid + (Vector2(.12, -.12) + Vector2.from_angle(a - .4) * .31) * u, ink, u * .05, true)
 		Icon.FILM:
 			_film(mid, u)
+		Icon.HOME:
+			_poly(Palette.grow(PackedVector2Array([Vector2(-.24, -.01), Vector2(0, -.23), Vector2(.24, -.01)]), .04), mid, u)
+			_poly(Palette.round_rect(.36, .27, .04), mid + Vector2(0, .12) * u, u)
+			_poly(Palette.round_rect(.1, .17, .02), mid + Vector2(0, .17) * u, u, color)
+		Icon.SHOP:
+			draw_arc(mid + Vector2(0, -.08) * u, u * .12, PI, TAU, 24, ink, u * .06, true)
+			_poly(Palette.grow(PackedVector2Array([Vector2(-.2, -.06), Vector2(.2, -.06), Vector2(.25, .25), Vector2(-.25, .25)]), .04), mid, u)
+			draw_arc(mid + Vector2(0, .03) * u, u * .1, 0, PI, 24, color, u * .05, true)
+		Icon.TROPHY:
+			for s: float in [-1.0, 1.0]:
+				draw_arc(mid + Vector2(.2 * s, -.12) * u, u * .09, 0, TAU, 24, ink, u * .045, true)
+			_poly(Palette.grow(PackedVector2Array([Vector2(-.17, -.25), Vector2(.17, -.25), Vector2(.14, -.03), Vector2(.05, .07), Vector2(-.05, .07), Vector2(-.14, -.03)]), .03), mid, u)
+			draw_line(mid + Vector2(0, .05) * u, mid + Vector2(0, .22) * u, ink, u * .08, true)
+			_poly(Palette.round_rect(.32, .1, .04), mid + Vector2(0, .25) * u, u)
+		Icon.GRID:
+			for x in 3:
+				for y in 3:
+					_poly(Palette.round_rect(.14, .14, .04), mid + Vector2(x - 1, y - 1) * .19 * u, u)
+		Icon.COINS:
+			draw_coin(self, mid + Vector2(-size.x * .5 + u * .52, 0), u * .3)
+			var at := mid + Vector2(size.x * .5 - u * .42, 0)
+			draw_circle(at, u * .23, Palette.GOOD, true, -1, true)
+			for d: Vector2 in [Vector2(.12, 0), Vector2(0, .12)]:
+				draw_line(at - d * u, at + d * u, Palette.CREAM, u * .07, true)
+		Icon.CHECK:
+			draw_polyline(PackedVector2Array([mid + Vector2(-.2, .02) * u, mid + Vector2(-.05, .16) * u, mid + Vector2(.22, -.15) * u]), ink, u * .11, true)
+		Icon.NO_ADS:
+			_film(mid, u)
+			draw_line(mid + Vector2(-.3, .27) * u, mid + Vector2(.3, -.27) * u, color, u * .16, true)
+			draw_line(mid + Vector2(-.3, .27) * u, mid + Vector2(.3, -.27) * u, Palette.DANGER, u * .08, true)
 		Icon.LOCK:
 			draw_arc(mid + Vector2(0, -.06) * u, u * .13, PI, TAU, 24, ink, u * .07, true)
 			_poly(Palette.round_rect(.38, .28, .06), mid + Vector2(0, .1) * u, u)
@@ -124,6 +154,10 @@ func _draw() -> void:
 	if text != "":
 		var fs := int(u * .56)
 		var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var room := size.x * .86 if icon == Icon.NONE else size.x - u * 1.75
+		if w > room:
+			fs = int(fs * room / w)
+			w = room
 		draw_string(_font, mid + Vector2(-w / 2, fs * .33), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 	if star:
 		_poly(Palette.shape(2), Vector2(size.x - u * .12, push + u * .12), u * .2, Color("ffc21c"), true)
@@ -156,6 +190,14 @@ static func draw_coin(on: CanvasItem, at: Vector2, r: float) -> void:
 	for v in Palette.shape(2):
 		p.append(at + Vector2(v.x, -v.y) * r * .52)
 	on.draw_colored_polygon(p, Color("fff3c4"))
+
+
+static func draw_gift(on: CanvasItem, at: Vector2, s: float) -> void:
+	on.draw_rect(Rect2(at + Vector2(-.42, -.1) * s, Vector2(.84, .55) * s), Color("e8527f"))
+	on.draw_rect(Rect2(at + Vector2(-.5, -.28) * s, Vector2(1.0, .24) * s), Color("ff7ba2"))
+	on.draw_rect(Rect2(at + Vector2(-.09, -.28) * s, Vector2(.18, .73) * s), Color("ffd45c"))
+	for x: float in [-1.0, 1.0]:
+		on.draw_arc(at + Vector2(.15 * x, -.37) * s, s * .12, 0, TAU, 20, Color("ffd45c"), s * .08, true)
 
 
 ## Kan nu niet: nee schudden.
