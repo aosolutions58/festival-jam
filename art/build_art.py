@@ -309,16 +309,16 @@ def people():
     save([person(i).build("person_%d" % i, ao=.6, ao_dist=.5, floor=0) for i in range(6)], "people")
 
 
-# --- podium ------------------------------------------------------------------------------
-W, D, H = 3.06, 2.5, .36
+# --- praalwagen --------------------------------------------------------------------------
+W, D, H = 2.94, 2.1, .56
 
 
 def seats(n):
     def row(c, z):
-        return [((i - (c - 1) / 2) * .94, z) for i in range(c)]
+        return [((i - (c - 1) / 2) * .92, z) for i in range(c)]
     if n == 3:
-        return row(3, .3)
-    return row(n // 2, -.18) + row(n - n // 2, .72)
+        return row(3, .22)
+    return row(n // 2, -.14) + row(n - n // 2, .62)
 
 
 def rrect(w, d, r, n=5):
@@ -330,109 +330,72 @@ def rrect(w, d, r, n=5):
     return out
 
 
-def slab(k, w, d, y0, y1, r, rnd_, m=None, **kw):
+def slab(k, w, d, y0, y1, r, rnd_, m=None, n=5, **kw):
     flat = rot(x=-90)
     t = (y1 - y0) / 2 - rnd_
     mm = move(0, (y0 + y1) / 2, 0) @ flat
-    k.puffy(rrect(w - 2 * rnd_, d - 2 * rnd_, r), max(t, .001), rnd_, m=m @ mm if m else mm, seg=2, **kw)
+    k.puffy(rrect(w - 2 * rnd_, d - 2 * rnd_, r, n), max(t, .001), rnd_, m=m @ mm if m else mm, seg=2, **kw)
 
 
-def stage():
+def float_car(count):
+    """Feestwagen: laadvloer op wielen, gordijn met boog, ballonnen en een stip per plek."""
     k = Model()
-    slab(k, W, D, 0, H, .3, .09, mat=TINT)
-    slab(k, W + .1, D + .1, .02, .13, .33, .05, mat=DEEP)
-    # Houten vloer in planken.
-    n = 7
-    for i in range(n):
-        pw = (W - .3) / n
-        k.box(((i - (n - 1) / 2) * pw, H + .005, .06), (pw - .025, .05, D - .42), .015, 1,
-              color=["ffe3b8", "fbd9a8", "ffe9c6"][i * 2 % 3])
-    # Gordijn met plooien.
-    cols, rows = 40, 3
+    for x in (-1, 1):
+        for z in (-.62, .66):
+            m = move(x * 1.3, .24, z) @ rot(z=90)
+            k.lathe([(.001, -.13), (.17, -.13), (.24, -.09), (.24, .09), (.17, .13), (.001, .13)], 14, m=m, color="3b3058")
+            k.lathe([(.12, 0), (.11, .05), (.001, .07)], 10, m=move(x * 1.42, .24, z) @ rot(z=-90 * x), color=GOLD)
+    slab(k, W, D, .2, H, .26, .1, n=4, mat=TINT)
+    # Lichte rand met franje rondom de voorkant.
+    k.box((0, .46, D / 2 - .01), (W - .5, .09, .07), .03, 1, mat=PALE)
+    for i in range(count):
+        k.ball(((i - (count - 1) / 2) * .34, .33, D / 2 - .01), (.105, .105, .06), 10, 6, color=GOLD, mat=LAMP)
+    for sx in (-1, 1):
+        k.ball((sx * 1.23, .34, D / 2 - .05), (.11, .11, .07), 9, 6, color=CREAM)
+    slab(k, W - .24, D - .2, H - .02, H + .04, .2, .02, n=3, color="ffeccb")
+    for x, z in seats(count):
+        k.lathe([(.29, H + .03), (.29, H + .06), (.25, H + .07)], 16, m=move(x, 0, z), mat=TINT)
+    # Gordijn
+    cols, rows = 30, 2
     verts, faces = [], []
     for j in range(rows + 1):
         for i in range(cols + 1):
             u = i / cols
-            x = (u - .5) * 2.5
-            verts.append((x, H + j / rows * 1.55, -D / 2 + .36 + math.sin(u * math.tau * 8) * .055 - .1 * j / rows))
+            verts.append(((u - .5) * 2.4, H + j / rows * 1.1, -D / 2 + .3 + math.sin(u * math.tau * 6) * .05))
     for j in range(rows):
         for i in range(cols):
             a = j * (cols + 1) + i
             faces.append((a, a + 1, a + cols + 2, a + cols + 1))
     k.add(verts, faces, mat=TINT)
-    # Torens, speakers en de boog met lampjes.
-    for s in (-1, 1):
-        x = s * 1.36
-        k.capsule((x, H, -D / 2 + .3), (x, 1.95, -D / 2 + .3), .085, sides=10, cuts=1, color=CREAM)
-        for j, (sz, y) in enumerate(((.46, .27), (.36, .68))):
-            k.box((s * 1.2, H + y, -D / 2 + .62), (sz * .95, sz * 1.02, .34), .05, 2, color="3b3058")
-            k.lathe([(sz * .32, 0), (sz * .3, .03), (sz * .2, .012), (sz * .1, .012), (.001, .035)], 12,
-                    m=move(s * 1.2, H + y, -D / 2 + .79) @ rot(x=90), color="7a6a9c")
-    arch = []
-    for i in range(15):
-        a = math.pi * i / 14
-        arch.append((math.cos(a) * 1.5, 1.72 + math.sin(a) * .92))
-    for i in range(15):
-        a = math.pi * (14 - i) / 14
-        arch.append((math.cos(a) * 1.12, 1.62 + math.sin(a) * .5))
-    back = move(0, 0, -D / 2 + .32) @ rot(x=-8)
-    full = [(math.cos(math.pi * i / 18) * 1.42, 1.72 + math.sin(math.pi * i / 18) * .86) for i in range(19)]
-    full += [(-1.42, 1.5)] + [(-1.42 + 2.84 * (i + .5) / 6, 1.5 - (.13 if i % 1 == 0 else 0)) for i in range(6)] + [(1.42, 1.5)]
-    k.puffy(full, .07, .07, m=back, seg=2, mat=TINT)
-    for i in range(11):
-        a = math.pi * (i + .5) / 11
-        k.ball((math.cos(a) * 1.31, 1.72 + math.sin(a) * .75, .17), .072, 8, 5, m=back, color=GOLD, mat=LAMP)
-    # Trapje.
-    k.box((0, .1, D / 2 + .12), (1.15, .2, .34), .05, 2, color=CREAM)
-    return k
-
-
-def seat_discs(count):
-    k = Model()
-    for x, z in seats(count):
-        k.lathe([(.3, H + .02), (.3, H + .045), (.27, H + .05)], 18, m=move(x, 0, z), mat=TINT)
-    return k
-
-
-def rope():
-    k = Model()
-    for x in (-1.32, -.46, .46, 1.32):
-        k.capsule((x, 0, 0), (x, .46, 0), .045, sides=8, cuts=1, color=GOLD)
-        k.ball((x, .52, 0), .075, 8, 6, color=GOLD)
-    for i in range(3):
-        a = -1.32 + i * .88
-        pts = [(a + .88 * t / 6, .44 - .17 * math.sin(math.pi * t / 6), .0) for t in range(7)]
-        for p, q in zip(pts, pts[1:]):
-            k.capsule(p, q, .042, sides=6, cuts=1, mat=PALE)
+    back = move(0, 0, -D / 2 + .26) @ rot(x=-10)
+    full = [(math.cos(math.pi * i / 14) * 1.3, 1.5 + math.sin(math.pi * i / 14) * .72) for i in range(15)]
+    full += [(-1.3, 1.34), (1.3, 1.34)]
+    k.puffy(full, .06, .07, m=back, seg=2, mat=TINT)
+    for i in range(9):
+        a = math.pi * (i + .5) / 9
+        k.ball((math.cos(a) * 1.2, 1.5 + math.sin(a) * .61, .15), .062, 7, 5, m=back, color=GOLD, mat=LAMP)
+    for sx in (-1, 1):
+        k.capsule((sx * 1.27, H, -D / 2 + .26), (sx * 1.27, 1.5, -D / 2 + .22), .075, sides=8, cuts=1, color=CREAM)
+        # Trosje ballonnen
+        for (bx, by, bz, q, mt) in ((1.36, 1.78, .0, .2, PALE), (1.52, 1.52, .1, .17, TINT), (1.24, 1.56, .16, .15, FIXED)):
+            k.ball((sx * bx, by, -D / 2 + .3 + bz), (q, q * 1.12, q), 10, 7, color=GOLD, mat=mt)
     return k
 
 
 def stages():
+    global DETAIL
     reset()
-    lean = rot(x=-24)
-    back = move(0, 0, -D / 2 + .32) @ rot(x=-8)
-    obs = [stage().build("stage", ao=.62, ao_dist=.9, floor=0), rope().build("rope", ao=.3, ao_dist=.3)]
+    DETAIL = .85
+    obs = []
     for n in (3, 4, 5, 6):
-        obs.append(seat_discs(n).build("seats_%d" % n, ao=0))
-        k = Model()
-        for j in range(n):
-            k.ball(((j - (n - 1) / 2) * .25, -.42, .17), (.082, .082, .05), 9, 5,
-                   m=move(0, .82, 0) @ lean, color=CREAM)
-        obs.append(k.build("dots_%d" % n, ao=0))
+        obs.append(float_car(n).build("float_%d" % n, ao=.6, ao_dist=.8, floor=0))
+        obs[-1].hide_render = True          # anders werpt deze schaduw op de volgende
+    for ob in obs:
+        ob.hide_render = False
+    DETAIL = 1.0
     for i in range(6):
-        # Eén symbool dient voor podium en bordje; Godot zet het op zijn plek.
-        obs.append(Model().symbol(i, .05, .16, Matrix.Identity(4), seg=4, color=CREAM).build("symbol_%d" % i, ao=0))
-    obs.append(sign_board().build("sign", ao=.5, ao_dist=.4, floor=-.5))
+        obs.append(Model().symbol(i, .05, .16, Matrix.Identity(4), seg=3, color=CREAM).build("symbol_%d" % i, ao=0))
     save(obs, "stages")
-
-
-def sign_board():
-    """Bordje voor een vak dat nog komt."""
-    k = Model()
-    for s in (-1, 1):
-        k.capsule((.62 * s, -.5, -.12), (.62 * s, .3, -.06), .07, sides=8, cuts=1, color=WOOD)
-    k.puffy(rrect(1.9, 1.16, .2), .06, .09, m=move(0, .82, 0) @ rot(x=-24), seg=2, mat=TINT)
-    return k
 
 
 # --- omgeving ----------------------------------------------------------------------------
@@ -518,10 +481,10 @@ def scenery():
     tent(k, .1, -15.6, 1.2, "ffc94a", CREAM)
     for i, (x, z, s) in enumerate(((-6.2, -11.6, 1.25), (6.3, -11.4, 1.3), (-1.2, -13.0, .8), (1.35, -13.4, .75), (-6.6, -14.6, 1.5),
                                    (6.7, -15, 1.5), (-6.3, -7.6, 1.15), (6.4, -7.2, 1.2), (-6.6, -3.2, 1.2), (6.7, -2.8, 1.15),
-                                   (-7.2, 2.5, 1.3), (7.2, 3, 1.3), (-7.4, 8, 1.3), (7.4, 8.4, 1.3), (-3.4, -17.6, 1.4), (3.6, -17.8, 1.5))):
+                                   (-7.0, 3.6, 1.3), (7.0, 3.8, 1.3), (-7.4, 8, 1.3), (7.4, 8.4, 1.3), (-3.4, -17.6, 1.4), (3.6, -17.8, 1.5))):
         tree(k, x, z, s, i)
     for i, (x, z, s) in enumerate(((-5.35, -9.6, .9), (5.3, -9.4, .9), (-5.6, -5.4, .8), (5.65, -5.2, .8), (-2.0, -11.4, .8),
-                                   (2.0, -11.5, .8), (-5.8, .2, .75), (5.8, .3, .75), (-6, 5.2, .9), (6, 5.6, .9), (0.1, -11.9, .7))):
+                                   (2.0, -11.5, .8), (-5.9, -1.5, .75), (5.9, -1.4, .75), (-6, 5.2, .9), (6, 5.6, .9), (0.1, -11.9, .7))):
         bush(k, x, z, s, i)
     pole(k, -5.1, -10.6, 2.6)
     pole(k, 5.1, -10.6, 2.6)
@@ -678,13 +641,13 @@ def poster():
     s.view_settings.exposure = .35
     bpy.ops.mesh.primitive_circle_add(vertices=96, radius=13.5, fill_type="NGON", rotation=(-math.pi / 2, 0, 0))
     bpy.context.object.data.materials.append(node_ground())
-    st = stage()
+    st = float_car(6)
     painted(st, "podium", "8d4be6")
-    sy = Model().symbol(2, .05, .16, move(0, 0, -D / 2 + .32) @ rot(x=-8) @ move(0, 1.95, .26) @ size(.6), seg=4, color="ffd84f")
+    sy = Model().symbol(2, .05, .16, move(0, 0, -D / 2 + .26) @ rot(x=-10) @ move(0, 1.72, .42) @ size(.56), seg=4, color="ffd84f")
     painted(sy, "ster", "ffd84f")
     skins, hairs = ["ffd9b8", "a86d45", "f2bd92", "7a4a2e", "d79a6b", "ffd9b8"], ["6b4030", "2b1f2a", "e3b04f", "2b1f2a", "3b2a3a", "a8623a"]
     #     x     y    z     draai armen
-    spots = [(-.95, .41, -.1, 12, 1.75), (.95, .41, -.05, -14, 1.7), (0, .41, -.2, 0, 1.8),
+    spots = [(-.95, .62, .1, 12, 1.75), (.95, .62, .1, -14, 1.7), (0, .62, .0, 0, 1.8),
              (-1.3, .0, 2.0, 16, 1.75), (1.3, .0, 2.05, -16, 1.75), (.02, .0, 2.9, 4, 1.8)]
     for i, (x, y, z, t, up) in enumerate(spots):
         painted(cheer(person([0, 2, 1, 3, 5, 4][i]), up), "p%d" % i, KINDS[[0, 2, 1, 3, 5, 4][i]], skins[i], hairs[i]) \
@@ -801,8 +764,8 @@ def node_ground():
     r = nt.nodes.new("ShaderNodeValToRGB")
     r.color_ramp.elements[0].position = .42
     r.color_ramp.elements[1].position = .56
-    r.color_ramp.elements[0].color = (*lin("7fce74"), 1)
-    r.color_ramp.elements[1].color = (*lin("93db80"), 1)
+    r.color_ramp.elements[0].color = (*lin("74cf78"), 1)
+    r.color_ramp.elements[1].color = (*lin("86d983"), 1)
     nt.links.new(tc.outputs["Object"], n1.inputs["Vector"])
     nt.links.new(n1.outputs["Fac"], r.inputs["Fac"])
     nt.links.new(r.outputs["Color"], b.inputs["Base Color"])
@@ -831,50 +794,63 @@ def plate(k, w, d, x, z, r, y, mat_ob):
     return o
 
 
-GW, GH, GZ = 20.0, 40.0, -2.0       # maat en midden van de grondtextuur
+GW, GH, GZ = 16.0, 32.0, -1.0       # maat en midden van de grondtextuur
 
 
 def ground():
     s = reset()
     bpy.ops.mesh.primitive_plane_add(size=120, rotation=(-math.pi / 2, 0, 0))
     bpy.context.object.data.materials.append(node_ground())
-    paving = material("pad", lin("ffe2b0"), .9, .1)
-    edge = material("rand", lin("f3bf86"), .9, .1)
+    curb = material("stoeprand", lin("fff6ea"), .8, .2)
+    road = material("straat", lin("aeb6e6"), .85, .15)
+    light_road = material("steen", lin("b8bfec"), .85, .15)
+    paint = material("verf", lin("ffffff"), .7, .2)
+    path = material("pad", lin("d5d2f4"), .85, .15)
     k = Model()
-    plate(k, 10.3, 11.9, 0, -4.0, .9, .02, edge)
-    plate(k, 10.0, 11.6, 0, -4.0, .8, .06, paving)
-    tile = material("tegel", lin("fbd79f"), .9, .1)
-    for i in range(9):
-        for j in range(10):
-            if (i + j) % 2 == 0:
-                slab(k, 1.02, 1.02, -.1, .07, .12, .03, m=move((i - 4) * 1.08, 0, -9.0 + j * 1.08))
-    k.build("tegels", ao=0).data.materials.append(tile)
+
+    def bed(w, d, x, z, rad, m, y, grow=0):
+        plate(k, w + grow, d + grow, x, z, rad + grow / 2, y, m)
+    # Straat dwars door beeld, met een plein erachter waar de wagens klaarstaan.
+    # Nooit twee platen op dezelfde hoogte: dat geeft zwarte vlekken.
+    for m, y, g in ((curb, .05, .34), (road, .062, 0)):
+        bed(10.0, 12.1, 0, -4.05, 1.0, m, y, g)
+        bed(40, 2.5, 0, .75, .3, m, y + .005, g)
+    stones = Model()
+    for i in range(7):
+        for j in range(6):
+            if rnd.random() < .55:
+                slab(stones, 1.3, 1.36, -.1, .067, .16, .02, n=3, m=move((i - 3) * 1.36, 0, -9.3 + j * 1.42 + (.0 if i % 2 else .3)))
+    stones.build("stenen", ao=0).data.materials.append(light_road)
+    stripes = Model()
+    for i in range(-9, 10):
+        slab(stripes, .62, .1, -.1, .072, .04, .008, n=2, m=move(i * 1.25, 0, 1.55))
+    stripes.build("strepen", ao=0).data.materials.append(paint)
+    # Pad van de rij: lichte rand, vlak midden, gras met bloemen ertussen.
     pts = lane_points()
-    # Pad van de rij: brede rand, licht midden, stippen als hartlijn.
-    dense = []
+    dense = [pts[0]]
     for a, b in zip(pts, pts[1:]):
-        n = max(1, int(math.dist(a, b) / .15))
-        dense += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
-    clean = [dense[0]]
-    for p in dense[1:]:
-        if math.dist(p, clean[-1]) > .09:
-            clean.append(p)
-    dense = clean
-    plate(k, 10.3, 13.2, 0, 9.0, .9, .02, material("plein", lin("f0b983"), .9, .1))
-    for w, y, m in ((1.44, .05, material("lijn", lin("fff0cf"), .9, .1)), (1.28, .085, paving)):
-        o = strip(dense, w).build("lint", ao=0)
-        for f in o.data.polygons:
-            f.use_smooth = False
-        o.location.y = y
-        so = o.modifiers.new("dik", "SOLIDIFY")
-        so.thickness = .1
-        so.offset = 0
-        o.data.materials.append(m)
+        n = max(1, int(math.dist(a, b) / .18))
+        for i in range(1, n + 1):
+            q = (a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)
+            if math.dist(q, dense[-1]) > .1:
+                dense.append(q)
+    dense.insert(0, (dense[0][0], dense[0][1] - .75))
+    for w, y, m in ((1.36, .05, curb), (1.14, .07, path)):
+        left, right = [], []
+        for i, p in enumerate(dense):
+            a, b = Vector(dense[max(i - 1, 0)]), Vector(dense[min(i + 1, len(dense) - 1)])
+            d = (b - a).normalized()
+            left.append((p[0] - d.y * w / 2, -(p[1] + d.x * w / 2)))
+            right.append((p[0] + d.y * w / 2, -(p[1] - d.x * w / 2)))
+        q = Model()
+        q.puffy(left + right[::-1], .03, .015, seg=1, m=move(0, y - .045, 0) @ rot(x=-90))
+        q.build("lint", ao=0).data.materials.append(m)
     # Bloemen en graspolletjes.
     pol = Model()
-    for i in range(260):
+    for i in range(520):
         x, z = rnd.uniform(-10, 10), rnd.uniform(-20, 18)
-        if abs(x) < 5.3 and z > -10.4:
+        lane = z > 2.6 and min(math.dist((x, z), q) for q in dense) < .78
+        if lane or (z < 2.3 and abs(x) < 5.4 and z > -10.4) or -.9 < z < 2.4:
             continue
         c = rnd.choice(["ffffff", "ffe27a", "ff9ec7"])
         if i % 3 == 0:
@@ -898,8 +874,8 @@ def ground():
     light_world(top=(.78, .84, 1), side=(.62, .66, .95), low=(.6, .5, .7), power=.62)
     sun(SUN, 2.35, 7)
     cam_top(GW, GH, (0, GZ))
-    s.render.resolution_x, s.render.resolution_y = 1024, 2048
-    s.cycles.samples = 20
+    s.render.resolution_x, s.render.resolution_y = 1536, 3072
+    s.cycles.samples = 14
     s.cycles.use_denoising = True
     s.render.filepath = os.path.join(OUT, "ground.png")
     bpy.ops.render.render(write_still=True)
@@ -910,8 +886,7 @@ def ground():
 def shadows():
     """Echte zachte schaduw van een figuur, podium en bordje als klein plaatje."""
     import numpy as np
-    for name, make, w, px in (("person", lambda: person(4), 2.4, 96), ("stage", stage, 6.0, 160),
-                              ("sign", sign_board, 3.4, 96)):
+    for name, make, w, px in (("person", lambda: person(4), 2.4, 96), ("float", lambda: float_car(6), 6.0, 160)):
         res = []
         for with_ob in (False, True):
             s = reset()

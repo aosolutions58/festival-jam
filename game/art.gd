@@ -2,8 +2,8 @@ class_name Art
 extends RefCounted
 ## Toegang tot de modellen uit Blender (art/build_art.py).
 
-const DECK_Y := 0.41          # bovenkant van het podium
-const STAGE_D := 2.5
+const DECK_Y := 0.63          # laadvloer van de wagen
+const FLOAT_D := 2.1
 const GROUND_Y := 0.085
 
 static var _meshes := {}
@@ -23,14 +23,14 @@ static func mesh(name: String) -> Mesh:
 ## Zelfde plekken als seats() in art/build_art.py.
 static func seats(count: int) -> Array:
 	if count == 3:
-		return _row(3, .3)
-	return _row(count / 2, -.18) + _row(count - count / 2, .72)
+		return _row(3, .22)
+	return _row(count / 2, -.14) + _row(count - count / 2, .62)
 
 
 static func _row(n: int, z: float) -> Array:
 	var out: Array = []
 	for i in n:
-		out.append(Vector3((i - (n - 1) / 2.0) * .94, DECK_Y, z))
+		out.append(Vector3((i - (n - 1) / 2.0) * .92, DECK_Y, z))
 	return out
 
 

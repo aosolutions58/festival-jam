@@ -33,6 +33,7 @@ func _run() -> void:
 		var solver := Solver.new(LevelData.load_level(id))
 		await _play(id, _losing(id, solver), false)
 	await _mash(8)
+	await _no_overtaking()
 	print("rekentijd: %.2f ms per beeld op deze machine (%d beelden)" % [(Time.get_ticks_msec() - started) / float(frames), frames])
 	board.free()
 	print("speltest klaar, %d fouten" % errors)
@@ -86,6 +87,20 @@ func _mash(id: int) -> void:
 		if result < 0:
 			_fail("wild tikken liep vast")
 	_report(id, "wild 6x")
+
+
+## Rij geel-geel-rood-rood-geel-geel met alleen een gele wagen: er mogen er maar twee mee.
+func _no_overtaking() -> void:
+	result = -1
+	board.load_level(LevelData.from_dict({"id": 99, "spots": 3, "queue": "YYRRYYRR", "columns": [["Y4"], ["R4"]]}))
+	board.choose(0)
+	await _frames(150)
+	if board._seated != 2 or board.crowd.head != 2:
+		_fail("iemand haalt de rij in: %d ingestapt" % board._seated)
+	board.choose(1)
+	await _until_done()
+	if result != 1:
+		_fail("inhaaltest: rij liep niet leeg")
 
 
 func _until_done() -> void:

@@ -7,10 +7,10 @@ extends Node3D
 signal finished(won: bool)
 signal progress(done: int, total: int)
 
-const SPOT_Z := -0.75
+const SPOT_Z := -1.35
+const STREET_Z := 1.15               # hier rijden volle wagens weg
 const GATE := Vector3(0, 0, 2.95)   # gelijk aan LANE in art/build_art.py
 const VISIBLE_DEPTH := 3
-const SIGN_Y := 0.5
 const STEP := 0.06                  # tijd tussen twee mensen uit de rij
 const PARTY := 0.42                 # dansen voordat een vol vak vertrekt
 
@@ -36,6 +36,9 @@ var _seated := 0
 var _over := false
 var _warn := 0.0
 var _arrow := MeshInstance3D.new()
+var _bubble := MeshInstance3D.new()  # laat zien op wie de rij wacht
+var _bubble_size := 0.0
+var _bubble_speed := 0.0
 var _last_tap := 0.0
 var _shake := 0.0
 var _cam_home := Vector3.ZERO
@@ -54,7 +57,7 @@ func _ready() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(120, 90)
 	ground.mesh = plane
-	ground.position.z = -2.0
+	ground.position.z = -1.0
 	var gm := ShaderMaterial.new()
 	gm.shader = preload("res://game/ground.gdshader")
 	gm.set_shader_parameter("picture", preload("res://game/art/ground.png"))
@@ -73,6 +76,9 @@ func _ready() -> void:
 	_arrow.material_override = Art.toy()
 	_arrow.hide()
 	add_child(_arrow)
+	_bubble.material_override = Art.toy()
+	_bubble.scale = Vector3.ONE * .001
+	add_child(_bubble)
 
 
 ## De breedte is leidend. De achterste bordjes blijven altijd net onder de knoppen.
@@ -83,7 +89,7 @@ func _fit_camera() -> void:
 	var height := width / aspect
 	var pitch := deg_to_rad(remap(clampf(height, 18.6, 23.5), 18.6, 23.5, 50.0, 54.0))
 	var dist := width / 2.0 / tan(deg_to_rad(camera.fov / 2.0))
-	var back := _sign_z(VISIBLE_DEPTH - 1) - .3
+	var back := _stack_z(VISIBLE_DEPTH - 1) - .6
 	var top := -back * sin(pitch) + 1.7 * cos(pitch)
 	var hud := 190.0 / 1920.0 * height * minf(1.0, 1920.0 / size.y)
 	var slack := maxf(0.0, height - 18.6) * 0.42
@@ -121,7 +127,7 @@ func load_level(data: LevelData) -> void:
 			v.setup(data.columns[c][i])
 			v.visible = i < VISIBLE_DEPTH
 			if v.visible:
-				v.queue_at(_sign_pos(c, i), i, .06 * c + .07 * i, true)
+				v.queue_at(_stack_pos(c, i), i, .06 * c + .07 * i, true)
 			views.append(v)
 		_stacks.append(views)
 	for s in data.spots:
@@ -134,8 +140,9 @@ func load_level(data: LevelData) -> void:
 func _add_spot(s: int) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = ZoneView.cached("spot", func() -> Mesh: return MeshKit.new().use(MeshKit.Mat.TINT).prism(
-		Palette.round_rect(2.85, 2.3, .4), .04, .02, MeshKit.flat()).build())
-	var m := Art.toy(Palette.SPOT)
+		Palette.round_rect(3.12, 2.3, .4), .02, .01, MeshKit.flat()).use(MeshKit.Mat.FIXED, Palette.SPOT).prism(
+		Palette.round_rect(2.92, 2.1, .32), .03, .01, MeshKit.flat()).build())
+	var m := Art.toy(Palette.CREAM)
 	node.material_override = m
 	node.position = _spot_pos(s) + Vector3(0, .05, 0)
 	node.scale = Vector3.ONE * .001
@@ -149,13 +156,13 @@ func _spot_pos(s: int) -> Vector3:
 	return Vector3((s - (level.spots - 1) / 2.0) * (3.35 if level.spots < 4 else 2.6), 0, SPOT_Z)
 
 
-func _sign_pos(col: int, depth: int) -> Vector3:
+func _stack_pos(col: int, depth: int) -> Vector3:
 	var n := level.columns.size()
-	return Vector3((col - (n - 1) / 2.0) * (2.95 if n < 4 else 2.42), SIGN_Y, _sign_z(depth))
+	return Vector3((col - (n - 1) / 2.0) * (2.95 if n < 4 else 2.42), 0, _stack_z(depth))
 
 
-static func _sign_z(depth: int) -> float:
-	return -4.35 - depth * 1.75
+static func _stack_z(depth: int) -> float:
+	return -4.95 - depth * 1.85
 
 
 func _at(time: float, what: Callable) -> void:
@@ -171,18 +178,18 @@ func tap(screen: Vector2) -> bool:
 		return false
 	var origin := camera.project_ray_origin(screen)
 	var dir := camera.project_ray_normal(screen)
-	var hit := origin + dir * ((1.1 - origin.y) / dir.y)
-	if hit.z > _sign_z(0) + 1.3 or hit.z < _sign_z(VISIBLE_DEPTH):
+	var hit := origin + dir * ((.7 - origin.y) / dir.y)
+	if hit.z > _stack_z(0) + 1.5 or hit.z < _stack_z(VISIBLE_DEPTH):
 		return false
 	var best := 0
 	for c in _stacks.size():
-		if absf(hit.x - _sign_pos(c, 0).x) < absf(hit.x - _sign_pos(best, 0).x):
+		if absf(hit.x - _stack_pos(c, 0).x) < absf(hit.x - _stack_pos(best, 0).x):
 			best = c
-	if absf(hit.x - _sign_pos(best, 0).x) > 1.6 or _stacks[best].is_empty():
+	if absf(hit.x - _stack_pos(best, 0).x) > 1.6 or _stacks[best].is_empty():
 		return false
-	if hit.z < _sign_z(0) - 1.1:
+	if hit.z < _stack_z(0) - 1.1:
 		# Een bordje erachter kan nog niet: laat zien dat de voorste eerst moet.
-		var depth := 1 if hit.z > _sign_z(1) - .9 else 2
+		var depth := 1 if hit.z > _stack_z(1) - .9 else 2
 		if _stacks[best].size() > depth:
 			_stacks[best][depth].refuse()
 		return true
@@ -196,7 +203,7 @@ func choose(col: int) -> void:
 	_last_tap = now
 	_arrow.hide()
 	# Liefst een plek die ook in beeld al leeg is, het dichtst bij de kolom.
-	var from := _sign_pos(col, 0)
+	var from := _stack_pos(col, 0)
 	var spot := -1
 	var best := INF
 	for s in level.spots:
@@ -227,7 +234,7 @@ func choose(col: int) -> void:
 		var v: ZoneView = _stacks[col][i]
 		var fresh := not v.visible
 		v.show()
-		v.queue_at(_sign_pos(col, i), i, .05 + .04 * i, fresh)
+		v.queue_at(_stack_pos(col, i), i, .05 + .04 * i, fresh)
 
 
 func _place_next(spot: int) -> void:
@@ -238,7 +245,7 @@ func _place_next(spot: int) -> void:
 	zone.left.connect(func() -> void:
 		_shown[spot] = null
 		_place_next(spot))
-	zone.unfold(_spot_pos(spot))
+	zone.drive_in(_spot_pos(spot))
 
 
 ## Laat de volgende persoon uit de rij gaan zodra zijn vak openstaat.
@@ -256,7 +263,7 @@ func _run_steps() -> void:
 		var p := crowd.take_head()
 		p.seat = zone.seats[step[2]]
 		var to: Vector3 = zone.base + p.seat
-		p.travel(p.pos + Vector3(0, 0, -1.2), Vector3(to.x, 0, zone.base.z + 2.3), to, .6, 15.0, _arrive.bind(p, zone))
+		p.travel(p.pos + Vector3(0, 0, -1.2), Vector3(to.x, 0, zone.base.z + 2.0), to, .75, 15.0, _arrive.bind(p, zone))
 
 
 func _arrive(p: Person, zone: ZoneView) -> void:
@@ -272,10 +279,20 @@ func _arrive(p: Person, zone: ZoneView) -> void:
 		if other.zone == zone:
 			other.want_cheer = 1.0
 	_confetti(zone)
-	_at(now + PARTY, zone.fly_away)
+	_at(now + PARTY, func() -> void: zone.drive_off(_exit_side(zone), STREET_Z))
 	if _seated == level.queue.size() and not _over:
 		_over = true
 		_at(now + PARTY + .75, finished.emit.bind(true))
+
+
+## Naar de dichtstbijzijnde kant. Vanuit het midden: waar niemand hoeft over te steken.
+func _exit_side(zone: ZoneView) -> float:
+	if absf(zone.base.x) > .1:
+		return signf(zone.base.x)
+	for step: Array in _steps:
+		if step[0] >= 0 and absf(step[1].base.x) > .1:
+			return -signf(step[1].base.x)
+	return 1.0 if _seated % 2 == 0 else -1.0
 
 
 ## Alles bezet en de voorste past nergens: hij stampvoet, de open vakken schudden nee.
@@ -350,6 +367,7 @@ func _process(delta: float) -> void:
 		return
 	_update_spots(delta)
 	_update_hint()
+	_update_bubble(delta)
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta * 2.5)
 		camera.position = _cam_home + camera.basis.x * sin(now * 50.0) * .13 * _shake * _shake
@@ -362,7 +380,7 @@ func _update_spots(delta: float) -> void:
 	if want == 0.0 and _warn < .01:
 		return
 	_warn = lerpf(_warn, want, 1.0 - exp(-8.0 * delta))
-	var tint := Palette.SPOT.lerp(Palette.DANGER, _warn * (.55 + .35 * sin(now * 7.0)))
+	var tint := Palette.CREAM.lerp(Palette.DANGER, _warn * (.55 + .35 * sin(now * 7.0)))
 	for m in _spot_mats:
 		m.set_shader_parameter("tint", tint)
 
@@ -381,8 +399,32 @@ func _update_hint() -> void:
 				pick = col
 		if pick < 0:
 			return
-		_arrow.position = _sign_pos(pick, 0)
+		_arrow.position = _stack_pos(pick, 0)
 		_arrow.show()
-	_arrow.position.y = 3.0 + absf(sin(now * 4.2)) * .5
-	_arrow.position.z = _sign_z(0) + .75
+	_arrow.position.y = 2.6 + absf(sin(now * 4.2)) * .5
+	_arrow.position.z = _stack_z(0) + .75
 	_arrow.scale = Vector3.ONE * minf(1.0, (now - _last_tap - .9) * 5.0 + .01)
+
+
+## Staat de rij stil, dan zegt de voorste met een wolkje welk vak hij zoekt.
+func _update_bubble(delta: float) -> void:
+	var waiting := accept_input and _steps.is_empty() and state.head < level.queue.size() \
+		and now - _last_tap > .5 and crowd.head == state.head
+	if waiting:
+		var kind := level.queue[state.head]
+		_bubble.mesh = ZoneView.cached("bubble%d" % kind, _make_bubble.bind(kind))
+		(_bubble.material_override as ShaderMaterial).set_shader_parameter("tint", Palette.KINDS[kind])
+		_bubble.position = crowd.people[crowd.head].pos + Vector3(-.95, 1.75 + sin(now * 2.6) * .05, 0)
+	_bubble_speed += (((1.0 if waiting else 0.0) - _bubble_size) * 320.0 - _bubble_speed * 21.0) * minf(delta, .02)
+	_bubble_size += _bubble_speed * minf(delta, .02)
+	_bubble.visible = _bubble_size > .02
+	_bubble.scale = Vector3.ONE * maxf(_bubble_size, .001)
+
+
+static func _make_bubble(kind: int) -> Mesh:
+	var k := MeshKit.new()
+	var tail := PackedVector2Array([Vector2(.2, -.3), Vector2(.78, -.5), Vector2(.42, .05)])
+	k.use(MeshKit.Mat.FIXED, Color.WHITE).prism(Palette.round_rect(1.15, 1.0, .42), .12, .05, MeshKit.tilted(Vector3.ZERO, 38))
+	k.prism(tail, .1, .03, MeshKit.tilted(Vector3.ZERO, 38))
+	k.use(MeshKit.Mat.TINT).prism(Palette.shape(kind), .5, .1, MeshKit.tilted(Vector3.ZERO, 38, .36))
+	return k.build()

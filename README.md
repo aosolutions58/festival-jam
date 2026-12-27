@@ -1,7 +1,7 @@
 # Festival Jam (werktitel)
 
-Mobiel puzzelspel in Godot 4.7.2, verticaal. Kies welk festivalvak op een van de drie plekken
-komt. De rij loopt door zolang de voorste persoon ergens in past. Een vol vak vertrekt. Zijn
+Mobiel puzzelspel in Godot 4.7.2, verticaal. Kies welke feestwagen op een van de drie plekken
+komt. De rij loopt door zolang de voorste persoon ergens in past. Een volle wagen rijdt weg. Zijn
 alle plekken bezet en past de voorste nergens, dan is het verloren.
 
 ## Indeling

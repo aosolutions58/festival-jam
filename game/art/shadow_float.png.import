@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ddkdqu83xrnlm"
-path="res://.godot/imported/shadow_stage.png-d46b51cfce49053054573e5755b3bdd0.ctex"
+uid="uid://ehcawbjj4gjt"
+path="res://.godot/imported/shadow_float.png-0afdff2fc3ef0023ab7717cc9ed90717.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://game/art/shadow_stage.png"
-dest_files=["res://.godot/imported/shadow_stage.png-d46b51cfce49053054573e5755b3bdd0.ctex"]
+source_file="res://game/art/shadow_float.png"
+dest_files=["res://.godot/imported/shadow_float.png-0afdff2fc3ef0023ab7717cc9ed90717.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

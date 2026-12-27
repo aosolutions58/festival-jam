@@ -25,10 +25,10 @@ $GODOT_HEAD_INCLUDE
 <canvas id="canvas" tabindex="0"></canvas>
 <div id="load"><div id="logo">Festival<b>Jam</b></div><div id="bar"><div id="fill"></div></div><div id="msg"></div></div>
 <script>
-// Drie pixels per punt is op een telefoon niet te zien, maar kost ruim twee keer zoveel rekenwerk.
+// Nooit meer dan drie pixels per punt; is een telefoon te traag, dan verlaagt main.gd het zelf.
 (() => {
 	const real = window.devicePixelRatio || 1;
-	const cap = +(new URLSearchParams(location.search).get('dpr')) || 2;
+	const cap = +(new URLSearchParams(location.search).get('dpr')) || 3;
 	Object.defineProperty(window, 'devicePixelRatio', { get: () => Math.min(real, cap), configurable: true });
 })();
 </script>
