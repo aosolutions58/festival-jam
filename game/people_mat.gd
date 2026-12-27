@@ -1,6 +1,6 @@
 class_name PeopleMat
 extends Node3D
-## Gekleurde mat met een groep mensen erop, gebruikt in de schuifpuzzel.
+## Gekleurde mat met een groep mensen erop.
 
 var kind := 0
 var people: Array[Person] = []
@@ -11,7 +11,7 @@ var _last := Vector3.ZERO
 
 
 ## cells: middelpunten van de vakken ten opzichte van de mat; side: maat van een vak.
-func setup(board: TrialBoard, what: int, cells: Array, side: float, size: float, at: Vector3) -> void:
+func setup(board: Board, what: int, cells: Array, side: float, size: float, at: Vector3) -> void:
 	kind = what
 	position = at
 	_last = at
@@ -39,18 +39,13 @@ func flash() -> void:
 
 
 ## Iedereen op de mat beweegt mee.
-func carry(moving := false) -> void:
+func carry() -> void:
 	var step := (position - _last).length()
 	_last = position
 	for i in people.size():
 		people[i].pos = position + _offsets[i]
-		if moving or step > .004:
+		if step > .004:
 			people[i].walk = 1.0
-
-
-func face(yaw: float) -> void:
-	for p in people:
-		p.want_yaw = yaw
 
 
 func fresh() -> Tween:
@@ -60,15 +55,10 @@ func fresh() -> Tween:
 	return _tween
 
 
-## Mensen rennen weg, de lege mat verdwijnt.
-func leave(board: TrialBoard, by: Vector3) -> void:
-	for i in people.size():
-		var p := people[i]
-		board.after(.05 * i, func() -> void:
-			p.pos.y = Art.GROUND_Y
-			board.to_show(p, by + Vector3((i % 2 - .5) * .7, 0, 0)))
-	var tw := create_tween()
-	tw.tween_interval(.05 * people.size())
-	tw.tween_property(self, "scale", Vector3.ONE * .001, .2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_callback(hide)
+## De mensen gaan zelf verder; de lege mat verdwijnt onder hen.
+func leave() -> void:
 	people = []
+	var tw := fresh()
+	tw.tween_property(self, "scale", Vector3(1.0, .05, 1.0), .16).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "scale", Vector3.ONE * .001, .12)
+	tw.tween_callback(hide)

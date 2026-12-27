@@ -1,12 +1,9 @@
 # Festival Jam (werktitel)
 
-Mobiel puzzelspel in Godot 4.7.2, verticaal. Bezoekers wachten in de rij voor een festival.
-Kies welke kaart op een van de drie poortjes komt: die kleur mag naar binnen, zoveel mensen als er
-stippen op staan. Daarna is het poortje weer vrij. Zijn alle poortjes bezet en mag de voorste
-nergens door, dan is het verloren. Wie binnen is danst voor het podium.
-
-Proef: `?spel=proef` opent kleine puzzels om te vergelijken (map `proto/`): level 1 kaartjesstapel,
-level 2 schuif naar je poort, level 3 kaartpiramide. Maken en controleren: `godot --headless --path . -s tools/make_trial.gd`.
+Mobiel puzzelspel in Godot 4.7.2, verticaal. Groepen bezoekers staan op een veld met gekleurde poorten
+aan alle kanten. Schuif een groep recht voor de poort van zijn kleur: is de weg ernaartoe vrij, dan lopen ze
+zelf naar buiten en over de rondweg naar het festival. Is iedereen weg voor de tijd om is, dan schuift het
+beeld naar het podium en is het feest.
 
 Laadscherm: pas `web/shell.src.html` aan en draai `python3 web/make_shell.py <Sora.woff2>` (lettertype van het
 aosolutions-logo, uit npm-pakket @fontsource-variable/sora); dat schrijft `web/shell.html`. Beeld: stap `poster` in
@@ -16,8 +13,8 @@ aosolutions-logo, uit npm-pakket @fontsource-variable/sora); dat schrijft `web/s
 
 | Map | Wat |
 | --- | --- |
-| `core/` | Spelregels, leveldata en oplosser, zonder beeld |
-| `game/` | Alles wat je ziet: figuren, poortjes, kaarten, podium, camera, interface |
+| `core/` | Spelregels, levels lezen en oplosser, zonder beeld |
+| `game/` | Alles wat je ziet: veld, poorten, figuren, podium, camera, interface |
 | `game/art/` | Modellen en plaatjes, gemaakt door Blender |
 | `art/` | Het Blender-script dat ze maakt |
 | `levels/` | Eén JSON-bestand per level |

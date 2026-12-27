@@ -2,8 +2,6 @@ class_name ShowStage
 extends Node3D
 ## Het grote podium. Hoe meer mensen binnen zijn, hoe groter de show.
 
-const AT := Vector3(0, 0, -10.7)      # gelijk aan STAGE_Z in art/build_art.py
-
 var _mat := Art.toy()
 var _dj := MeshInstance3D.new()
 var _beams: Array[MeshInstance3D] = []
@@ -13,7 +11,6 @@ var _clock := 0.0
 
 
 func _ready() -> void:
-	position = AT
 	var body := MeshInstance3D.new()
 	body.mesh = Art.mesh("mainstage")
 	body.material_override = _mat
@@ -22,9 +19,10 @@ func _ready() -> void:
 	_dj.material_override = _mat
 	_dj.scale = Vector3.ONE * 1.25
 	add_child(_dj)
+	var shape := _beam()
 	for i in 4:
 		var b := MeshInstance3D.new()
-		b.mesh = ZoneView.cached("beam", _beam)
+		b.mesh = shape
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://game/beam.gdshader")
 		m.set_shader_parameter("tint", [Color("ffe27a"), Color("ff9ed6"), Color("9fd0ff"), Color("ffe27a")][i])

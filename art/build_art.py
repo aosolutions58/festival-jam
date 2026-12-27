@@ -310,8 +310,6 @@ def people():
 
 # --- poortjes, kaarten en podium ----------------------------------------------------------
 # Plekken zijn gelijk aan Board in Godot.
-GATE_Z, GATE_X = -2.7, 3.2
-STAGE_Z = -10.7
 
 
 def rrect(w, d, r, n=5):
@@ -330,33 +328,6 @@ def slab(k, w, d, y0, y1, r, rnd_, m=None, n=5, **kw):
     k.puffy(rrect(w - 2 * rnd_, d - 2 * rnd_, r, n), max(t, .001), rnd_, m=m @ mm if m else mm, seg=2, **kw)
 
 
-def ticket(count):
-    """Keuzekaart: een festivalkaartje met een stip per persoon. Ligt in het xy-vlak."""
-    k = Model()
-    w, h, c, notch = 1.16, .78, .2, .17
-    pts = []
-
-    def bite(side):         # halfronde hap uit de zijkant
-        for i in range(7):
-            a = math.radians(-90 + 30 * i) * side
-            pts.append((side * (w - math.cos(a) * notch), math.sin(a) * notch + .12))
-    for sx, sy, a0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
-        for i in range(5):
-            a = math.radians(a0 + 90 * i / 4)
-            pts.append((sx * (w - c) + math.cos(a) * c, sy * (h - c) + math.sin(a) * c))
-        if a0 in (90, 270):
-            bite(-1 if a0 == 90 else 1)
-    k.puffy(pts, .04, .08, seg=3, mat=TINT)
-    for i in range(count):
-        # Eén rij van drie, of twee rijen.
-        top = count if count == 3 else (count + 1) // 2
-        row, col, n = (0, i, top) if i < top else (1, i - top, count - top)
-        y = 0 if count == 3 else .3 - .6 * row
-        k.lathe([(.225, 0), (.225, .03), (.19, .06)], 18, m=move((col - (n - 1) / 2) * .6, y, .11) @ rot(x=90),
-                mat=DOT, limb=i + 1, clean=True)
-    return k
-
-
 def gate_frame():
     k = Model()
     for s in (-1, 1):
@@ -367,14 +338,6 @@ def gate_frame():
     k.box((0, 1.92, 0), (2.4, .3, .34), .1, 3, mat=TINT)
     for i in range(6):
         k.ball(((i - 2.5) * .34, 1.92, .18), .06, 7, 5, color=GOLD, mat=LAMP)
-    return k
-
-
-def flap():
-    """Klaphekje, scharnier op x = 0."""
-    k = Model()
-    k.puffy([(x + .45, y + .74) for x, y in rrect(.72, .5, .16, 4)], .02, .05, seg=2, mat=TINT)
-    k.puffy([(x + .45, y + .74) for x, y in rrect(.4, .2, .08, 3)], .05, .03, seg=1, mat=PALE)
     return k
 
 
@@ -451,8 +414,7 @@ def stages():
     reset()
     DETAIL = .9
     obs = []
-    make = [("card_%d" % n, lambda n=n: ticket(n), 0) for n in (3, 4, 5, 6)]
-    make += [("gate", gate_frame, .5), ("flap", flap, 0), ("dj", dj, .5), ("mainstage", main_stage, .6)]
+    make = [("gate", gate_frame, .5), ("dj", dj, .5), ("mainstage", main_stage, .6)]
     for name, f, ao in make:
         obs.append(f().build(name, ao=ao, ao_dist=.9, floor=0 if ao else None))
         obs[-1].hide_render = True          # anders werpt deze schaduw op de volgende
@@ -522,74 +484,6 @@ def bunting(k, a, b, sag, n, seed=0):
 def pole(k, x, z, h):
     k.capsule((x, 0, z), (x, h, z), .07, .055, sides=8, cuts=1, color=CREAM)
     k.ball((x, h + .08, z), .13, 8, 6, color=GOLD)
-
-
-def stall(k, x, z, a, turn=0):
-    m = move(x, 0, z) @ rot(y=turn)
-    k.box((0, .42, 0), (1.7, .84, 1.0), .08, 2, m=m, color=CREAM)
-    k.box((0, .88, .1), (1.9, .1, 1.2), .04, 1, m=m, color=WOOD)
-    for s in (-1, 1):
-        k.capsule((.8 * s, .8, .45), (.8 * s, 1.75, .45), .045, sides=6, cuts=1, m=m, color=CREAM)
-    for i in range(7):
-        c = a if i % 2 == 0 else CREAM
-        k.box(((i - 3) * .29, 1.83, .1), (.285, .09, 1.35), .035, 1, m=m @ move(0, 0, 0) @ rot(x=14), color=c)
-        k.ball(((i - 3) * .29, 1.62, .79), (.143, .13, .06), 8, 5, m=m, color=c)
-
-
-def barrier(k, x0, x1, z):
-    """Laag dranghek met afgeronde bovenbuis."""
-    for y in (.2, .86):
-        k.capsule((x0, y, z), (x1, y, z), .055, sides=7, cuts=1, color=CREAM)
-    n = max(1, round((x1 - x0) / .3))
-    for i in range(n + 1):
-        x = x0 + (x1 - x0) * i / n
-        k.capsule((x, .05, z), (x, .86, z), .045 if i in (0, n) else .028, sides=5, cuts=1, color=CREAM)
-
-
-def rope(k, x0, x1, z):
-    n = max(1, round((x1 - x0) / 1.7))
-    for i in range(n + 1):
-        x = x0 + (x1 - x0) * i / n
-        k.lathe([(.15, 0), (.13, .06), (.045, .09), (.04, .56), (.001, .57)], 9, m=move(x, 0, z), color=GOLD)
-        k.ball((x, .62, z), .085, 8, 5, color=GOLD)
-        if i < n:
-            x2, last = x + (x1 - x0) / n, Vector((x, .52, z))
-            for j in range(1, 6):
-                t = j / 5
-                q = Vector((x + (x2 - x) * t, .52 - .16 * 4 * t * (1 - t), z))
-                k.capsule(last, q, .035, sides=5, cuts=1, color="ff6f91")
-                last = q
-
-
-def scenery():
-    k = Model()
-    tent(k, -4.4, -16.4, 1.15, "ee4f4f", CREAM)
-    tent(k, 4.5, -16.6, 1.2, "5a8df5", CREAM)
-    for i, (x, z, s) in enumerate(((-6.6, -13.4, 1.3), (6.7, -13.2, 1.3), (-1.6, -16.4, 1.2), (1.7, -16.8, 1.3), (-7.4, -16.4, 1.5),
-                                   (7.4, -16.8, 1.5), (-6.7, -8.4, 1.1), (6.8, -7.9, 1.15), (-7.0, -4.6, 1.1), (7.1, -4.9, 1.1),
-                                   (-7.2, 1.2, 1.2), (7.3, .6, 1.2), (-7.4, 5.6, 1.2))):
-        tree(k, x, z, s, i)
-    for i, (x, z, s) in enumerate(((-5.9, -10.2, .8), (5.9, -10.1, .8), (-5.95, -6.3, .75), (6.0, -6.4, .75), (-6.0, -.9, .8), (6.1, -1.2, .8),
-                                   (-6.1, 3.2, .8))):
-        bush(k, x, z, s, i)
-    for s in (-1, 1):
-        pole(k, s * 5.45, -4.3, 2.7)
-        pole(k, s * 5.45, -8.7, 2.9)
-        bunting(k, (s * 5.45, 2.9, -8.7), (s * 5.45, 2.7, -4.3), .5, 8, 2 + s)
-    # Hekken tussen en naast de poortjes, en koorden tussen de rijen.
-    for a, b in ((-7.2, -4.75), (-1.85, -1.35), (1.35, 1.85), (4.75, 7.2)):
-        barrier(k, a, b, GATE_Z)
-    rope(k, 1.25, 5.0, .22)
-    rope(k, -5.0, 3.4, 1.75)
-    rope(k, -3.4, 5.0, 3.25)
-    return k
-
-
-def decor():
-    global DETAIL
-    reset()
-    DETAIL = .8
-    save([scenery().build("decor", ao=.6, ao_dist=1.2, floor=0)], "decor")
 
 
 # --- licht, grond en schaduwen -----------------------------------------------------------
@@ -932,95 +826,6 @@ def plate(k, w, d, x, z, r, y, mat_ob):
     return o
 
 
-GW, GH, GZ = 16.0, 32.0, -1.0       # maat en midden van de grondtextuur
-
-
-def ground():
-    s = reset()
-    bpy.ops.mesh.primitive_plane_add(size=120, rotation=(-math.pi / 2, 0, 0))
-    bpy.context.object.data.materials.append(node_ground())
-    curb = material("stoeprand", lin("fff6ea"), .8, .2)
-    path = material("pad", lin("c9c6f2"), .85, .15)
-    tile = material("tegel", lin("d3d0f7"), .85, .15)
-    floor_a = material("dansvloer", lin("f3b7dc"), .8, .2)
-    floor_b = material("straal", lin("fbcbe6"), .8, .2)
-    mark = material("merk", lin("ffffff"), .7, .2)
-
-    def bed(x0, x1, z0, z1, rad, m, y, grow=0):
-        plate(None, x1 - x0 + grow, z1 - z0 + grow, (x0 + x1) / 2, (z0 + z1) / 2, rad + grow / 2, y, m)
-    # Nooit twee platen op dezelfde hoogte: dat geeft zwarte vlekken.
-    # Festivalveld, wachtplein, en de strook waar de rij het beeld in komt.
-    for i, (area, m) in enumerate((((-5.1, 5.1, -11.9, -2.3, 1.2), floor_a), ((-5.35, 5.35, -2.75, 4.85, 1.0), path), ((0, 20, 3.2, 4.85, .5), path))):
-        bed(*area, curb, .045 + .001 * i, .36)
-        bed(*area, m, .06 + .002 * i)
-    # Stralen vanaf het podium, precies tot de rand van het veld.
-    cx, cz = 0, -11.4
-    rays = Model()
-    n = 15
-    for i in range(0, n, 2):
-        pts = [(cx, cz)]
-        for j in range(7):
-            a = math.pi * (i + j / 6) / n
-            dx, dz = math.cos(a), max(math.sin(a), 1e-4)
-            t = min(4.95 / max(abs(dx), 1e-6), (-2.95 - cz) / dz)
-            pts.append((cx + dx * t, cz + dz * t))
-        rays.add([(x, .0632, z) for x, z in pts], [tuple(range(len(pts)))])
-    rays.build("stralen", ao=0).data.materials.append(floor_b)
-    tiles = Model()
-    for i in range(8):
-        for j in range(5):
-            if rnd.random() < .5:
-                slab(tiles, 1.2, 1.36, -.1, .0665, .16, .003, n=3, m=move((i - 3.5) * 1.28, 0, -1.7 + j * 1.44 + (0 if i % 2 else .3)))
-    tiles.build("tegels", ao=0).data.materials.append(tile)
-    # Pijlen naar de poortjes.
-    arrows = Model()
-    for x in (-GATE_X, 0, GATE_X):
-        for j in range(2):
-            z = GATE_Z + 1.0 + j * .42
-            arrows.add([(x + dx, .071, z + dz) for dx, dz in ((0, -.2), (.42, .12), (.42, .3), (0, -.02), (-.42, .3), (-.42, .12))],
-                       [(0, 1, 2, 3), (0, 3, 4, 5)])
-    arrows.build("pijlen", ao=0).data.materials.append(mark)
-    # Bloemen en graspolletjes.
-    pol = Model()
-    for i in range(520):
-        x, z = rnd.uniform(-10, 10), rnd.uniform(-20, 18)
-        if (abs(x) < 5.7 and -12.3 < z < 5.2) or (x > 0 and 2.9 < z < 5.2):
-            continue
-        c = rnd.choice(["ffffff", "ffe27a", "ff9ec7"])
-        if i % 3 == 0:
-            for j in range(4):
-                a = math.tau * j / 4
-                pol.ball((x + math.cos(a) * .07, .05, z + math.sin(a) * .07), (.055, .03, .055), 6, 4, color=c)
-        else:
-            for j in (-1, 0, 1):
-                pol.capsule((x + j * .06, 0, z), (x + j * .13, .2, z), .025, .008, sides=5, cuts=1, color="6cc265")
-    decor_ob = scenery().build("decor", ao=0)
-    extra = [main_stage().build("podium", ao=0)]
-    extra[0].matrix_world = move(0, 0, STAGE_Z)
-    for x in (-GATE_X, 0, GATE_X):
-        extra.append(gate_frame().build("poort", ao=0))
-        extra[-1].matrix_world = move(x, 0, GATE_Z)
-    for ob in (decor_ob, *extra):
-        ob.visible_camera = False
-    for ob in (pol.build("pol", ao=0), decor_ob, *extra):
-        m = material("vc", (0, 0, 0), .8, .2)
-        at = m.node_tree.nodes.new("ShaderNodeVertexColor")
-        at.layer_name = "Col"
-        g = m.node_tree.nodes.new("ShaderNodeGamma")
-        g.inputs[1].default_value = 2.2
-        m.node_tree.links.new(at.outputs[0], g.inputs[0])
-        m.node_tree.links.new(g.outputs[0], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
-        ob.data.materials.append(m)
-    light_world(top=(.78, .84, 1), side=(.62, .66, .95), low=(.6, .5, .7), power=.62)
-    sun(SUN, 2.35, 7)
-    cam_top(GW, GH, (0, GZ))
-    s.render.resolution_x, s.render.resolution_y = 1536, 3072
-    s.cycles.samples = 14
-    s.cycles.use_denoising = True
-    s.render.filepath = os.path.join(OUT, "ground.png")
-    bpy.ops.render.render(write_still=True)
-    # Als WebP: veel kleiner dan PNG.
-    s.render.image_settings.file_format = "PNG"
 
 
 def ground_shot(pol, hidden, w, h, z, res, name):
@@ -1084,56 +889,78 @@ def shadows():
         im.save()
 
 
-# --- proef: drie puzzels ------------------------------------------------------------------
-# Maten gelijk aan TrialBoard in proto/trial_board.gd.
+# --- omgeving ----------------------------------------------------------------------------
+# Maten gelijk aan game/board.gd en game/puzzle.gd: veld rond (0, 0), weg eromheen, podium in de verte.
 SHOW_Z = -35.0
 LW, LH, LZ = 14.0, 54.0, -14.0
+RING_X, RING_Z, ROAD = 5.0, 6.35, 1.42       # hart en breedte van de rondweg
 
 
-def trial_scenery():
+def scenery():
     k = Model()
-    for i, (x, z, s) in enumerate(((-6.3, -13.6, 1.0), (6.4, -13.2, 1.05), (-3.6, -14.6, .8), (3.7, -14.8, .85), (-6.6, -7.5, 1.0), (6.7, -6.8, 1.0),
-                                   (-6.5, -.5, .95), (6.6, .2, .95), (-6.7, 5.0, 1.0), (6.7, 5.6, 1.0),
+    for i, (x, z, s) in enumerate(((-6.5, -13.6, 1.0), (6.6, -13.2, 1.05), (-3.6, -14.6, .8), (3.7, -14.8, .85), (-6.9, -8.9, .9), (7.0, -8.6, .9),
+                                   (-6.7, 9.2, 1.0), (6.8, 9.6, 1.0),
                                    (-6.4, -18.5, 1.1), (6.5, -18.9, 1.1), (-6.7, -23.5, 1.1), (6.7, -24, 1.15), (-6.6, -29, 1.1), (6.7, -29.5, 1.1),
                                    (-6.6, -36.6, 1.3), (6.7, -36.2, 1.3), (-1.8, -39.5, 1.2), (1.9, -39.8, 1.2))):
         tree(k, x, z, s, i)
-    for i, (x, z, s) in enumerate(((-5.7, -10.6, .65), (5.7, -10.0, .7), (-5.6, -3.6, .6), (5.7, -3.2, .6), (-2.4, -13.0, .6), (2.5, -12.9, .6),
+    for i, (x, z, s) in enumerate(((-5.4, -10.6, .65), (5.5, -10.2, .7), (-2.4, -13.0, .6), (2.5, -12.9, .6), (-4.6, 8.8, .6), (4.8, 8.9, .65),
                                    (-5.8, -21, .7), (5.8, -26.5, .7))):
         bush(k, x, z, s, i)
     tent(k, -4.5, -39.6, 1.15, "ee4f4f", CREAM)
     tent(k, 4.6, -39.8, 1.2, "5a8df5", CREAM)
     for s in (-1, 1):
-        pole(k, s * 1.75, -12.3, 2.0)
+        pole(k, s * 1.75, -9.4, 2.2)
         pole(k, s * 5.5, -20.0, 2.7)
         pole(k, s * 5.5, -26.0, 2.7)
         bunting(k, (s * 5.5, 2.7, -20.0), (s * 5.5, 2.7, -26.0), .5, 10, 2 + s)
-    bunting(k, (-1.75, 2.0, -12.3), (1.75, 2.0, -12.3), .3, 6)
+    bunting(k, (-1.75, 2.2, -9.4), (1.75, 2.2, -9.4), .3, 6)
     return k
 
 
-def trial():
+def decor():
     global DETAIL
     reset()
     DETAIL = .8
-    save([trial_scenery().build("trial_decor", ao=.6, ao_dist=1.2, floor=0)], "../../proto/trial")
+    save([scenery().build("decor", ao=.6, ao_dist=1.2, floor=0)], "decor")
 
 
-def trial_ground():
+def ground():
     s = reset()
     bpy.ops.mesh.primitive_plane_add(size=160, rotation=(-math.pi / 2, 0, 0))
     bpy.context.object.data.materials.append(node_ground())
     curb = material("stoeprand", lin("fff6ea"), .8, .2)
     path = material("pad", lin("c3bff0"), .85, .15)
+    mark = material("pijltjes", lin("d9d6fa"), .85, .15)
     floor_a = material("dansvloer", lin("f3b7dc"), .8, .2)
     floor_b = material("straal", lin("fbcbe6"), .8, .2)
 
     def bed(x, z, bw, bd, rad, m, y):
         plate(None, bw, bd, x, z, rad, y, m)
-    # Weg naar het podium en het veld daar.
-    bed(0, -13.7, 2.9, 12.0, .3, curb, .044)
-    bed(0, -13.7, 2.56, 12.0, .2, path, .058)
-    bed(0, -27.0, 10.4, 18.6, 1.2, curb, .046)
+    # Rondweg om het veld, met één weg naar het festival. Eerst alle randen, dan het wegdek: zo sluit alles aan.
+    w, d = 2 * RING_X + ROAD, 2 * RING_Z + ROAD
+    bed(0, 0, w + .34, d + .34, 1.27, curb, .044)
+    bed(0, -13.2, 2.9, 12.9, .1, curb, .0445)
+    bed(0, -27.0, 10.4, 18.6, 1.2, curb, .045)
+    bed(0, 0, w, d, 1.1, path, .058)
+    bed(0, -13.2, 2.56, 13.4, .1, path, .0585)
     bed(0, -27.0, 10.06, 18.26, 1.05, floor_a, .062)
+    # Pijltjes in de weg: hierheen naar het feest.
+    arrows = Model()
+
+    def chevron(x, z, turn):
+        m = move(x, 0, z) @ rot(y=turn)
+        for a in (-1, 1):
+            pts = [(0, -.2), (a * .34, .14), (a * .34, .34), (0, 0)]
+            arrows.add([tuple(m @ Vector((px, .0602, pz))) for px, pz in pts], [(0, 1, 2, 3)[::a]])
+    for a in (-1, 1):
+        for z in (4.6, 3.0, 1.4, -.2, -1.8, -3.4, -5.0):
+            chevron(a * RING_X, z, 0)
+        for x in (1.2, 2.8):
+            chevron(a * x, RING_Z, -90 * a)
+            chevron(a * (x + .7), -RING_Z, 90 * a)
+    for z in (-8.4, -10.2, -12.0, -13.8, -15.6):
+        chevron(0, z, 0)
+    arrows.build("pijltjes", ao=0).data.materials.append(mark)
     rays = Model()
     n = 15
     for i in range(0, n, 2):
@@ -1148,7 +975,7 @@ def trial_ground():
     pol = Model()
     for i in range(620):
         x, z = rnd.uniform(-8, 8), rnd.uniform(-42, 12)
-        if (abs(x) < 5.3 and -11 < z < 11) or (abs(x) < 1.8 and -20 < z < -11) or (abs(x) < 5.5 and -37 < z < -17.4):
+        if (abs(x) < 6.1 and -7.5 < z < 7.5) or (abs(x) < 1.8 and -20 < z < -7) or (abs(x) < 5.5 and -37 < z < -17.4):
             continue
         c = rnd.choice(["ffffff", "ffe27a", "ff9ec7"])
         if i % 3 == 0:
@@ -1160,10 +987,10 @@ def trial_ground():
                 pol.capsule((x + j * .06, 0, z), (x + j * .13, .2, z), .025, .008, sides=5, cuts=1, color="6cc265")
     stage_ob = main_stage().build("podium", ao=0)
     stage_ob.matrix_world = move(0, 0, SHOW_Z)
-    ground_shot(pol, [trial_scenery().build("decor", ao=0), stage_ob], LW, LH, LZ, (1062, 4096), "../../proto/trial_ground")
+    ground_shot(pol, [scenery().build("decor", ao=0), stage_ob], LW, LH, LZ, (1062, 4096), "ground")
 
 
-STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows, "poster": poster, "runner": runner, "trial": trial, "trialground": trial_ground}
+STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows, "poster": poster, "runner": runner}
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(STEPS)
 for a in args:
     STEPS[a]()

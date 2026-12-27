@@ -1,86 +1,69 @@
 class_name Gate
 extends Node3D
-## Eén toegangspoortje. Krijgt de kleur van de kaart die erop landt en klapt dan open.
+## Uitgang in de kleur van een groep: een poort in de muur met een gekleurde loper over de weg.
+## De voorkant (+z) wijst naar buiten.
 
-const NEUTRAL := Color("a9a4d6")
-const BOARD := Vector3(0, 2.4, .42)     # hier landt de kaart
-const BOARD_TILT := -46.0
-const BOARD_SIZE := .84
+const DEEP := 1.62                       # loper: van de muur tot de overkant van de weg
 
-var base := 1.0                         # vaste schaal van het poortje
-var _mat := Art.toy(NEUTRAL)
-var _flaps: Array[Node3D] = []
-var _color := NEUTRAL
-var _warn := 0.0
-var _swing := 0.0
-var _tween: Tween
+var kind := 0
+var _paint: ShaderMaterial
+var _arrows := MeshInstance3D.new()
+var _wanted := 0.0
+var _want := 0.0
+var _shade := 0.0
+var _want_shade := 0.0
 
 
-func _ready() -> void:
-	scale = Vector3.ONE * base
-	_part("gate", self)
-	for side: float in [-1.0, 1.0]:
-		var hinge := Node3D.new()
-		hinge.position.x = side * .98
-		hinge.scale.x = -side
-		add_child(hinge)
-		_part("flap", hinge)
-		_flaps.append(hinge)
+## wide: breedte van de opening; tall: laag houden aan de voorkant, dan zie je wie erachter staat.
+func setup(what: int, wide: float, tall: float) -> void:
+	kind = what
+	_paint = Art.toy(Palette.KINDS[kind])
+	_paint.set_shader_parameter("glow", 1.0)
+	var arch := MeshInstance3D.new()
+	arch.mesh = Art.mesh("gate")
+	arch.material_override = _paint
+	arch.scale = Vector3((wide + .3) / 2.4, tall, .8)
+	add_child(arch)
+	var carpet := MeshInstance3D.new()
+	carpet.mesh = MeshKit.new().use(MeshKit.Mat.TINT).prism(Palette.round_rect(wide - .12, DEEP + .3, .16), .05, .02, MeshKit.flat(Vector3(0, .06, DEEP / 2 - .2))).build()
+	carpet.material_override = _paint
+	add_child(carpet)
+	var k := MeshKit.new().use(MeshKit.Mat.FIXED, Palette.CREAM)
+	for i in 2:
+		var p := PackedVector2Array([Vector2(-.52, .2), Vector2(0, -.24), Vector2(.52, .2), Vector2(.52, -.08), Vector2(0, -.52), Vector2(-.52, -.08)])
+		k.prism(p, .02, .008, MeshKit.flat(Vector3(0, .108, .28 + i * .52)))
+	_arrows.mesh = k.build()
+	_arrows.material_override = _paint
+	add_child(_arrows)
 
 
-func _part(mesh_name: String, parent: Node3D) -> void:
-	var m := MeshInstance3D.new()
-	m.mesh = Art.mesh(mesh_name)
-	m.material_override = _mat
-	parent.add_child(m)
-
-
-func _fresh() -> Tween:
-	if _tween:
-		_tween.kill()
-	_tween = create_tween().set_parallel()
-	return _tween
-
-
-func open(kind: int) -> void:
-	var tw := _fresh()
-	tw.tween_method(_paint, _color, Palette.KINDS[kind], .12)
-	tw.tween_method(_set_swing, _swing, 1.0, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_mat.set_shader_parameter("glow", 1.0)
-	_hop(.1)
-
-
-func close() -> void:
-	var tw := _fresh()
-	tw.tween_method(_paint, _color, NEUTRAL, .25)
-	tw.tween_method(_set_swing, _swing, 0.0, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_mat.set_shader_parameter("glow", 0.0)
+## Komt aan het begin van een level tevoorschijn.
+func appear(delay: float) -> void:
+	scale = Vector3.ONE * .01
+	var tw := create_tween()
+	tw.tween_interval(delay)
+	tw.tween_property(self, "scale", Vector3.ONE, .45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Veert mee als er iemand door loopt.
 func nudge() -> void:
-	_hop(.035)
-
-
-func _hop(much: float) -> void:
 	var tw := create_tween()
-	tw.tween_property(self, "scale", Vector3(1.0 + much * .5, 1.0 - much, 1.0 + much * .5) * base, .05)
-	tw.tween_property(self, "scale", Vector3.ONE * base, .2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "scale", Vector3(1.04, .88, 1.04), .06)
+	tw.tween_property(self, "scale", Vector3.ONE, .25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## Het laatste vrije poortje klopt rood.
-func set_warn(v: float) -> void:
-	if v != _warn:
-		_warn = v
-		_paint(_color)
+## Welke groep heeft de speler vast? -1 = geen. De juiste poort wenkt, de rest dimt.
+func holding(what: int) -> void:
+	_want = 1.0 if what == kind else 0.0
+	_want_shade = .4 if what >= 0 and what != kind else 0.0
 
 
-func _paint(c: Color) -> void:
-	_color = c
-	_mat.set_shader_parameter("tint", c.lerp(Palette.DANGER, _warn))
-
-
-func _set_swing(v: float) -> void:
-	_swing = v
-	_flaps[0].rotation.y = v * 1.45
-	_flaps[1].rotation.y = -v * 1.45
+func tick(delta: float, now: float) -> void:
+	_wanted = move_toward(_wanted, _want, delta * 7.0)
+	if _shade != _want_shade:
+		_shade = move_toward(_shade, _want_shade, delta * 5.0)
+		_paint.set_shader_parameter("shade", _shade)
+	var beat := absf(sin(now * 7.0))
+	position.y = beat * .16 * _wanted
+	_arrows.position.z = beat * .2 * _wanted
+	_paint.set_shader_parameter("flash", beat * .06 * _wanted)

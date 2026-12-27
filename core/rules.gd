@@ -1,0 +1,170 @@
+class_name Rules
+extends RefCounted
+## Spelregels zonder beeld: groepen op een rooster, poorten van twee vakken aan de rand.
+## Een groep loopt vanzelf naar buiten zodra hij recht voor zijn eigen poort staat en er niemand tussen staat.
+
+const W := 6
+const H := 8
+const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]   # zijde 0..3
+const LETTERS := "RBYGPK"
+
+var kinds: Array[int] = []
+var shapes: Array = []                   # per groep de vakken vanaf (0, 0)
+var sizes: Array[Vector2i] = []
+var at: Array = []                       # plek per groep, null = weg
+var gates: Array = []                    # [zijde, eerste vak, kleur]
+var time := 90.0
+
+
+static func path(id: int) -> String:
+	return "res://levels/level_%03d.json" % id
+
+
+static func read(id: int) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(path(id)))
+
+
+static func count_levels() -> int:
+	var n := 0
+	while FileAccess.file_exists(path(n + 1)):
+		n += 1
+	return n
+
+
+func _init(d: Dictionary) -> void:
+	time = d.time
+	for b: Array in d.blocks:
+		kinds.append(LETTERS.find(b[0]))
+		shapes.append(b[1].map(func(c: Array) -> Vector2i: return Vector2i(int(c[0]), int(c[1]))))
+		at.append(Vector2i(int(b[2]), int(b[3])))
+		var size := Vector2i.ONE
+		for c: Vector2i in shapes.back():
+			size = size.max(c + Vector2i.ONE)
+		sizes.append(size)
+	for g: Array in d.gates:
+		gates.append([int(g[0]), int(g[1]), LETTERS.find(g[2])])
+
+
+## Bezette vakken: vak -> groep.
+func grid(but := -1) -> Dictionary:
+	var out := {}
+	for i in shapes.size():
+		if i != but and at[i] != null:
+			for c: Vector2i in shapes[i]:
+				out[c + at[i]] = i
+	return out
+
+
+func fits(i: int, where: Vector2i, taken: Dictionary) -> bool:
+	for c: Vector2i in shapes[i]:
+		var p := c + where
+		if p.x < 0 or p.y < 0 or p.x >= W or p.y >= H or taken.get(p, i) != i:
+			return false
+	return true
+
+
+## Vakken waar de groep overheen loopt op weg naar buiten.
+func lane(i: int, where: Vector2i, side: int) -> Dictionary:
+	var out := {}
+	for c: Vector2i in shapes[i]:
+		var p := c + where
+		while p.x >= 0 and p.y >= 0 and p.x < W and p.y < H:
+			out[p] = true
+			p += DIRS[side]
+	return out
+
+
+## De poort waar de groep vanaf deze plek recht doorheen kan, of -1.
+func way_out(i: int, where: Vector2i, taken: Dictionary) -> int:
+	for g in gates.size():
+		if gates[g][2] != kinds[i]:
+			continue
+		var side: int = gates[g][0]
+		var from := where.x if side % 2 == 0 else where.y
+		var wide := sizes[i].x if side % 2 == 0 else sizes[i].y
+		if from < gates[g][1] or from + wide > gates[g][1] + 2:
+			continue
+		if lane(i, where, side).keys().all(func(p: Vector2i) -> bool: return taken.get(p, i) == i):
+			return g
+	return -1
+
+
+## Alle plekken waar de groep heen kan schuiven, dichtstbijzijnde eerst: plek -> vorige plek.
+func reach(i: int) -> Dictionary:
+	var taken := grid(i)
+	var from := {at[i]: null}
+	var open: Array = [at[i]]
+	var next := 0
+	while next < open.size():
+		var p: Vector2i = open[next]
+		next += 1
+		for d in DIRS:
+			if not from.has(p + d) and fits(i, p + d, taken):
+				from[p + d] = p
+				open.append(p + d)
+	return from
+
+
+## Iedereen die kan gaan, gaat; ook wie daardoor pas vrij komt.
+func let_go() -> void:
+	var again := true
+	while again:
+		again = false
+		var taken := grid()
+		for i in shapes.size():
+			if at[i] != null and way_out(i, at[i], taken) >= 0:
+				at[i] = null
+				again = true
+				break
+
+
+## Eén keer schuiven waarna de groep zelf naar buiten kan: [groep, plek] of leeg.
+func easy_step() -> Array:
+	for i in shapes.size():
+		if at[i] == null:
+			continue
+		var taken := grid(i)
+		for p: Vector2i in reach(i):
+			if way_out(i, p, taken) >= 0:
+				return [i, p]
+	return []
+
+
+## Oplossing als [[groep, plek], ...]; leeg = niet gevonden. Iemand weghalen kan nooit kwaad, dus dat
+## gaat altijd voor; alleen als dat niet kan, zoeken we welke groep opzij moet ([groep, plek, true]).
+func solve(limit := 300) -> Array:
+	var begin := at.duplicate()
+	var open: Array = [[at.duplicate(), []]]
+	var seen := {}
+	var out: Array = []
+	var next_open := 0
+	while next_open < open.size() and seen.size() < limit:
+		var now: Array = open[next_open]
+		next_open += 1
+		at = now[0]
+		var steps: Array = now[1]
+		let_go()
+		var step := easy_step()
+		while not step.is_empty():
+			steps.append(step)
+			at[step[0]] = null
+			let_go()
+			step = easy_step()
+		if at.count(null) == at.size():
+			out = steps
+			break
+		var key := str(at)
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var here := at
+		for i in shapes.size():
+			if here[i] == null:
+				continue
+			for p: Vector2i in reach(i):
+				if p != here[i]:
+					var next := here.duplicate()
+					next[i] = p
+					open.append([next, steps + [[i, p, true]]])
+	at = begin
+	return out

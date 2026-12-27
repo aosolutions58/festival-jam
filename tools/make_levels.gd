@@ -1,128 +1,85 @@
 extends SceneTree
-## Maakt levels volgens een moeilijkheidscurve en schrijft ze naar levels/.
-##   godot --headless --path . -s tools/make_levels.gd [-- 4 7]
-## Zelfde seed = zelfde levels. Pas PLAN aan voor meer of andere levels.
+## Maakt een level: godot --headless --path . -s tools/make_levels.gd -- 7
 
-# id: [kolommen, vakken, kleuren, langste groepje, doel-winkans bij willekeurig tikken]
-const PLAN := {
-	1: [2, 4, 2, 4, 1.0],
-	2: [3, 7, 3, 4, 0.7],
-	3: [3, 10, 3, 4, 0.4],
-	4: [3, 13, 4, 3, 0.15],
-	5: [3, 15, 4, 3, 0.06],
-	6: [4, 14, 4, 3, 0.1],
-	7: [3, 17, 5, 3, 0.02],
-	8: [3, 18, 5, 3, 0.012],
-	9: [3, 17, 5, 3, 0.03],
-	10: [4, 20, 5, 3, 0.003],
-}
-const SPOTS := 3
+const SHAPES := [[[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]], [[0, 0], [0, 1], [1, 1]], [[1, 0], [0, 1], [1, 1]],
+	[[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0]]]
+# groepen, poorten, hooguit meteen los, keer opzij, seconden
+const PLAN := [[4, 3, 4, 0, 90], [6, 4, 4, 0, 90], [8, 4, 3, 1, 100], [9, 5, 3, 1, 100], [9, 5, 2, 2, 100],
+	[11, 6, 3, 1, 110], [11, 6, 2, 2, 120], [12, 6, 2, 2, 120], [13, 6, 3, 2, 130], [13, 6, 2, 3, 130]]
+
+var rng := RandomNumberGenerator.new()
 
 
 func _init() -> void:
-	var only := OS.get_cmdline_user_args()  # bijv.  -- 7  maakt alleen level 7
-	for id: int in PLAN:
-		if not only.is_empty() and not str(id) in only:
-			continue
-		var level := _find(id, PLAN[id])
-		if level == null:
-			printerr("geen level gevonden voor %d" % id)
+	for ask in OS.get_cmdline_user_args():
+		var id := int(ask)
+		rng.seed = 40 + id
+		var data := _make(PLAN[id - 1])
+		if data.is_empty():
+			printerr("level %d niet gelukt" % id)
 			quit(1)
 			return
-		var f := FileAccess.open(LevelData.path_for(id), FileAccess.WRITE)
-		f.store_string(JSON.stringify(level.to_dict(), "  ", false) + "\n")
+		FileAccess.open(Rules.path(id), FileAccess.WRITE).store_string(JSON.stringify(data))
 		print("level %d gemaakt" % id)
 	quit()
 
 
-## Begint met een rij die precies bij een oplossing past en verwisselt dan steeds
-## bezoekers, zolang het level oplosbaar blijft en dichter bij het doel komt.
-func _find(id: int, p: Array) -> LevelData:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7000 + id
-	var best: LevelData = null
-	var best_score := 1.0      # slechter dan dit is geen bruikbaar level
-	var deadline := Time.get_ticks_msec() + 75000
-	for attempt in 1000:
-		if Time.get_ticks_msec() > deadline:
-			break
-		var level: LevelData = null
-		while level == null:
-			level = _start_level(id, p, rng)
-		var score := _score(level, p)
-		for step in 250:
-			if Time.get_ticks_msec() > deadline:
+func _gates(n: int) -> Array:
+	# Eerst om de beurt een andere kant, zodat je ze overal leert zoeken.
+	var out: Array = []
+	var sides := [2, 0, 1, 3, 2, 0]
+	var colors := Array(Rules.LETTERS.split(""))
+	for i in n:
+		var side: int = sides[i]
+		for tries in 30:
+			var from := rng.randi_range(0, 4) if side % 2 == 0 else rng.randi_range(1, 5)
+			if out.all(func(g: Array) -> bool: return g[0] != side or absi(g[1] - from) >= 3):
+				out.append([side, from, colors.pop_at(rng.randi_range(0, colors.size() - 1))])
 				break
-			var a := rng.randi_range(0, level.queue.size() - 1)
-			var b := clampi(a + rng.randi_range(-14, 14), 0, level.queue.size() - 1)
-			if level.queue[a] == level.queue[b]:
-				continue
-			_swap(level, a, b)
-			var next := _score(level, p)
-			if next <= score:
-				score = next
-			else:
-				_swap(level, a, b)
-			if score < 0.15:
-				return level
-		if score < best_score:
-			best_score = score
-			best = level
-	return best
-
-
-func _swap(level: LevelData, a: int, b: int) -> void:
-	var k := level.queue[a]
-	level.queue[a] = level.queue[b]
-	level.queue[b] = k
-
-
-func _score(level: LevelData, p: Array) -> float:
-	var too_long := 0
-	var singles := 0
-	var run := 1
-	for i in range(1, level.queue.size() + 1):
-		if i < level.queue.size() and level.queue[i] == level.queue[i - 1]:
-			run += 1
-			continue
-		too_long += maxi(0, run - p[3])
-		singles += int(run == 1)
-		run = 1
-	var solver := Solver.new(level)
-	var root := solver.analyse()
-	if not root.ok:
-		return INF
-	var out := absf(log(root.chance) - log(p[4])) + too_long * 0.5
-	# Te veel losse eenlingen oogt als ruis; groepjes lopen lekkerder.
-	out += maxf(0.0, float(singles) / level.queue.size() - 0.25) * 4.0
-	if p[4] < 0.1 and solver.simple_wins():
-		out += 0.5  # vanaf hier moet je echt vooruitkijken
 	return out
 
 
-func _start_level(id: int, p: Array, rng: RandomNumberGenerator) -> LevelData:
-	var level := LevelData.new()
-	level.id = id
-	level.spots = SPOTS
-	for c in p[0]:
-		level.columns.append([])
-	for i in p[1]:
-		var kind: int = i if i < p[2] else rng.randi_range(0, p[2] - 1)
-		var size: int = [3, 4, 4, 6][rng.randi_range(0, 3)] if id > 1 else 4
-		var col: Array = level.columns[i % p[0]]
-		col.insert(rng.randi_range(0, col.size()), Vector2i(kind, size))
-	for col: Array in level.columns:
-		for i in range(1, col.size()):
-			if col[i].x == col[i - 1].x:
-				return null
-	var tops := PackedInt32Array()
-	tops.resize(p[0])
-	for i in p[1]:
-		var c := rng.randi_range(0, p[0] - 1)
-		while tops[c] >= level.columns[c].size():
-			c = (c + 1) % p[0]
-		var z: Vector2i = level.columns[c][tops[c]]
-		tops[c] += 1
-		for n in z.y:
-			level.queue.append(z.x)
-	return level
+func _make(plan: Array) -> Dictionary:
+	var best := {}
+	var most := -INF
+	var until := Time.get_ticks_msec() + 28000
+	while Time.get_ticks_msec() < until:
+		var data := {"time": plan[4], "gates": _gates(plan[1]), "blocks": []}
+		if data.gates.size() < plan[1]:
+			continue
+		var taken := {}
+		for n in 60:
+			if data.blocks.size() >= plan[0]:
+				break
+			var shape: Array = SHAPES[rng.randi_range(0, SHAPES.size() - 1)]
+			var x := rng.randi_range(0, Rules.W - 1)
+			var y := rng.randi_range(0, Rules.H - 1)
+			var gate: Array = data.gates[data.blocks.size() % plan[1]]
+			if shape.any(func(c: Array) -> bool: return x + c[0] >= Rules.W or y + c[1] >= Rules.H or taken.has(Vector2i(x + c[0], y + c[1])) \
+				or c[1 if gate[0] % 2 else 0] > 1):
+				continue
+			for c: Array in shape:
+				taken[Vector2i(x + c[0], y + c[1])] = true
+			data.blocks.append([gate[2], shape, x, y])
+		if data.blocks.size() < plan[0]:
+			continue
+		var r := Rules.new(data)
+		var all := r.grid()
+		var loose := 0
+		for i in r.shapes.size():
+			if r.way_out(i, r.at[i], all) >= 0:
+				loose = 99
+				break
+			var others := r.grid(i)
+			loose += int(r.reach(i).keys().any(func(p: Vector2i) -> bool: return r.way_out(i, p, others) >= 0))
+		if loose < 1 or loose > plan[2]:
+			continue
+		var steps := r.solve(40)
+		var aside := steps.filter(func(s: Array) -> bool: return s.size() == 3).size()
+		if steps.is_empty() or aside < mini(plan[3], 2) or aside > plan[3]:
+			continue
+		var worth := steps.size() * 3.0 + aside * 4.0 + taken.size() * .5 - loose
+		if worth > most:
+			most = worth
+			best = data
+	return best

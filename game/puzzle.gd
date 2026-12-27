@@ -1,0 +1,339 @@
+class_name Puzzle
+extends Node3D
+## Het veld met groepen. Schuif een groep met je vinger recht voor de poort van zijn kleur:
+## is de weg ernaartoe vrij, dan lopen ze zelf naar buiten en over de rondweg naar het festival.
+
+const C := 1.3                           # maat van een vak
+const EDGE := Vector2(Rules.W * C / 2, Rules.H * C / 2)
+const WALL := .19                        # hart van de muur, vanaf de rand van het veld
+const RING := Vector2(5.0, 6.35)         # hart van de rondweg, gelijk aan art/build_art.py
+const SNAP := .1                         # zo lang op de goede plek = gaan, ook met je vinger erop
+
+var board: Board
+var rules: Rules
+var done := 0
+var total := 0
+
+var _mats: Array[PeopleMat] = []
+var _gates: Array[Gate] = []
+var _held := -1
+var _grab := Vector2.ZERO
+var _spot := Vector2.ZERO                # plek van de vastgepakte groep, in vakken
+var _want := Vector2.ZERO
+var _dwell := 0.0
+var _leaving: Array = []                 # [vakken die nog bezet zijn, poort, tijd tot vrij, vroegste volgende]
+var _look := true                        # er is iets veranderd: kijk wie er kan gaan
+var _left := 0.0
+var _started := false
+var _hint: Array = []
+var _clock := Label3D.new()
+var _clock_pill := Art.toy(Color("4b3a86"))
+
+
+func start(d: Dictionary, with_hint: bool) -> void:
+	rules = Rules.new(d)
+	total = rules.shapes.size()
+	_left = rules.time
+	_build_floor()
+	for g in rules.gates.size():
+		var side: int = rules.gates[g][0]
+		var out: Vector2i = Rules.DIRS[side]
+		var gate := Gate.new()
+		add_child(gate)
+		gate.setup(rules.gates[g][2], 2 * C, [.95, .8, .62, .8][side])
+		gate.position = _gate_pos(g)
+		gate.rotation.y = atan2(out.x, out.y)
+		gate.appear(.15 + .11 * g)
+		_gates.append(gate)
+	for i in total:
+		var m := PeopleMat.new()
+		add_child(m)
+		m.setup(board, rules.kinds[i], rules.shapes[i].map(func(c: Vector2i) -> Vector3: return Vector3(c.x, 0, c.y) * C), C, 1.0, _world(Vector2(rules.at[i])))
+		_mats.append(m)
+	var pill := MeshInstance3D.new()
+	pill.mesh = MeshKit.new().use(MeshKit.Mat.TINT).prism(Palette.round_rect(3.7, 1.42, .68), .2, .06).build()
+	pill.material_override = _clock_pill
+	pill.transform = Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(Board.PITCH)), Vector3(0, .3, 9.0))
+	add_child(pill)
+	_clock.font = preload("res://game/baloo2.ttf")
+	_clock.font_size = 128
+	_clock.pixel_size = .0079
+	_clock.outline_size = 0
+	_clock.position.z = .24
+	pill.add_child(_clock)
+	_show_time()
+	if with_hint:
+		_hint = rules.easy_step()
+
+
+func _build_floor() -> void:
+	var k := MeshKit.new().use(MeshKit.Mat.FIXED, Color("8f82c9"))
+	k.prism(Palette.round_rect(EDGE.x * 2 + .3, EDGE.y * 2 + .3, .1), .08, .01, MeshKit.flat())
+	for x in Rules.W:
+		for y in Rules.H:
+			k.use(MeshKit.Mat.FIXED, Color("b9b0e0") if (x + y) % 2 else Color("c6bfe8")).prism(
+				Palette.round_rect(C - .07, C - .07, .18), .02, .008, MeshKit.flat(_world(Vector2(x, y)) - Vector3(0, .02, 0)))
+	# Muur rondom, met openingen bij de poorten.
+	k.use(MeshKit.Mat.FIXED, Color("7a63c8"))
+	for side in 4:
+		var long := side % 2 == 0
+		var cells := Rules.W if long else Rules.H
+		var from := -1.0                 # -1 en cells + 1: tot en met de hoek
+		var stops: Array = rules.gates.filter(func(g: Array) -> bool: return g[0] == side).map(func(g: Array) -> int: return g[1])
+		stops.sort()
+		for stop: float in stops + [99.0]:
+			var to := minf(stop, cells + 1.0)
+			var a := maxf(from * C, -WALL * 1.9)
+			var b := minf(to * C, cells * C + WALL * 1.9)
+			if b - a > .1:
+				var half := cells * C / 2
+				var mid := (a + b) / 2 - half
+				var across := (EDGE.y if long else EDGE.x) + WALL
+				var out: Vector2i = Rules.DIRS[side]
+				var at := Vector3(mid, .02, out.y * across) if long else Vector3(out.x * across, .02, mid)
+				k.prism(Palette.round_rect(b - a if long else WALL * 1.8, WALL * 1.8 if long else b - a, .15), .42, .07, MeshKit.flat(at))
+			from = stop + 2.0
+	var m := MeshInstance3D.new()
+	m.mesh = k.build()
+	m.material_override = Art.toy()
+	add_child(m)
+
+
+func _world(p: Vector2) -> Vector3:
+	return Vector3(p.x - (Rules.W - 1) / 2.0, 0, p.y - (Rules.H - 1) / 2.0) * C + Vector3(0, .1, 0)
+
+
+func _gate_pos(g: int) -> Vector3:
+	var out: Vector2i = Rules.DIRS[rules.gates[g][0]]
+	var mid := _world(Vector2.ONE * (rules.gates[g][1] + .5))
+	if out.x == 0:
+		return Vector3(mid.x, 0, out.y * (EDGE.y + WALL))
+	return Vector3(out.x * (EDGE.x + WALL), 0, mid.z)
+
+
+func _cell_at(screen: Vector2, y: float) -> Vector2:
+	var p := board.ground_at(screen, y)
+	return Vector2(p.x / C + (Rules.W - 1) / 2.0, p.y / C + (Rules.H - 1) / 2.0)
+
+
+# --- schuiven ----------------------------------------------------------------------------
+
+func press(screen: Vector2) -> void:
+	# Op de mat zelf, of op iemand die erop staat.
+	for y: float in [.4, 1.1]:
+		var at := _cell_at(screen, y)
+		var who: int = rules.grid().get(Vector2i(at.round()), -1)
+		if who >= 0:
+			_held = who
+			_spot = Vector2(rules.at[who])
+			_want = _spot
+			_dwell = 0.0
+			_grab = _cell_at(screen, .4) - _spot
+			_started = true
+			_hint = []
+			board.arrow.hide()
+			_mats[who].fresh().tween_property(_mats[who], "scale", Vector3(1.0, 1.35, 1.0), .08)
+			_mats[who].flash()
+			for g in _gates:
+				g.holding(rules.kinds[who])
+			return
+
+
+func move(screen: Vector2) -> void:
+	if _held >= 0:
+		_want = _cell_at(screen, .4) - _grab
+
+
+func lift() -> void:
+	if _held < 0:
+		return
+	var i := _held
+	var cell := Vector2i(_spot.round())
+	_drop(cell)
+	var tw := _mats[i].fresh().set_parallel()
+	tw.tween_property(_mats[i], "position", _world(Vector2(cell)), .14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_mats[i], "scale", Vector3.ONE, .14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _drop(cell: Vector2i) -> void:
+	rules.at[_held] = cell
+	_held = -1
+	_look = true
+	for g in _gates:
+		g.holding(-1)
+
+
+## Alles wat bezet is voor de vastgepakte groep, ook waar nu iemand naar buiten loopt.
+func _obstacles() -> Dictionary:
+	var out := rules.grid(_held)
+	for l: Array in _leaving:
+		for p: Vector2i in l[0]:
+			out[p] = 99
+	return out
+
+
+## Schuift in kleine stapjes, zodat een groep nooit door een andere heen kan.
+func _follow(delta: float) -> void:
+	var taken := _obstacles()
+	var before := Vector2i(_spot.round())
+	var far := (_want - _spot).limit_length(32.0 * delta)
+	var steps := ceili(maxf(absf(far.x), absf(far.y)) / .08)
+	for n in steps:
+		var step := (_want - _spot).limit_length(.08)
+		for axis: int in ([0, 1] if absf(step.x) > absf(step.y) else [1, 0]):
+			if absf(step[axis]) < .0005:
+				continue
+			var next := _spot
+			next[axis] += step[axis]
+			if _clear(next, taken):
+				_spot = next
+				continue
+			# Net naast een gang: help hem erin.
+			var other := 1 - axis
+			next[other] = roundf(next[other])
+			if absf(next[other] - _spot[other]) < .42 and _clear(next, taken):
+				_spot[other] = move_toward(_spot[other], next[other], .08)
+	_mats[_held].position = _world(_spot)
+	var cell := Vector2i(_spot.round())
+	if cell != before:
+		_look = true
+	# Staat hij goed en is de weg vrij, dan hoef je niet eens los te laten.
+	var g := rules.way_out(_held, cell, taken)
+	var across: int = 0 if g < 0 else rules.gates[g][0] % 2       # alleen links-rechts van de poort telt
+	if g >= 0 and absf(_spot[across] - cell[across]) < .35:
+		_dwell += delta
+		if _dwell > SNAP:
+			_drop(cell)
+	else:
+		_dwell = 0.0
+
+
+func _clear(p: Vector2, taken: Dictionary) -> bool:
+	for x: float in [floorf(p.x + .06), ceilf(p.x - .06)]:
+		for y: float in [floorf(p.y + .06), ceilf(p.y - .06)]:
+			if not rules.fits(_held, Vector2i(Vector2(x, y)), taken):
+				return false
+	return true
+
+
+# --- naar buiten -------------------------------------------------------------------------
+
+## Laat iedereen gaan die recht voor zijn poort staat met een vrije weg.
+func _let_go() -> void:
+	_look = false
+	var taken := rules.grid(_held)
+	if _held >= 0:
+		for c: Vector2i in rules.shapes[_held]:
+			for x: float in [floorf(_spot.x + .06), ceilf(_spot.x - .06)]:
+				for y: float in [floorf(_spot.y + .06), ceilf(_spot.y - .06)]:
+					taken[c + Vector2i(Vector2(x, y))] = _held
+	for i in total:
+		if i == _held or rules.at[i] == null:
+			continue
+		var g := rules.way_out(i, rules.at[i], taken)
+		if g < 0:
+			continue
+		var cells := rules.lane(i, rules.at[i], rules.gates[g][0])
+		# Loopt er al iemand? Door dezelfde poort sluit je achteraan, kruisen doe je niet.
+		var wait := _leaving.any(func(l: Array) -> bool:
+			return board.now < l[3] if l[1] == g else cells.keys().any(func(p: Vector2i) -> bool: return l[0].has(p)))
+		if wait:
+			_look = true
+			continue
+		_go(i, g, cells)
+
+
+func _go(i: int, g: int, cells: Dictionary) -> void:
+	var side: int = rules.gates[g][0]
+	var dir := Vector2(Rules.DIRS[side])
+	var m := _mats[i]
+	rules.at[i] = null
+	# Voorste eerst: gerekend naar de poort toe.
+	var order := range(m.people.size())
+	var ahead := func(n: int) -> float: return Vector2(m.people[n].pos.x, m.people[n].pos.z).dot(dir)
+	order.sort_custom(func(a: int, b: int) -> bool: return ahead.call(a) > ahead.call(b) + .01)
+	var first: float = ahead.call(order[0])
+	var far := 0.0
+	for n: int in order:
+		var p := m.people[n]
+		var gap: float = first - ahead.call(n)
+		far = maxf(far, gap)
+		var path := _route(p.pos, side)
+		p.want_yaw = atan2(dir.x, dir.y)
+		p.bump(4.0)
+		board.after(.06 + gap * .035, func() -> void: board.to_show(p, path))
+	var to_edge := (EDGE.y if side % 2 == 0 else EDGE.x) - first
+	var passes := .25 + to_edge / 9.0
+	_leaving.append([cells, g, board.now + passes + far / 9.0, board.now + .2 + far / 9.0])
+	m.leave()
+	board.after(passes, func() -> void:
+		_gates[g].nudge()
+		board.confetti.burst(_gate_pos(g) + Vector3(0, 1.3, 0)))
+	done += 1
+	board.report()
+	if done == total:
+		board.win()
+
+
+## Pad van iemands plek: recht door de poort, over de rondweg, en de weg naar het festival in.
+func _route(from: Vector3, side: int) -> PackedVector3Array:
+	var y := Art.GROUND_Y
+	# Twee stroken: wie links en rechts loopt, blijft uit elkaar.
+	var lane := -.3 if fposmod((from.x if side % 2 == 0 else from.z) / C + .01, 2.0) < 1.0 else .3
+	var way := PackedVector3Array([from])
+	var half := signf(from.x) if absf(from.x) > .05 else 1.0
+	match side:
+		0:
+			half = signf(from.x)
+			way.append(Vector3(from.x, y, -EDGE.y))
+			if absf(from.x) > 1.0:
+				way.append(Vector3(from.x, y, -RING.y - lane))
+		1, 3:
+			half = 1.0 if side == 1 else -1.0
+			way.append(Vector3(half * EDGE.x, y, from.z))
+			way.append(Vector3(half * (RING.x + lane), y, from.z))
+			way.append(Vector3(half * (RING.x + lane), y, -RING.y - lane))
+		2:
+			way.append(Vector3(from.x, y, EDGE.y))
+			way.append(Vector3(from.x, y, RING.y + lane))
+			way.append(Vector3(half * (RING.x + lane), y, RING.y + lane))
+			way.append(Vector3(half * (RING.x + lane), y, -RING.y - lane))
+	if way.size() > 2:
+		way.append(Vector3(half * (.45 + lane * .6), y, -RING.y - lane))
+	way.append(Vector3(half * (.45 + lane * .6), y, -9.5))
+	return way
+
+
+# --- verloop -----------------------------------------------------------------------------
+
+func _show_time() -> void:
+	var s := ceili(_left)
+	_clock.text = "%d:%02d" % [s / 60, s % 60]
+
+
+func tick(delta: float) -> void:
+	if _held >= 0 and board.accept_input:
+		_follow(delta)
+	for l: Array in _leaving.duplicate():
+		if board.now >= l[2]:
+			_leaving.erase(l)
+			_look = true
+	if _look and board.accept_input:
+		_let_go()
+	for m in _mats:
+		m.carry()
+	for g in _gates:
+		g.tick(delta, board.now)
+	if _started and board.accept_input and done < total:
+		_left = maxf(0.0, _left - delta)
+		_show_time()
+		if _left < 10.0:
+			_clock_pill.set_shader_parameter("tint", Color("4b3a86").lerp(Palette.DANGER, .5 + .5 * sin(board.now * 8.0)))
+		if _left == 0.0:
+			lift()
+			board.lose()
+	if not _hint.is_empty() and board.now > 1.0 and board.accept_input:
+		var i: int = _hint[0]
+		var mid := Vector2(rules.sizes[i] - Vector2i.ONE) / 2.0
+		var from := _world(Vector2(rules.at[i]) + mid)
+		board.point_at(from, _world(Vector2(_hint[1]) + mid) - from)

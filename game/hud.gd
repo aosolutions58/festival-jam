@@ -170,10 +170,12 @@ func _draw_win(on: Control) -> void:
 	_star(on, Vector2.ZERO, 150, Color("ffc21c"))
 
 
-## Verdrietig gezicht, omringd door bezette wachtplekken.
+## Verdrietige wekker: de tijd is om.
 func _draw_lose(on: Control) -> void:
-	for i in 6:
-		_box(on, Rect2(-300 + i * 102, 130, 90, 62), Palette.DANGER, 30)
+	for s: float in [-1.0, 1.0]:
+		on.draw_circle(Vector2(92 * s, -132), 46, Palette.DANGER, true, -1, true)
+		on.draw_line(Vector2(80 * s, 80), Vector2(112 * s, 128), Palette.DANGER, 30, true)
+	on.draw_circle(Vector2(0, -30), 154, Palette.DANGER, true, -1, true)
 	on.draw_circle(Vector2(0, -30), 130, Color("ffc21c"), true, -1, true)
 	for s in [-1, 1]:
 		on.draw_circle(Vector2(44 * s, -55), 15, Palette.INK, true, -1, true)

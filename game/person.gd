@@ -2,25 +2,19 @@ class_name Person
 extends RefCounted
 ## Eén bezoeker: plaats, richting, vering en wat hij aan het doen is.
 
-enum Mode { QUEUE, TRAVEL, STAND }
+enum Mode { STAND, WALK }
 
 const SIZE := 1.16
-const FIELD_SIZE := 0.98      # op het veld, verder weg
 
 var index := 0
 var kind := 0
 var skin := 0                # huid + 8 * haar
 var phase := 0.0
-var mode := Mode.QUEUE
+var mode := Mode.STAND
 
 var pos := Vector3.ZERO
-var vel := Vector3.ZERO
 var yaw := 0.0
 var want_yaw := 0.0
-
-# Plek in de rij, als afstand langs het pad; volgt met een lichte vering.
-var s := 0.0
-var s_vel := 0.0
 
 # Vering voor indrukken/uitrekken: 0 = gewone vorm.
 var squash := 0.0
@@ -31,37 +25,22 @@ var want_size := SIZE
 var walk := 0.0
 var cheer := 0.0
 var want_cheer := 0.0
-var angry := 0.0
 
-# Lopen langs een vloeiende bocht, met een sprong aan het eind.
-var a := Vector3.ZERO
-var b := Vector3.ZERO
-var c := Vector3.ZERO
-var d := Vector3.ZERO
-var t := 0.0
-var duration := 1.0
-var jump := 0.0
-var jump_from := 0.7
-var ease_in := 0.75          # 0 = meteen op snelheid
-var ease_out := 0.75         # 0 = niet afremmen
+# Lopen langs een vloeiend pad, steeds even hard, zodat een groep netjes bij elkaar blijft.
+var way := PackedVector3Array()
+var step := 0
+var along := 0.0             # afgelegd binnen het huidige stukje
+var speed := 0.0
 var on_arrive := Callable()
 
-var spot := Vector3.ZERO     # vaste dansplek op het veld
 
-
-func travel(via1: Vector3, via2: Vector3, to: Vector3, jump_height: float, speed: float, start: float, stop: float, done: Callable) -> void:
-	mode = Mode.TRAVEL
-	a = pos
-	b = via1
-	c = via2
-	d = to
-	t = 0.0
-	jump = jump_height
+func follow(path: PackedVector3Array, done: Callable) -> void:
+	mode = Mode.WALK
+	way = path
+	step = 0
+	along = 0.0
+	speed = 2.0
 	on_arrive = done
-	ease_in = start
-	ease_out = stop
-	var length := (a.distance_to(b) + b.distance_to(c) + c.distance_to(d) + a.distance_to(d)) * 0.5
-	duration = 0.1 + length / speed
 
 
 func bump(strength: float) -> void:
@@ -70,42 +49,39 @@ func bump(strength: float) -> void:
 
 func update(delta: float, now: float) -> void:
 	match mode:
-		Mode.TRAVEL:
-			_travel(delta)
+		Mode.WALK:
+			_walk(delta)
 		Mode.STAND:
 			walk = move_toward(walk, 0.0, delta * 8.0)
 	squash_vel += (-squash * 420.0 - squash_vel * 15.0) * delta
 	squash = clampf(squash + squash_vel * delta, -0.4, 0.4)
 	cheer = lerpf(cheer, want_cheer, 1.0 - exp(-20.0 * delta))
 	yaw = lerp_angle(yaw, want_yaw, 1.0 - exp(-18.0 * delta))
-	angry = move_toward(angry, 0.0, delta)
 	size = lerpf(size, want_size, 1.0 - exp(-7.0 * delta))
 
 
-func _travel(delta: float) -> void:
-	t = minf(t + delta / duration, 1.0)
-	# Hermite: beginsnelheid 1 - ease_in, eindsnelheid 1 - ease_out.
-	var u := t * t * (3.0 - 2.0 * t) + (1.0 - ease_in) * t * (1.0 - t) * (1.0 - t) - (1.0 - ease_out) * t * t * (1.0 - t)
-	var next := a.bezier_interpolate(b, c, d, u)
-	var step := next - pos
-	step.y = 0.0
-	if step.length_squared() > 0.000004:
-		want_yaw = atan2(step.x, step.z)
-	next.y = Art.GROUND_Y
-	walk = move_toward(walk, 1.0, delta * 14.0)
-	if jump > 0.0 and u > jump_from:
-		var j := (u - jump_from) / (1.0 - jump_from)
-		next.y = lerpf(Art.GROUND_Y, d.y, smoothstep(0.0, 0.6, j)) + jump * 4.0 * j * (1.0 - j)
-		walk = move_toward(walk, 0.0, delta * 14.0)
-	pos = next
-	if t >= 1.0:
+func _walk(delta: float) -> void:
+	walk = move_toward(walk, 1.0, delta * 10.0)
+	# Voorbij het veld, buiten beeld, mag het sneller.
+	speed = move_toward(speed, 11.0 if pos.z > -9.0 else 24.0, delta * 40.0)
+	along += speed * delta
+	while step < way.size() - 1:
+		var length := way[step].distance_to(way[step + 1])
+		if along < length:
+			break
+		along -= length
+		step += 1
+	if step >= way.size() - 1:
 		mode = Mode.STAND
-		pos = d
+		pos = way[-1]
 		want_yaw = 0.0
-		if jump > 0.0:
-			bump(-7.5)
-		if on_arrive.is_valid():
-			on_arrive.call()
+		bump(-5.0)
+		on_arrive.call()
+		return
+	var dir := way[step + 1] - way[step]
+	pos = way[step] + dir.normalized() * along
+	if Vector2(dir.x, dir.z).length_squared() > .000001:
+		want_yaw = atan2(dir.x, dir.z)
 
 
 func dance_offset(now: float) -> Vector3:
@@ -116,9 +92,6 @@ func dance_offset(now: float) -> Vector3:
 func transform(now: float) -> Transform3D:
 	var hop := dance_offset(now)
 	var turn := yaw + sin(now * 4.7 + phase) * 0.45 * cheer
-	if angry > 0.0:
-		hop.y += absf(sin(now * 17.0 + phase)) * 0.16 * minf(angry * 3.0, 1.0)
-		hop.x += sin(now * 41.0) * 0.03
 	var run_bob := absf(sin(now * 17.0 + phase)) * 0.07 * walk
 	var stretch := squash + (absf(sin(now * 9.4 + phase * 0.35)) - 0.5) * 0.14 * cheer
 	var basis := Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, 0.16 * walk)

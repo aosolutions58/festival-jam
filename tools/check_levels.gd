@@ -1,53 +1,25 @@
 extends SceneTree
-## Controleert alle levels:  godot --headless --path . -s tools/check_levels.gd
-## Faalt (exitcode 1) als er één niet klopt of niet oplosbaar is.
-
+## Controleert of elk level kloppend en oplosbaar is.
 
 func _init() -> void:
-	var total := LevelData.count_levels()
-	var files := 0
-	for f in DirAccess.get_files_at("res://levels"):
-		if f.ends_with(".json"):
-			files += 1
 	var errors := 0
-	if total == 0 or files != total:
-		printerr("levels zijn niet doorlopend genummerd (%d van %d gevonden)" % [total, files])
-		errors += 1
-	print("level  vakken  mensen  kleuren  winkans willekeurig  zonder vooruitkijken")
-	for id in range(1, total + 1):
-		var msg := _check(id)
-		if msg != "":
-			printerr("FOUT level %d: %s" % [id, msg])
+	var count := Rules.count_levels()
+	for id in range(1, count + 1):
+		var r := Rules.new(Rules.read(id))
+		var all := r.grid()
+		var people := 0
+		for i in r.shapes.size():
+			people += r.shapes[i].size()
+			if not r.fits(i, r.at[i], all) or r.way_out(i, r.at[i], all) >= 0:
+				errors += 1
+				printerr("FOUT level %d: groep %d staat verkeerd" % [id, i])
+		if all.size() != people:
 			errors += 1
-	print("%d levels, %d fouten" % [total, errors])
-	quit(1 if errors > 0 else 0)
-
-
-func _check(id: int) -> String:
-	var level := LevelData.load_level(id)
-	if level == null:
-		return "geen geldige JSON"
-	if level.id != id:
-		return "id komt niet overeen met de bestandsnaam"
-	var problem := level.validate()
-	if problem != "":
-		return problem
-	var solver := Solver.new(level)
-	var root := solver.analyse()
-	if not root.ok:
-		return "niet oplosbaar"
-	# Speel de oplossing na met de echte spelregels.
-	var game := GameState.new(level)
-	for col: int in solver.solution():
-		game.play(col)
-	if not game.is_won():
-		return "oplosser en spelregels zijn het oneens"
-	var zones := 0
-	var kinds := {}
-	for stack: Array in level.columns:
-		zones += stack.size()
-	for k in level.queue:
-		kinds[k] = true
-	print("%5d  %6d  %6d  %7d  %18.1f%%  %s" % [id, zones, level.queue.size(), kinds.size(),
-		root.chance * 100.0, "ja" if solver.simple_wins() else "nee"])
-	return ""
+			printerr("FOUT level %d: groepen over elkaar" % id)
+		var steps := r.solve()
+		errors += int(steps.is_empty())
+		print("level %2d: %2d groepen, %2d mensen, %d poorten, %s, %d keer opzij, %d s" % [id, r.shapes.size(), people, r.gates.size(),
+			"ONOPLOSBAAR" if steps.is_empty() else "%2d keer schuiven" % steps.size(),
+			steps.filter(func(s: Array) -> bool: return s.size() == 3).size(), r.time])
+	print("%d levels, %d fouten" % [count, errors])
+	quit(1 if errors > 0 or count == 0 else 0)

@@ -1,18 +1,15 @@
 extends SceneTree
-## Speelt alle levels met het echte spelbord, zonder beeld, op vaste 60 fps:
+## Speelt alle levels via echte aanrakingen:
 ##   godot --headless --fixed-fps 60 --path . -s tools/playtest.gd
-## Controleert dat de oplossing wint, dat dom spelen netjes verliest, en dat
-## niemand verspringt.
 
-const MAX_SPEED := 38.0  # eenheden per seconde; daarboven oogt het als een sprong
-
-var board: Board
+var board := Board.new()
 var result := -1
-var clock := 0.0
-var last := {}
-var worst := 0.0
-var frames := 0
 var errors := 0
+var clock := 0.0
+var worst := 0.0
+var off_road := 0
+var last := {}
+var rng := RandomNumberGenerator.new()
 
 
 func _init() -> void:
@@ -20,112 +17,116 @@ func _init() -> void:
 
 
 func _run() -> void:
-	board = Board.new()
+	root.size = Vector2i(1080, 2000)
 	root.add_child(board)
 	board.finished.connect(func(won: bool) -> void: result = int(won))
-	var started := Time.get_ticks_msec()
-	print("level  uitkomst   duur(s)  topsnelheid")
-	for id in range(1, LevelData.count_levels() + 1):
-		var solver := Solver.new(LevelData.load_level(id))
-		await _play(id, solver.solution(), true)
-	for id: int in [4, 7, 10]:
-		# Zoek een verliezende reeks: steeds een zet die niet meer op te lossen is.
-		var solver := Solver.new(LevelData.load_level(id))
-		await _play(id, _losing(id, solver), false)
-	await _mash(8)
-	await _no_overtaking()
-	print("rekentijd: %.2f ms per beeld op deze machine (%d beelden)" % [(Time.get_ticks_msec() - started) / float(frames), frames])
-	board.free()
+	rng.seed = 4
+	var count := Rules.count_levels()
+	for id in range(1, count + 1):
+		await _begin(id)
+		while board.puzzle.done < board.puzzle.total and clock < 200.0:
+			var plan := board.puzzle.rules.solve()
+			if plan.is_empty():
+				_fail("level %d zit vast" % id)
+				break
+			await _slide(plan[0][0], plan[0][1])
+			_check_groups()
+		await _end("%d oplossing" % id, true)
+	# Vasthouden tussen twee vakken in, recht voor de poort: ook dan gaan ze vanzelf.
+	await _begin(1)
+	var step := board.puzzle.rules.easy_step()
+	var from := board.puzzle._world(Vector2(board.puzzle.rules.at[step[0]] + board.puzzle.rules.shapes[step[0]][0])) + Vector3(0, .3, 0)
+	board.tap(_screen(from))
+	var side: int = board.puzzle.rules.gates[board.puzzle.rules.way_out(step[0], step[1], board.puzzle.rules.grid())][0]
+	var there := Vector2(step[1] - board.puzzle.rules.at[step[0]]) + Vector2(Rules.DIRS[side]) * .4
+	board.drag(_screen(from + Vector3(there.x, 0, there.y) * Puzzle.C))
+	await _frames(40)
+	if board.puzzle.done != 1:
+		_fail("groep blijft hangen onder de vinger")
+	board.lift()
+	for id: int in [2, count]:             # wild vegen: nooit door elkaar heen, altijd een einde
+		await _begin(id)
+		while result < 0 and clock < 170.0 and board.accept_input:
+			board.tap(_screen(Vector3(rng.randf_range(-4, 4), .4, rng.randf_range(-5, 5))))
+			for n in 5:
+				board.drag(_screen(Vector3(rng.randf_range(-6, 6), .4, rng.randf_range(-8, 8))))
+				await _frames(5)
+			board.lift()
+			_check_groups()
+			await _frames(3)
+		await _end("%d wild" % id, board.puzzle.done == board.puzzle.total)
 	print("speltest klaar, %d fouten" % errors)
 	quit(1 if errors > 0 else 0)
 
 
-func _losing(id: int, solver: Solver) -> Array:
-	var game := GameState.new(LevelData.load_level(id))
-	var out: Array = []
-	while not game.lost and not game.is_won():
-		var pick := -1
-		for c in game.tops.size():
-			if game.can_play(c) and (pick < 0 or not c in solver.good_moves(game)):
-				pick = c
-		out.append(pick)
-		game.play(pick)
-	return out
+func _screen(at: Vector3) -> Vector2:
+	return board.camera.unproject_position(at)
+
+
+func _slide(i: int, to: Vector2i) -> void:
+	var p := board.puzzle
+	var from := p.rules.reach(i)
+	var path: Array = [to]
+	while from[path[0]] != null:
+		path.push_front(from[path[0]])
+	var hold: Vector2i = p.rules.shapes[i][0]
+	board.tap(_screen(p._world(Vector2(path[0] + hold)) + Vector3(0, .3, 0)))
+	if p._held != i:
+		_fail("groep %d niet gepakt" % i)
+	for c: Vector2i in path:
+		board.drag(_screen(p._world(Vector2(c + hold)) + Vector3(0, .3, 0)))
+		await _frames(7)
+	board.lift()
+	await _frames(80)
+
+
+func _check_groups() -> void:
+	var count := 0
+	for i in board.puzzle.total:
+		if board.puzzle.rules.at[i] != null:
+			count += board.puzzle.rules.shapes[i].size()
+	if board.puzzle.rules.grid().size() != count:
+		_fail("groepen staan over elkaar")
 
 
 func _begin(id: int) -> void:
 	result = -1
 	clock = 0.0
 	worst = 0.0
+	off_road = 0
 	last.clear()
-	board.load_level(LevelData.load_level(id))
-
-
-func _play(id: int, moves: Array, expect_win: bool) -> void:
-	_begin(id)
+	board.load_level(id)
 	await _frames(70)
-	for col: int in moves:
-		board.choose(col)
-		await _frames(40)
-	await _until_done()
-	if result != int(expect_win):
-		_fail("level %d: uitkomst %d, verwacht %s" % [id, result, expect_win])
-	if expect_win and board._seated != board.level.queue.size():
-		_fail("level %d: niet iedereen is binnen" % id)
-	_report(id, "gewonnen" if result == 1 else "verloren")
 
 
-## Wild tikken mag nooit iets laten vastlopen.
-func _mash(id: int) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	for n in 6:
-		_begin(id)
-		while result < 0 and clock < 200.0:
-			board.choose(rng.randi_range(0, 2))
-			await _frames(rng.randi_range(1, 9))
-		if result < 0:
-			_fail("wild tikken liep vast")
-	_report(id, "wild 6x")
-
-
-## Rij geel-geel-rood-rood-geel-geel met alleen een gele wagen: er mogen er maar twee mee.
-func _no_overtaking() -> void:
-	result = -1
-	board.load_level(LevelData.from_dict({"id": 99, "spots": 3, "queue": "YYRRYYRR", "columns": [["Y4"], ["R4"]]}))
-	board.choose(0)
-	await _frames(150)
-	if board._seated != 2 or board.crowd.head != 2:
-		_fail("iemand haalt de rij in: %d ingestapt" % board._seated)
-	board.choose(1)
-	await _until_done()
-	if result != 1:
-		_fail("inhaaltest: rij liep niet leeg")
-
-
-func _until_done() -> void:
-	var limit := clock + 30.0
-	while result < 0 and clock < limit:
+func _end(what: String, want: bool) -> void:
+	while result < 0 and clock < 300.0:
 		await _frames(1)
+	print("level %s: %s in %.1f s, topsnelheid %.0f" % [what, ["VAST", "verloren", "gewonnen"][result + 1], clock, worst])
+	if result != int(want):
+		_fail(what)
+	# Een groep volgt de vinger: hooguit 32 vakken per seconde, in twee richtingen.
+	if worst > 65.0:
+		_fail(what + ": iemand verspringt")
+	if off_road > 0:
+		_fail("%s: %d keer iemand naast de weg" % [what, off_road])
+	if result == 1:
+		for p in board.crowd.people:
+			if p.mode != Person.Mode.STAND or p.pos.z > -20.0:
+				_fail("%s: iemand is niet aangekomen" % what)
 
 
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
 		clock += 1.0 / 60.0
-		frames += 1
 		for p in board.crowd.people:
-			if last.has(p.index) and p.s < Crowd.VISIBLE_S:
-				var speed: float = p.pos.distance_to(last[p.index]) * 60.0
-				if speed > worst:
-					worst = speed
+			if last.has(p.index):
+				worst = maxf(worst, p.pos.distance_to(last[p.index]) * 60.0)
 			last[p.index] = p.pos
-
-
-func _report(id: int, what: String) -> void:
-	print("%5d  %-9s  %7.1f  %11.1f" % [id, what, clock, worst])
-	if worst > MAX_SPEED:
-		_fail("level %d: iemand verspringt (%.1f/s)" % [id, worst])
+			var on_field := absf(p.pos.x) < Puzzle.RING.x + .7 and absf(p.pos.z) < Puzzle.RING.y + .7
+			if not on_field and absf(p.pos.x) > 1.3 and p.pos.z > -18.0:
+				off_road += 1
 
 
 func _fail(message: String) -> void:
