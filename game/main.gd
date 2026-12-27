@@ -1,9 +1,9 @@
 extends Node3D
 ## Verloop van het spel: level laden, winnen, verliezen, voortgang bewaren.
 
-const SAVE := "user://progress.cfg"
-
-var _board := Board.new()
+var _save := "user://progress.cfg"
+var _loop := false           # de proef: ...?spel=polonaise
+var _board: Node3D
 var _hud := Hud.new()
 var _level_id := 1
 var _count := 0
@@ -16,7 +16,14 @@ var _tuning_done := false
 
 
 func _ready() -> void:
-	_count = LevelData.count_levels()
+	_loop = OS.get_cmdline_user_args().has("polonaise")
+	if OS.has_feature("web"):
+		_loop = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('spel') || ''")) == "polonaise"
+	# Pas laden wat nodig is: elk spel heeft een eigen grondplaat.
+	_board = load("res://proto/loop_board.gd" if _loop else "res://game/board.gd").new()
+	if _loop:
+		_save = "user://polonaise.cfg"
+	_count = 3 if _loop else LevelData.count_levels()
 	_read_progress()
 	add_child(_board)
 	add_child(_hud)
@@ -41,7 +48,7 @@ func _start(id: int) -> void:
 	_level_id = id
 	_hud.hide_overlay()
 	_hud.set_level(id)
-	_board.load_level(LevelData.load_level(id))
+	_board.load_level(LoopRules.load_level(id) if _loop else LevelData.load_level(id))
 	_write_progress()
 
 
@@ -79,12 +86,13 @@ func _process(delta: float) -> void:
 		_before_lowering = average
 		vp.scaling_3d_scale -= .2
 	else:
-		_before_lowering = 0.0
+		# Goed genoeg: vastzetten. Later omschakelen geeft zelf een hapering.
+		_tuning_done = true
 
 
 func _read_progress() -> void:
 	var f := ConfigFile.new()
-	if f.load(SAVE) != OK:
+	if f.load(_save) != OK:
 		return
 	_level_id = clampi(int(f.get_value("game", "level", 1)), 1, maxi(_count, 1))
 	for id: int in f.get_value("game", "done", []):
@@ -95,4 +103,4 @@ func _write_progress() -> void:
 	var f := ConfigFile.new()
 	f.set_value("game", "level", _level_id)
 	f.set_value("game", "done", _done.keys())
-	f.save(SAVE)
+	f.save(_save)

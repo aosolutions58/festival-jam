@@ -1,0 +1,27 @@
+{
+  "columns": [
+    [
+      "R6",
+      "B6",
+      "B10"
+    ],
+    [
+      "R9",
+      "R8"
+    ],
+    [
+      "R11",
+      "R6"
+    ]
+  ],
+  "id": 1,
+  "picture": [
+    "BRRBBRRB",
+    "RRRRRRRR",
+    "RRRRRRRR",
+    "RRRRRRRR",
+    "BRRRRRRB",
+    "BBRRRRBB",
+    "BBBRRBBB"
+  ]
+}

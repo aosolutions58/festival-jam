@@ -5,6 +5,10 @@ Kies welke kaart op een van de drie poortjes komt: die kleur mag naar binnen, zo
 stippen op staan. Daarna is het poortje weer vrij. Zijn alle poortjes bezet en mag de voorste
 nergens door, dan is het verloren. Wie binnen is danst voor het podium.
 
+Proef: `?spel=polonaise` opent het polonaise-rondje (map `proto/`). Tik op een beer; hij danst een
+rondje om het plaatje en neemt mensen van zijn kleur mee. Levels maken en controleren:
+`godot --headless --path . -s tools/make_polonaise.gd`.
+
 ## Indeling
 
 | Map | Wat |

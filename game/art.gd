@@ -9,9 +9,8 @@ static var _meshes := {}
 
 static func mesh(name: String) -> Mesh:
 	if _meshes.is_empty():
-		for scene: PackedScene in [preload("res://game/art/people.glb"), preload("res://game/art/stages.glb"),
-				preload("res://game/art/decor.glb")]:
-			var root := scene.instantiate()
+		for file: String in ["people", "stages", "decor", "people_low", "loop"]:
+			var root := (load("res://game/art/%s.glb" % file) as PackedScene).instantiate()
 			for node in root.find_children("*", "MeshInstance3D", true, false):
 				_meshes[String(node.name)] = (node as MeshInstance3D).mesh
 			root.free()
