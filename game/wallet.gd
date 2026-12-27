@@ -37,7 +37,7 @@ func lesson(level: int) -> int:
 	return -1
 
 
-## 0 = gewoon, 1 = moeilijk (elk vijfde), 2 = heel moeilijk (elk tiende). De tijd volgt uit tools/make_levels.gd.
+## 0 = gewoon, 1 = moeilijk (elk vijfde), 2 = heel moeilijk (elk tiende). De tijd volgt uit tools/make_levels.cpp.
 static func hard(level: int) -> int:
 	return 0 if level < 10 or level % 5 else 2 if level % 10 == 0 else 1
 

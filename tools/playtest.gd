@@ -28,8 +28,10 @@ func _run() -> void:
 	for id in range(first, count + 1, int(part[1]) if part.size() == 2 else 1):
 		await _begin(id)
 		var waits := 0
+		var plan: Array = []
 		while board.puzzle.done < board.puzzle.total and clock < 200.0:
-			var plan := board.puzzle.rules.solve()
+			if plan.is_empty():
+				plan = board.puzzle.rules.solve()
 			# Een groep die net tevoorschijn komt, is nog niet te pakken: even wachten en opnieuw kijken.
 			if plan.is_empty() or not await _slide(plan[0][0], plan[0][1]):
 				waits += 1
@@ -38,6 +40,7 @@ func _run() -> void:
 					break
 				await _frames(60)
 				continue
+			plan.pop_front()
 			waits = 0
 			_check_groups()
 		await _end("%d oplossing" % id, true)

@@ -199,44 +199,60 @@ func easy_step() -> Array:
 	return []
 
 
-## Oplossing als [[groep, plek], ...]; leeg = niet gevonden. Iemand weghalen kan nooit kwaad, dus dat
-## gaat altijd voor; alleen als dat niet kan, zoeken we welke groep opzij moet ([groep, plek, true]).
-func solve(limit := 300) -> Array:
+## Oplossing als [[groep, plek], ...]; leeg = niet gevonden. Iemand weghalen kan nooit kwaad en schuiven kan
+## altijd terug, dus vastlopen bestaat niet: telkens de kortste manier zoeken om weer iemand weg te krijgen.
+## Wie daarvoor eerst opzij moet, staat erin als [groep, plek, true]. limit = zoveel standen per keer.
+func solve(limit := 60) -> Array:
 	var begin := [at.duplicate(), kinds.duplicate(), under.duplicate()]
-	var open: Array = [[at.duplicate(), kinds.duplicate(), under.duplicate(), []]]
-	var seen := {}
 	var out: Array = []
-	var next_open := 0
-	while next_open < open.size() and seen.size() < limit:
-		var now: Array = open[next_open]
-		next_open += 1
-		at = now[0]
-		kinds = now[1]
-		under = now[2]
-		var steps: Array = now[3]
+	while true:
 		let_go()
-		var step := easy_step()
-		while not step.is_empty():
-			steps.append(step)
-			at[step[0]] = step[1]
-			let_go()
-			step = easy_step()
 		if at.count(null) == at.size():
-			out = steps
 			break
-		var key := str(at, under)
-		if seen.has(key):
+		var step := easy_step()
+		if not step.is_empty():
+			out.append(step)
+			at[step[0]] = step[1]
 			continue
-		seen[key] = true
-		for i in shapes.size():
-			if at[i] == null or locked(i):
-				continue
-			for p: Vector2i in reach(i):
-				if p != at[i]:
-					var next := at.duplicate()
-					next[i] = p
-					open.append([next, kinds.duplicate(), under.duplicate(), steps + [[i, p, true]]])
+		var way := _make_room(limit)
+		if way.is_empty():
+			out = []
+			break
+		for s: Array in way:
+			out.append(s)
+			at[s[0]] = s[1]
 	at = begin[0]
 	kinds = begin[1]
 	under = begin[2]
 	return out
+
+
+## De minste groepen opzij waarna er weer iemand weg kan.
+func _make_room(limit: int) -> Array:
+	var here := at
+	var open: Array = [[at, []]]
+	var seen := {str(at): true}
+	var next := 0
+	while next < open.size() and next < limit:
+		var now: Array = open[next]
+		next += 1
+		for i in shapes.size():
+			at = now[0]
+			if at[i] == null or locked(i):
+				continue
+			for p: Vector2i in reach(i):
+				if p == now[0][i]:
+					continue
+				at = now[0].duplicate()
+				at[i] = p
+				var key := str(at)
+				if seen.has(key):
+					continue
+				seen[key] = true
+				var steps: Array = now[1] + [[i, p, true]]
+				if not easy_step().is_empty():
+					at = here
+					return steps
+				open.append([at, steps])
+	at = here
+	return []
