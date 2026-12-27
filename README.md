@@ -4,7 +4,8 @@ Mobiel puzzelspel in Godot 4.7.2, verticaal. Groepen bezoekers staan op een veld
 aan alle kanten. Schuif een groep recht voor de poort van zijn kleur: is de weg ernaartoe vrij, dan lopen ze
 zelf naar buiten en over de rondweg naar het festival. Is iedereen weg voor de tijd om is, dan schuift het
 beeld naar het podium en is het feest. Vanaf level 11 staan er plantenbakken in de weg, vanaf level 16 zijn er
-groepen op slot tot er genoeg andere groepen weg zijn.
+groepen op slot tot er genoeg andere groepen weg zijn. Vanaf 21: pijlen (schuift maar één kant op), 31: twee groepen
+op elkaar, 41: poorten die later opengaan; daarna door elkaar, tot en met level 100.
 
 Laadscherm: pas `web/shell.src.html` aan en draai `python3 web/make_shell.py <Sora.woff2>` (lettertype van het
 aosolutions-logo, uit npm-pakket @fontsource-variable/sora); dat schrijft `web/shell.html`. Beeld: stap `poster` in

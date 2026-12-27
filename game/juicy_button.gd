@@ -12,6 +12,7 @@ var icon := Icon.NONE
 var text := ""
 var star := false
 var sub := ""               # regel eronder: "x2", een prijs ("60") of "film"
+var flip := false           # pijl de andere kant op
 var off := false             # streep door het icoon
 var _down := 0.0
 var _vel := 0.0
@@ -90,7 +91,7 @@ func _draw() -> void:
 			_poly(Palette.round_rect(.38, .28, .06), mid + Vector2(0, .1) * u, u)
 		Icon.NEXT:
 			var p := Palette.grow(PackedVector2Array([Vector2(-.13, -.19), Vector2(.2, 0), Vector2(-.13, .19)]), .06)
-			_poly(p, mid + Vector2(u * .01, 0), u)
+			_poly(p, mid + Vector2(u * .01, 0), -u if flip else u)
 		Icon.RETRY:
 			draw_arc(mid, u * .22, -PI * .28, PI * 1.35, 32, ink, u * .095, true)
 			var tip := mid + Vector2.from_angle(-PI * .3) * u * .22

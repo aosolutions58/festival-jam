@@ -12,13 +12,15 @@ var _wanted := 0.0
 var _want := 0.0
 var _shade := 0.0
 var _want_shade := 0.0
+var _badge: Badge
+var _bar: MeshInstance3D
 
 
 ## wide: breedte van de opening; tall: laag houden aan de voorkant, dan zie je wie erachter staat.
 func setup(what: int, wide: float, tall: float) -> void:
 	kind = what
 	_paint = Art.toy(Palette.KINDS[kind])
-	_paint.set_shader_parameter("glow", 1.0)
+	_paint.set_shader_parameter("glow", .45)
 	var arch := MeshInstance3D.new()
 	arch.mesh = Art.mesh("gate")
 	arch.material_override = _paint
@@ -35,6 +37,37 @@ func setup(what: int, wide: float, tall: float) -> void:
 	_arrows.mesh = k.build()
 	_arrows.material_override = _paint
 	add_child(_arrows)
+
+
+## Dicht tot er nog `left` groepen weg zijn: gestreepte slagboom met een slot. 0 = open.
+func shut(left: int, wide := 0.0) -> void:
+	if left > 0:
+		if _bar == null:
+			var k := MeshKit.new()
+			for i in 7:
+				k.use(MeshKit.Mat.FIXED, Palette.CREAM if i % 2 else Palette.INK).prism(
+					Palette.round_rect(wide / 7.0 + .02, .3, .02), .2, .03, Transform3D(Basis(), Vector3((i - 3) * wide / 7.0, .5, .62)))
+			_bar = MeshInstance3D.new()
+			_bar.mesh = k.build()
+			_bar.material_override = Art.toy()
+			add_child(_bar)
+			_badge = Badge.new(Vector3.ZERO).as_lock()
+			_badge.basis = Basis(Vector3.UP, -rotation.y) * _badge.basis
+			_badge.position = Basis(Vector3.UP, -rotation.y) * (Basis(Vector3.RIGHT, -deg_to_rad(Board.PITCH)).z * 2.4) + Vector3(0, .5, .75)
+			add_child(_badge)
+			_want_shade = .7
+		_badge.count(left)
+	elif _bar:
+		_badge.vanish()
+		var bar := _bar
+		_bar = null
+		_badge = null
+		_want_shade = 0.0
+		var tw := create_tween()
+		tw.tween_property(bar, "position:y", 1.1, .25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(bar, "scale", Vector3.ONE * .001, .15)
+		tw.tween_callback(bar.queue_free)
+		nudge()
 
 
 ## Komt aan het begin van een level tevoorschijn.
@@ -54,6 +87,10 @@ func nudge() -> void:
 
 ## Welke groep heeft de speler vast? -1 = geen. De juiste poort wenkt, de rest dimt.
 func holding(what: int) -> void:
+	if _bar:
+		if what == kind:
+			_badge.refuse()
+		return
 	_want = 1.0 if what == kind else 0.0
 	_want_shade = .4 if what >= 0 and what != kind else 0.0
 

@@ -8,9 +8,14 @@ const SHAPES := [[[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [0, 1]], [[0
 const PLAN := [[4, 3, 4, 0, 0, 0], [6, 4, 4, 0, 0, 0], [8, 4, 3, 1, 0, 0], [9, 5, 3, 1, 0, 0], [9, 5, 2, 2, 0, 0],
 	[11, 6, 3, 1, 0, 0], [11, 6, 2, 2, 0, 0], [12, 6, 2, 2, 0, 0], [13, 6, 3, 2, 0, 0], [13, 6, 2, 3, 0, 0],
 	[8, 5, 3, 1, 3, 0], [10, 6, 2, 1, 3, 0], [11, 6, 2, 2, 3, 0], [10, 6, 3, 1, 5, 0], [12, 6, 2, 2, 4, 0],
-	[8, 5, 3, 1, 0, 1], [10, 6, 3, 1, 0, 2], [11, 6, 2, 2, 0, 2], [11, 6, 3, 1, 0, 3], [12, 6, 2, 3, 0, 3],
-	[10, 6, 3, 1, 3, 2], [11, 6, 2, 2, 3, 2], [12, 6, 2, 2, 3, 2], [11, 5, 3, 1, 4, 2], [12, 6, 2, 3, 3, 3],
-	[10, 6, 3, 1, 4, 3], [12, 6, 2, 2, 4, 3], [12, 6, 2, 3, 3, 3], [11, 6, 3, 2, 5, 3], [12, 6, 3, 3, 3, 4]]
+	[8, 5, 3, 1, 0, 1], [10, 6, 3, 1, 0, 2], [11, 6, 2, 2, 0, 2], [11, 6, 3, 1, 0, 3], [12, 6, 2, 3, 0, 3]]
+
+# Vanaf 21 volgens een vast ritme: elk tiental begint licht met iets nieuws en eindigt zwaar.
+const GROUPS := [8, 10, 11, 10, 12, 10, 11, 12, 10, 12]
+const ASIDE := [1, 1, 2, 1, 2, 1, 2, 2, 1, 3]
+# per tiental: bakken, op slot, pijlen, dubbele groepen, dichte poorten
+const EXTRA := [[0, 0, 3, 0, 0], [2, 0, 0, 2, 0], [2, 0, 0, 0, 2], [0, 2, 3, 0, 0],
+	[3, 0, 0, 2, 1], [0, 2, 0, 2, 0], [2, 0, 3, 0, 2], [2, 1, 2, 2, 1]]
 
 var rng := RandomNumberGenerator.new()
 
@@ -19,7 +24,14 @@ func _init() -> void:
 	for ask in OS.get_cmdline_user_args():
 		var id := int(ask)
 		rng.seed = 40 + id
-		var data := _make(PLAN[id - 1])
+		var plan := _plan(id)
+		var data := _make(plan)
+		for again in 3:
+			if not data.is_empty():
+				break
+			# Te vol: een groep minder, en één keer opzij is ook goed.
+			plan[0] -= 1
+			data = _make(plan, 1)
 		if data.is_empty():
 			printerr("level %d niet gelukt" % id)
 			quit(1)
@@ -27,6 +39,17 @@ func _init() -> void:
 		FileAccess.open(Rules.path(id), FileAccess.WRITE).store_string(JSON.stringify(data))
 		print("level %d gemaakt" % id)
 	quit()
+
+
+func _plan(id: int) -> Array:
+	if id <= PLAN.size():
+		return PLAN[id - 1] + [0, 0, 0]
+	var p := (id - 1) % 10
+	var x: Array = EXTRA[(id - 21) / 10]
+	# Het eerste level van een tiental laat alleen het nieuwe zien.
+	var first := p == 0
+	return [GROUPS[p] - x[3], 5 if p in [0, 3] else 6, 3, ASIDE[p], 0 if first else x[0], 0 if first and x[2] + x[3] + x[4] > 0 else x[1],
+		x[2] + int(p > 5 and x[2] > 0), x[3] + int(p > 6 and x[3] > 0), mini(x[4], 1) if first else x[4]]
 
 
 func _gates(n: int) -> Array:
@@ -44,10 +67,23 @@ func _gates(n: int) -> Array:
 	return out
 
 
-func _make(plan: Array) -> Dictionary:
+## Hoeveel pijlen echt tellen: zonder pijl had de groep verder gekund.
+func _useful(_data: Dictionary, r: Rules) -> int:
+	var n := 0
+	for i in r.at.size():
+		if r.axes[i] > 0:
+			var tied := r.reach(i).size()
+			var axis := r.axes[i]
+			r.axes[i] = 0
+			n += int(r.reach(i).size() > tied)
+			r.axes[i] = axis
+	return n
+
+
+func _make(plan: Array, least := 2) -> Dictionary:
 	var best := {}
 	var most := -INF
-	var until := Time.get_ticks_msec() + 24000
+	var until := Time.get_ticks_msec() + 10000
 	while Time.get_ticks_msec() < until:
 		var data := {"time": 0, "gates": _gates(plan[1]), "blocks": []}
 		if data.gates.size() < plan[1]:
@@ -78,7 +114,25 @@ func _make(plan: Array) -> Dictionary:
 		for n: int in plan[5]:
 			var b: Array = data.blocks[n * 3 + rng.randi_range(0, 1)]
 			b.append(rng.randi_range(2, 3 + n * 2))
+		# Pijlen en dubbele groepen op groepen zonder slot; dichte poorten als laatste.
+		var free := range(data.blocks.size()).filter(func(i: int) -> bool: return data.blocks[i].size() == 4)
+		if free.size() < plan[6] + plan[7]:
+			continue
+		for n: int in plan[6] + plan[7]:
+			var b: Array = data.blocks[free.pop_at(rng.randi_range(0, free.size() - 1))]
+			if n < plan[6]:
+				b.append_array([0, "-|"[rng.randi_range(0, 1)]])
+				continue
+			# De kleur eronder moet ook door zijn poort passen.
+			var fits: Array = data.gates.filter(func(g: Array) -> bool: return g[2] != b[0] and b[1].all(func(c: Array) -> bool: return c[1 if g[0] % 2 else 0] <= 1))
+			if fits.is_empty():
+				break
+			b.append_array([0, fits[rng.randi_range(0, fits.size() - 1)][2]])
+		for n: int in plan[8]:
+			data.gates[n * 2 + rng.randi_range(0, 1)].append(rng.randi_range(2, 4 + n * 2))
 		var r := Rules.new(data)
+		if r.layers < plan[7]:
+			continue
 		var all := r.grid()
 		var loose := 0
 		for i in r.shapes.size():
@@ -93,9 +147,9 @@ func _make(plan: Array) -> Dictionary:
 			continue
 		var steps := r.solve(40)
 		var aside := steps.filter(func(s: Array) -> bool: return s.size() == 3).size()
-		if steps.is_empty() or aside < mini(plan[3], 2) or aside > plan[3]:
+		if steps.is_empty() or aside < mini(plan[3], least) or aside > plan[3]:
 			continue
-		var worth := steps.size() * 3.0 + aside * 4.0 + taken.size() * .5 - loose
+		var worth := steps.size() * 3.0 + _useful(data, r) * 5.0 + aside * 4.0 + taken.size() * .5 - loose
 		data.time = ceili((20 + 5 * steps.size() + 6 * aside) / 5.0) * 5
 		if worth > most:
 			most = worth

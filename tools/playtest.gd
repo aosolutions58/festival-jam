@@ -27,12 +27,18 @@ func _run() -> void:
 	var first := int(part[0]) if part.size() == 2 else 1
 	for id in range(first, count + 1, int(part[1]) if part.size() == 2 else 1):
 		await _begin(id)
+		var waits := 0
 		while board.puzzle.done < board.puzzle.total and clock < 200.0:
 			var plan := board.puzzle.rules.solve()
-			if plan.is_empty():
-				_fail("level %d zit vast" % id)
-				break
-			await _slide(plan[0][0], plan[0][1])
+			# Een groep die net tevoorschijn komt, is nog niet te pakken: even wachten en opnieuw kijken.
+			if plan.is_empty() or not await _slide(plan[0][0], plan[0][1]):
+				waits += 1
+				if waits > 2:
+					_fail("level %d zit vast" % id)
+					break
+				await _frames(60)
+				continue
+			waits = 0
 			_check_groups()
 		await _end("%d oplossing" % id, true)
 	if first == 1:
@@ -48,7 +54,7 @@ func _run() -> void:
 		if board.puzzle.done != 1:
 			_fail("groep blijft hangen onder de vinger")
 		board.lift()
-	for id: int in [[2], [count], [20]][(first - 1) % 3] if part.size() == 2 else [2, 20, count]:             # wild vegen: nooit door elkaar heen, altijd een einde
+	for id: int in [[2], [count], [20], [35]][(first - 1) % 4] if part.size() == 2 else [2, 20, count]:             # wild vegen: nooit door elkaar heen, altijd een einde
 		await _begin(id)
 		while result < 0 and clock < 170.0 and board.accept_input:
 			board.tap(_screen(Vector3(rng.randf_range(-4, 4), .4, rng.randf_range(-5, 5))))
@@ -67,7 +73,7 @@ func _screen(at: Vector3) -> Vector2:
 	return board.camera.unproject_position(at)
 
 
-func _slide(i: int, to: Vector2i) -> void:
+func _slide(i: int, to: Vector2i) -> bool:
 	var p := board.puzzle
 	var from := p.rules.reach(i)
 	var path: Array = [to]
@@ -76,17 +82,19 @@ func _slide(i: int, to: Vector2i) -> void:
 	var hold: Vector2i = p.rules.shapes[i][0]
 	board.tap(_screen(p._world(Vector2(path[0] + hold)) + Vector3(0, .3, 0)))
 	if p._held != i:
-		_fail("groep %d niet gepakt" % i)
+		board.lift()
+		return false
 	for c: Vector2i in path:
 		board.drag(_screen(p._world(Vector2(c + hold)) + Vector3(0, .3, 0)))
 		await _frames(7)
 	board.lift()
 	await _frames(80)
+	return true
 
 
 func _check_groups() -> void:
 	var count := board.puzzle.rules.walls.size()
-	for i in board.puzzle.total:
+	for i in board.puzzle.rules.at.size():
 		if board.puzzle.rules.at[i] != null:
 			count += board.puzzle.rules.shapes[i].size()
 	if board.puzzle.rules.grid().size() != count:

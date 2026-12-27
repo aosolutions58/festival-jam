@@ -27,6 +27,7 @@ var _left := 0.0
 var _started := false
 var _hint: Array = []
 var aiming := -1                         # hulpje dat wacht tot je een groep aantikt
+var _no_until := 0.0
 var frozen := 0.0                        # zo lang staat de klok nog stil
 var _clock := Label3D.new()
 var _clock_pill := Art.toy(Color("4b3a86"))
@@ -34,7 +35,7 @@ var _clock_pill := Art.toy(Color("4b3a86"))
 
 func start(d: Dictionary, with_hint: bool) -> void:
 	rules = Rules.new(d)
-	total = rules.shapes.size()
+	total = rules.total()
 	_left = rules.time
 	_build_floor()
 	for g in rules.gates.size():
@@ -48,10 +49,10 @@ func start(d: Dictionary, with_hint: bool) -> void:
 		gate.appear(.15 + .11 * g)
 		board.after(.2 + .11 * g, Sound.play.bind("pop", 1.0 + .1 * g))
 		_gates.append(gate)
-	for i in total:
+	for i in rules.at.size():
 		var m := PeopleMat.new()
 		add_child(m)
-		m.setup(board, rules.kinds[i], rules.shapes[i].map(func(c: Vector2i) -> Vector3: return Vector3(c.x, 0, c.y) * C), C, 1.0, _world(Vector2(rules.at[i])))
+		m.setup(board, rules.kinds[i], rules.shapes[i].map(func(c: Vector2i) -> Vector3: return Vector3(c.x, 0, c.y) * C), C, 1.0, _world(Vector2(rules.at[i])), rules.axes[i], rules.under[i])
 		_mats.append(m)
 	_locks()
 	var pill := MeshInstance3D.new()
@@ -73,8 +74,14 @@ func start(d: Dictionary, with_hint: bool) -> void:
 ## Sloten bijwerken; geeft terug of er een openging.
 func _locks() -> bool:
 	var opened := false
-	var gone := rules.at.count(null)
-	for i in total:
+	var gone := rules.gone()
+	for g in _gates.size():
+		if rules.gate_waits[g] > 0:
+			_gates[g].shut(maxi(0, rules.gate_waits[g] - gone), 2 * C)
+			if rules.gate_waits[g] <= gone:
+				rules.gate_waits[g] = 0
+				opened = true
+	for i in rules.at.size():
 		if rules.waits[i] > 0 and rules.at[i] != null:
 			var mid := Vector2(rules.sizes[i] - Vector2i.ONE) / 2.0 * C
 			_mats[i].lock(maxi(0, rules.waits[i] - gone), Vector3(mid.x, 0, mid.y))
@@ -85,11 +92,11 @@ func _locks() -> bool:
 
 
 func _build_floor() -> void:
-	var k := MeshKit.new().use(MeshKit.Mat.FIXED, Color("8f82c9"))
+	var k := MeshKit.new().use(MeshKit.Mat.FIXED, Color("b3a9de"))
 	k.prism(Palette.round_rect(EDGE.x * 2 + .3, EDGE.y * 2 + .3, .1), .08, .01, MeshKit.flat())
 	for x in Rules.W:
 		for y in Rules.H:
-			k.use(MeshKit.Mat.FIXED, Color("b9b0e0") if (x + y) % 2 else Color("c6bfe8")).prism(
+			k.use(MeshKit.Mat.FIXED, Color("bdb7e2") if (x + y) % 2 else Color("c5c0e7")).prism(
 				Palette.round_rect(C - .07, C - .07, .18), .02, .008, MeshKit.flat(_world(Vector2(x, y)) - Vector3(0, .02, 0)))
 	for w: Vector2i in rules.walls:
 		var box := MeshInstance3D.new()
@@ -98,7 +105,7 @@ func _build_floor() -> void:
 		box.position = _world(Vector2(w))
 		add_child(box)
 	# Muur rondom, met openingen bij de poorten.
-	k.use(MeshKit.Mat.FIXED, Color("7a63c8"))
+	k.use(MeshKit.Mat.FIXED, Color("9a8ad9"))
 	for side in 4:
 		var long := side % 2 == 0
 		var cells := Rules.W if long else Rules.H
@@ -149,7 +156,9 @@ func press(screen: Vector2) -> void:
 	for y: float in [.4, 1.1]:
 		var at := _cell_at(screen, y)
 		var who: int = rules.grid().get(Vector2i(at.round()), -1)
-		if who >= 0 and who < total:
+		if who >= 0 and who < rules.at.size():
+			if board.now < _mats[who].ready_at:
+				return
 			if aiming >= 0:
 				_help(who)
 				return
@@ -220,6 +229,13 @@ func _follow(delta: float) -> void:
 		for axis: int in ([0, 1] if absf(step.x) > absf(step.y) else [1, 0]):
 			if absf(step[axis]) < .0005:
 				continue
+			if rules.axes[_held] > 0 and axis != rules.axes[_held] - 1:
+				# Alleen langs de pijl; trek je er dwars op, dan schudt hij nee.
+				if absf(_want[axis] - _spot[axis]) > .7 and board.now > _no_until:
+					_no_until = board.now + .9
+					_mats[_held].refuse()
+					Sound.play("locked")
+				continue
 			var next := _spot
 			next[axis] += step[axis]
 			if _clear(next, taken):
@@ -227,6 +243,8 @@ func _follow(delta: float) -> void:
 				continue
 			# Net naast een gang: help hem erin.
 			var other := 1 - axis
+			if rules.axes[_held] > 0:
+				continue
 			next[other] = roundf(next[other])
 			if absf(next[other] - _spot[other]) < .42 and _clear(next, taken):
 				_spot[other] = move_toward(_spot[other], next[other], .08)
@@ -265,8 +283,8 @@ func _let_go() -> void:
 			for x: float in [floorf(_spot.x + .06), ceilf(_spot.x - .06)]:
 				for y: float in [floorf(_spot.y + .06), ceilf(_spot.y - .06)]:
 					taken[c + Vector2i(Vector2(x, y))] = _held
-	for i in total:
-		if i == _held or rules.at[i] == null or rules.locked(i):
+	for i in rules.at.size():
+		if i == _held or board.now < _mats[i].ready_at or rules.at[i] == null or rules.locked(i):
 			continue
 		var g := rules.way_out(i, rules.at[i], taken)
 		if g < 0:
@@ -291,7 +309,8 @@ func _go(i: int, g: int, cells: Dictionary) -> void:
 	order.sort_custom(func(a: int, b: int) -> bool: return ahead.call(a) > ahead.call(b) + .01)
 	var first: float = ahead.call(order[0])
 	var far := 0.0
-	rules.at[i] = null
+	var here := Vector2i(rules.at[i])
+	rules.take(i)
 	for n: int in order:
 		var p := m.people[n]
 		var gap: float = first - ahead.call(n)
@@ -306,13 +325,18 @@ func _go(i: int, g: int, cells: Dictionary) -> void:
 	board.after(passes, func() -> void:
 		_gates[g].nudge()
 		board.confetti.burst(_gate_pos(g) + Vector3(0, 1.3, 0)))
-	_gone(i)
+	_gone(i, here)
 
 
 ## Voor elke groep die weg is, lopend of opgetild.
-func _gone(i: int) -> void:
+func _gone(i: int, here: Vector2i) -> void:
 	_hint = []
-	_mats[i].leave()
+	if rules.at[i] == null:
+		_mats[i].leave()
+	else:
+		_mats[i].peel(_world(Vector2(here)), rules.kinds[i])
+		_look = true
+		board.after(.8, func() -> void: _look = true)
 	# Elke volgende groep klinkt een toon hoger.
 	Sound.play("go", pow(2.0, [0, 2, 4, 7, 9][done % 5] / 12.0) * (.75 if done % 10 < 5 else 1.0))
 	Sound.play("steps", 1.0 + .08 * (done % 3))
@@ -356,7 +380,7 @@ func _help(who: int) -> void:
 	board.arrow.hide()
 	var all: Array = [who]
 	if kind == Wallet.ARTIST:
-		all = range(total).filter(func(i: int) -> bool: return rules.at[i] != null and rules.kinds[i] == rules.kinds[who])
+		all = range(rules.at.size()).filter(func(i: int) -> bool: return rules.at[i] != null and rules.kinds[i] == rules.kinds[who])
 	board.helped.emit(kind)
 	for n in all.size():
 		_surf(all[n], .12 * n)
@@ -372,7 +396,8 @@ func _surf(i: int, wait: float) -> void:
 		if rules.gates[k][2] == rules.kinds[i] and (g < 0 or mid.distance_to(_gate_pos(k)) < mid.distance_to(_gate_pos(g))):
 			g = k
 	var side: int = rules.gates[g][0]
-	rules.at[i] = null
+	var here := Vector2i(rules.at[i])
+	rules.take(i)
 	rules.waits[i] = 0
 	m.lock(0)
 	for n in m.people.size():
@@ -388,7 +413,7 @@ func _surf(i: int, wait: float) -> void:
 	board.after(wait + .75, func() -> void:
 		_gates[g].nudge()
 		board.confetti.burst(_gate_pos(g) + Vector3(0, 2.0, 0)))
-	_gone(i)
+	_gone(i, here)
 
 
 ## Toegift nadat de tijd om was.
@@ -446,14 +471,14 @@ func tick(delta: float) -> void:
 			_look = true
 	if _look and board.accept_input:
 		_let_go()
-	for i in total:
+	for i in _mats.size():
 		if rules.at[i] != null and i != _held:
 			_mats[i].float_up(1.0 if aiming >= 0 else 0.0, delta, board.now + i * .4)
 		_mats[i].carry()
 	if aiming >= 0:
 		board.stay_busy(.1)
 		if board.teaching:
-			for i in total:
+			for i in _mats.size():
 				if rules.at[i] != null:
 					board.point_at(_world(Vector2(rules.at[i]) + Vector2(rules.sizes[i] - Vector2i.ONE) / 2.0))
 					break

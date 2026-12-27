@@ -119,7 +119,7 @@ func _run() -> void:
 	# Eén groep
 	await level(16)
 	check(m._teach == -1, "alles uitgelegd")
-	var locked := range(b.puzzle.total).filter(func(i: int) -> bool: return b.puzzle.rules.locked(i))
+	var locked := range(b.puzzle.rules.at.size()).filter(func(i: int) -> bool: return b.puzzle.rules.locked(i))
 	var before := b.puzzle.done
 	await button(hud._boosts[Wallet.SURF])
 	check(b.puzzle.aiming == Wallet.SURF, "wacht op een keuze")
@@ -135,13 +135,13 @@ func _run() -> void:
 	await wait(60)
 
 	# Hele kleur
-	var i: int = range(b.puzzle.total).filter(func(n: int) -> bool: return b.puzzle.rules.at[n] != null)[0]
+	var i: int = range(b.puzzle.rules.at.size()).filter(func(n: int) -> bool: return b.puzzle.rules.at[n] != null)[0]
 	var kind := b.puzzle.rules.kinds[i]
 	await button(hud._boosts[Wallet.ARTIST])
 	await group(i)
 	await wait(30)
 	await shot("7_kleur")
-	check(not range(b.puzzle.total).any(func(n: int) -> bool: return b.puzzle.rules.at[n] != null and b.puzzle.rules.kinds[n] == kind), "de hele kleur is weg")
+	check(not range(b.puzzle.rules.at.size()).any(func(n: int) -> bool: return b.puzzle.rules.at[n] != null and b.puzzle.rules.kinds[n] == kind), "de hele kleur is weg")
 	check(w.stock[Wallet.ARTIST] == 0, "kost één stuk")
 
 	# Betalen met munten, en als die op zijn een filmpje
@@ -191,7 +191,7 @@ func _run() -> void:
 	w.coins = 5000
 	while b.puzzle.done < b.puzzle.total:
 		await button(hud._boosts[Wallet.ARTIST])
-		await group(range(b.puzzle.total).filter(func(n: int) -> bool: return b.puzzle.rules.at[n] != null)[0])
+		await group(range(b.puzzle.rules.at.size()).filter(func(n: int) -> bool: return b.puzzle.rules.at[n] != null)[0])
 		await wait(40)
 	var coins := w.coins
 	await wait(300)
@@ -201,7 +201,57 @@ func _run() -> void:
 	await level(8)
 	check(m._done.has(8) and Wallet.reward(8, false) == 5, "nog eens spelen: 5 munten")
 
+	# Pijl: dwars trekken doet niets
+	await level(21)
+	check(hud._tip != "", "uitleg bij het eerste level met pijlen")
+	var r := b.puzzle.rules
+	var tied: int = range(r.at.size()).filter(func(n: int) -> bool: return r.axes[n] > 0)[0]
+	var was: Vector2i = r.at[tied]
+	b.puzzle._held = tied
+	b.puzzle._spot = Vector2(was)
+	b.puzzle._want = Vector2(was) + (Vector2(0, 3) if r.axes[tied] == 1 else Vector2(3, 0))
+	await wait(30)
+	check(b.puzzle._spot == Vector2(was), "groep met pijl schuift niet dwars")
+	b.lift()
+
+	# Dubbele groep: optillen haalt alleen de bovenste weg
+	await level(31)
+	r = b.puzzle.rules
+	var double: int = range(r.at.size()).filter(func(n: int) -> bool: return r.under[n] >= 0)[0]
+	var next_kind := r.under[double]
+	w.stock[Wallet.SURF] = 1
+	await button(hud._boosts[Wallet.SURF])
+	await group(double)
+	await wait(20)
+	await shot("c_dubbel")
+	await wait(60)
+	check(r.at[double] != null and r.kinds[double] == next_kind and b.puzzle._mats[double].people.size() == r.shapes[double].size(), "de onderste groep staat er")
+	check(b.puzzle.done == 1 and hud._tip == "", "telt als één groep, uitleg is weg")
+
+	# Dichte poort
+	await level(41)
+	r = b.puzzle.rules
+	var shut := range(r.gates.size()).filter(func(n: int) -> bool: return r.closed(n))
+	check(not shut.is_empty() and b.puzzle._gates[shut[0]]._bar != null, "poort begint dicht")
+	w.coins = 1000
+	while r.gone() < r.gate_waits.max():
+		await button(hud._boosts[Wallet.SURF])
+		await group(range(r.at.size()).filter(func(n: int) -> bool: return r.at[n] != null)[0])
+		await wait(60)
+	check(not r.closed(shut[0]) and b.puzzle._gates[shut[0]]._bar == null, "en gaat open")
+
+	# Bladeren door de levels
+	hud.show_picker(m._count, 41, m._done)
+	await wait(30)
+	await shot("d_bladeren")
+	check(hud._page == 1, "opent op de goede bladzijde")
+	await button(in_panel()[-1])
+	check(hud._page == 2, "bladert verder")
+	hud.hide_overlay()
+	await wait(20)
+
 	# Bewaren
+	m._write_progress()
 	var again: Variant = load("res://game/main.gd").new()
 	again._save = m._save
 	again._count = m._count

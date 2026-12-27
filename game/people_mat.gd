@@ -8,14 +8,20 @@ var _offsets: Array[Vector3] = []
 var _paint: ShaderMaterial
 var _tween: Tween
 var _last := Vector3.ZERO
-var _badge: Node3D
+var _badge: Badge
+var _mark: Badge             # pijl of kleur
+var _board: Board
+var _top: MeshInstance3D
+var _below: ShaderMaterial   # mat eronder, als er nog een groep onder staat
+var ready_at := 0.0          # pas pakken als de nieuwe groep er staat
+const RAISE := .3
 var _up := 0.0               # wacht tot je kiest: zweeft een beetje
-var _number: Label3D
 
 
 ## cells: middelpunten van de vakken ten opzichte van de mat; side: maat van een vak.
-func setup(board: Board, what: int, cells: Array, side: float, size: float, at: Vector3) -> void:
+func setup(board: Board, what: int, cells: Array, side: float, size: float, at: Vector3, axis := 0, under := -1) -> void:
 	kind = what
+	_board = board
 	position = at
 	_last = at
 	_paint = Art.toy(Palette.KINDS[kind])
@@ -28,12 +34,35 @@ func setup(board: Board, what: int, cells: Array, side: float, size: float, at: 
 	# Vergroot afronden: op ware grootte maakt Godot er schuine hoeken van.
 	var big := Transform2D().scaled(Vector2.ONE * 60.0)
 	shape = big.affine_inverse() * Palette.grow(Geometry2D.offset_polygon(big * shape, -(round_by + .07) * 60.0)[0], round_by * 60.0)
-	var body := MeshInstance3D.new()
-	body.mesh = MeshKit.new().use(MeshKit.Mat.TINT).prism(shape, .3, .07, MeshKit.flat()).build()
-	body.material_override = _paint
-	add_child(body)
+	_top = MeshInstance3D.new()
+	_top.mesh = MeshKit.new().use(MeshKit.Mat.TINT).prism(shape, .3, .07, MeshKit.flat()).build()
+	_top.material_override = _paint
+	add_child(_top)
+	var up := 0.0
+	if under >= 0:
+		up = RAISE
+		_below = Art.toy(Palette.KINDS[under])
+		var low := MeshInstance3D.new()
+		low.mesh = _top.mesh
+		low.material_override = _below
+		add_child(low)
+		_top.position.y = up
+		_top.scale = Vector3(.94, 1, .94)
+	# Teken onderaan de voorste rij, zodat je de gezichten blijft zien.
+	var front: Vector3 = cells[0]
+	for c: Vector3 in cells:
+		if c.z > front.z + .1:
+			front = c
+	var row := cells.filter(func(c: Vector3) -> bool: return absf(c.z - front.z) < .1)
+	var middle := Vector3((row[0].x + row[-1].x) / 2, up + .2, front.z + side * .3)
+	if axis > 0:
+		_mark = Badge.new(middle).as_arrow(axis)
+	elif under >= 0:
+		_mark = Badge.new(middle).as_colour(under)
+	if _mark:
+		add_child(_mark)
 	for i in cells.size():
-		_offsets.append(cells[i] + Vector3(0, .31, .04))
+		_offsets.append(cells[i] + Vector3(0, .31 + up, .04))
 		people.append(board.add_person(kind, at + _offsets.back(), size))
 
 
@@ -46,38 +75,13 @@ func lock(left: int, middle := Vector3.ZERO) -> void:
 	if _badge == null:
 		if left <= 0:
 			return
-		_badge = Node3D.new()
-		_badge.basis = Basis(Vector3.RIGHT, -deg_to_rad(Board.PITCH))
-		_badge.position = middle + Vector3(0, .75, .35) + _badge.basis.z * 2.0
+		_badge = Badge.new(middle + Vector3(0, .75, .35)).as_lock()
 		add_child(_badge)
-		var plate := MeshInstance3D.new()
-		plate.mesh = MeshKit.new().use(MeshKit.Mat.FIXED, Palette.INK).prism(Palette.round_rect(1.62, .98, .48), .1, .04) \
-			.use(MeshKit.Mat.FIXED, Palette.CREAM).prism(Palette.round_rect(1.46, .82, .4), .15, .04).build()
-		plate.material_override = Art.toy()
-		_badge.add_child(plate)
-		var padlock := MeshInstance3D.new()
-		padlock.mesh = Art.mesh("padlock")
-		padlock.material_override = Art.toy()
-		padlock.position = Vector3(-.32, -.12, .22)
-		padlock.scale = Vector3.ONE * .95
-		_badge.add_child(padlock)
-		_number = Label3D.new()
-		_number.font = preload("res://game/baloo2.ttf")
-		_number.font_size = 96
-		_number.pixel_size = .0085
-		_number.outline_size = 14
-		_number.modulate = Palette.INK
-		_number.outline_modulate = Palette.INK
-		_number.position = Vector3(.3, -.02, .24)
-		_badge.add_child(_number)
 		_paint.set_shader_parameter("shade", .4)
 		for p in people:
 			p.dim = .4
 	if left > 0:
-		if _number.text != str(left):
-			_number.text = str(left)
-			_badge.scale = Vector3.ONE * 1.35
-			create_tween().tween_property(_badge, "scale", Vector3.ONE, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_badge.count(left)
 		return
 	var badge := _badge
 	_badge = null
@@ -86,17 +90,14 @@ func lock(left: int, middle := Vector3.ZERO) -> void:
 	for p in people:
 		p.dim = 0.0
 		p.bump(6.0)
-	var tw := create_tween()
-	tw.tween_property(badge, "scale", Vector3.ONE * 1.4, .1)
-	tw.tween_property(badge, "scale", Vector3.ONE * .001, .16)
-	tw.tween_callback(badge.queue_free)
+	badge.vanish()
 
 
-## Nog op slot: nee schudden.
+## Kan niet: op slot, of de verkeerde kant op.
 func refuse() -> void:
-	var tw := create_tween()
-	for x: float in [.14, -.12, .08, -.05, 0.0]:
-		tw.tween_property(_badge, "rotation:z", x * 1.6, .05)
+	var b := _badge if _badge else _mark
+	if b:
+		b.refuse()
 
 
 func float_up(want: float, delta: float, now: float) -> void:
@@ -130,3 +131,31 @@ func leave() -> void:
 	tw.tween_property(self, "scale", Vector3(1.0, .05, 1.0), .16).set_ease(Tween.EASE_IN)
 	tw.tween_property(self, "scale", Vector3.ONE * .001, .12)
 	tw.tween_callback(hide)
+
+
+## De bovenste groep loopt weg; de groep eronder komt tevoorschijn op vak `to`.
+func peel(to: Vector3, next_kind: int) -> void:
+	people = []
+	ready_at = _board.now + .75
+	kind = next_kind
+	_paint = _below
+	_mark.vanish()
+	_mark = null
+	var top := _top
+	var tw := create_tween()
+	tw.tween_property(top, "scale", Vector3(.94, .05, .94), .16).set_ease(Tween.EASE_IN)
+	tw.tween_property(top, "scale", Vector3.ONE * .001, .1)
+	tw.tween_callback(top.queue_free)
+	var here := fresh().set_parallel()
+	here.tween_property(self, "position", to, .14)
+	here.tween_property(self, "scale", Vector3.ONE, .2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_board.after(.4, func() -> void:
+		if not is_inside_tree():
+			return
+		Sound.play("pop", 1.2)
+		flash()
+		for i in _offsets.size():
+			_offsets[i].y -= RAISE
+			var p := _board.add_person(kind, position + _offsets[i], Person.SIZE)
+			p.bump(5.0)
+			people.append(p))

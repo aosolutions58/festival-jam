@@ -5,3 +5,7 @@ HELP_2,Sends a whole colour out,Laat een hele kleur naar buiten,Holt eine ganze 
 PICK_1,Tap a group,Tik op een groep,Tippe auf eine Gruppe,Bir gruba dokun
 PICK_2,Tap a colour,Tik op een kleur,Tippe auf eine Farbe,Bir renge dokun
 FREE,FREE,GRATIS,GRATIS,BEDAVA
+TIP_16,Opens once enough groups have left,Gaat open als er genoeg groepen weg zijn,"Öffnet sich, wenn genug Gruppen weg sind",Yeterince grup çıkınca açılır
+TIP_21,Only slides the way the arrow points,Schuift alleen in de richting van de pijl,Rutscht nur in Pfeilrichtung,Yalnızca ok yönünde kayar
+TIP_31,Two groups in one: the top one goes first,Twee groepen op elkaar: eerst de bovenste,Zwei Gruppen in einer: erst die obere,Üst üste iki grup: önce üstteki
+TIP_41,This gate opens later,Deze poort gaat later open,Dieses Tor öffnet sich später,Bu kapı sonra açılır

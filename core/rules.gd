@@ -16,6 +16,10 @@ var at: Array = []                       # plek per groep, null = weg
 var gates: Array = []                    # [zijde, eerste vak, kleur]
 var walls: Array = []                    # vakken met een plantenbak
 var waits: Array[int] = []               # groep zit op slot tot er zoveel groepen weg zijn
+var axes: Array[int] = []                # 1 = schuift alleen opzij, 2 = alleen op en neer
+var under: Array[int] = []               # kleur van de groep die hieronder nog staat, of -1
+var gate_waits: Array[int] = []          # poort blijft dicht tot er zoveel groepen weg zijn
+var layers := 0                          # zoveel groepen stonden er bij het begin onder een andere
 var time := 90.0
 
 
@@ -45,14 +49,42 @@ func _init(d: Dictionary) -> void:
 			size = size.max(c + Vector2i.ONE)
 		sizes.append(size)
 		waits.append(int(b[4]) if b.size() > 4 else 0)
+		var extra: String = b[5] if b.size() > 5 else ""
+		axes.append("-|".find(extra) + 1 if extra != "" else 0)
+		under.append(LETTERS.find(extra) if extra != "" else -1)
+		layers += int(under.back() >= 0)
 	for w: Array in d.get("walls", []):
 		walls.append(Vector2i(int(w[0]), int(w[1])))
 	for g: Array in d.gates:
 		gates.append([int(g[0]), int(g[1]), LETTERS.find(g[2])])
+		gate_waits.append(int(g[3]) if g.size() > 3 else 0)
 
 
 func locked(i: int) -> bool:
-	return waits[i] > at.count(null)
+	return waits[i] > gone()
+
+
+func closed(g: int) -> bool:
+	return gate_waits[g] > gone()
+
+
+## Zoveel groepen zijn er weg.
+func gone() -> int:
+	return at.count(null) + layers - (under.size() - under.count(-1))
+
+
+## Alle groepen, ook die er nog onder staan.
+func total() -> int:
+	return at.size() + layers
+
+
+## De groep gaat weg. Stond er een onder, dan komt die tevoorschijn op dezelfde plek.
+func take(i: int) -> void:
+	if under[i] >= 0:
+		kinds[i] = under[i]
+		under[i] = -1
+	else:
+		at[i] = null
 
 
 ## Bezette vakken: vak -> groep, of WALL.
@@ -89,7 +121,7 @@ func lane(i: int, where: Vector2i, side: int) -> Dictionary:
 ## De poort waar de groep vanaf deze plek recht doorheen kan, of -1.
 func way_out(i: int, where: Vector2i, taken: Dictionary) -> int:
 	for g in gates.size():
-		if gates[g][2] != kinds[i]:
+		if gates[g][2] != kinds[i] or closed(g):
 			continue
 		var side: int = gates[g][0]
 		var from := where.x if side % 2 == 0 else where.y
@@ -111,6 +143,8 @@ func reach(i: int) -> Dictionary:
 		var p: Vector2i = open[next]
 		next += 1
 		for d in DIRS:
+			if axes[i] > 0 and d[2 - axes[i]] != 0:
+				continue
 			if not from.has(p + d) and fits(i, p + d, taken):
 				from[p + d] = p
 				open.append(p + d)
@@ -125,7 +159,7 @@ func let_go() -> void:
 		var taken := grid()
 		for i in shapes.size():
 			if at[i] != null and not locked(i) and way_out(i, at[i], taken) >= 0:
-				at[i] = null
+				take(i)
 				again = true
 				break
 
@@ -145,8 +179,8 @@ func easy_step() -> Array:
 ## Oplossing als [[groep, plek], ...]; leeg = niet gevonden. Iemand weghalen kan nooit kwaad, dus dat
 ## gaat altijd voor; alleen als dat niet kan, zoeken we welke groep opzij moet ([groep, plek, true]).
 func solve(limit := 300) -> Array:
-	var begin := at.duplicate()
-	var open: Array = [[at.duplicate(), []]]
+	var begin := [at.duplicate(), kinds.duplicate(), under.duplicate()]
+	var open: Array = [[at.duplicate(), kinds.duplicate(), under.duplicate(), []]]
 	var seen := {}
 	var out: Array = []
 	var next_open := 0
@@ -154,29 +188,32 @@ func solve(limit := 300) -> Array:
 		var now: Array = open[next_open]
 		next_open += 1
 		at = now[0]
-		var steps: Array = now[1]
+		kinds = now[1]
+		under = now[2]
+		var steps: Array = now[3]
 		let_go()
 		var step := easy_step()
 		while not step.is_empty():
 			steps.append(step)
-			at[step[0]] = null
+			at[step[0]] = step[1]
 			let_go()
 			step = easy_step()
 		if at.count(null) == at.size():
 			out = steps
 			break
-		var key := str(at)
+		var key := str(at, under)
 		if seen.has(key):
 			continue
 		seen[key] = true
-		var here := at
 		for i in shapes.size():
-			if here[i] == null or locked(i):
+			if at[i] == null or locked(i):
 				continue
 			for p: Vector2i in reach(i):
-				if p != here[i]:
-					var next := here.duplicate()
+				if p != at[i]:
+					var next := at.duplicate()
 					next[i] = p
-					open.append([next, steps + [[i, p, true]]])
-	at = begin
+					open.append([next, kinds.duplicate(), under.duplicate(), steps + [[i, p, true]]])
+	at = begin[0]
+	kinds = begin[1]
+	under = begin[2]
 	return out

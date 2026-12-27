@@ -13,7 +13,7 @@ os.makedirs(OUT, exist_ok=True)
 FIXED, TINT, SKIN, LAMP, PALE, HAIR, DEEP, DOT, BAR = range(9)
 INK, CREAM, WHITE = "33264d", "fff3dc", "ffffff"
 GOLD, WOOD, LEAF = "ffc94a", "c98a55", "5fbf6a"
-KINDS = ["ee3b3b", "2478f0", "ffc21c", "12a06e", "8d4be6", "ff86c3"]
+KINDS = ["ee3b3b", "1e9bf5", "ffc21c", "12a06e", "8a35d6", "ff86c3"]
 rnd = random.Random(4)
 DETAIL = 1.0      # minder dan 1 = minder driehoeken
 
@@ -458,7 +458,7 @@ def lumpy(k, at, r, color, seed, sides=14, rings=8):
 
 
 def tree(k, x, z, s, seed):
-    c = ["58b867", "6cc76d", "49a865"]
+    c = ["6fc48b", "82d09a", "62b881"]
     k.capsule((x, 0, z), (x, .9 * s, z), .15 * s, .11 * s, sides=8, cuts=1, color="a5714a")
     lumpy(k, (x, 1.45 * s, z), (.85 * s, .8 * s, .85 * s), c[seed % 3], seed)
     lumpy(k, (x + .38 * s, 1.95 * s, z + .1 * s), (.6 * s, .55 * s, .6 * s), c[(seed + 1) % 3], seed + 5)
@@ -466,12 +466,8 @@ def tree(k, x, z, s, seed):
 
 
 def bush(k, x, z, s, seed):
-    lumpy(k, (x, .3 * s, z), (.62 * s, .46 * s, .5 * s), "58b867", seed, 10, 6)
-    lumpy(k, (x + .45 * s, .22 * s, z + .1), (.42 * s, .34 * s, .38 * s), "74cf73", seed + 3, 10, 6)
-    for i in range(5):
-        a = rnd.random() * math.tau
-        k.ball((x + math.cos(a) * .42 * s, .5 * s + .1 * rnd.random(), z + .2 + math.sin(a) * .22 * s), .07 * s, 6, 4,
-               color=["ff9ec7", "ffe27a", "ffffff"][i % 3])
+    lumpy(k, (x, .3 * s, z), (.62 * s, .46 * s, .5 * s), "6fc48b", seed, 10, 6)
+    lumpy(k, (x + .45 * s, .22 * s, z + .1), (.42 * s, .34 * s, .38 * s), "86d49f", seed + 3, 10, 6)
 
 
 def tent(k, x, z, s, a, b):
@@ -833,10 +829,10 @@ def node_ground():
     n1.inputs["Scale"].default_value = .55
     n1.inputs["Detail"].default_value = 1
     r = nt.nodes.new("ShaderNodeValToRGB")
-    r.color_ramp.elements[0].position = .42
-    r.color_ramp.elements[1].position = .56
-    r.color_ramp.elements[0].color = (*lin("74cf78"), 1)
-    r.color_ramp.elements[1].color = (*lin("86d983"), 1)
+    r.color_ramp.elements[0].position = .3
+    r.color_ramp.elements[1].position = .7
+    r.color_ramp.elements[0].color = (*lin("93d3a2"), 1)
+    r.color_ramp.elements[1].color = (*lin("9ad8a7"), 1)
     nt.links.new(tc.outputs["Object"], n1.inputs["Vector"])
     nt.links.new(n1.outputs["Fac"], r.inputs["Fac"])
     nt.links.new(r.outputs["Color"], b.inputs["Base Color"])
@@ -923,22 +919,19 @@ RING_X, RING_Z, ROAD = 5.0, 6.35, 1.42       # hart en breedte van de rondweg
 
 def scenery():
     k = Model()
-    for i, (x, z, s) in enumerate(((-6.5, -13.6, 1.0), (6.6, -13.2, 1.05), (-3.6, -14.6, .8), (3.7, -14.8, .85), (-6.9, -8.9, .9), (7.0, -8.6, .9),
-                                   (-6.7, 9.2, 1.0), (6.8, 9.6, 1.0),
+    for i, (x, z, s) in enumerate(((-6.3, -14.2, 1.05), (6.4, -13.6, 1.1),
                                    (-6.4, -18.5, 1.1), (6.5, -18.9, 1.1), (-6.7, -23.5, 1.1), (6.7, -24, 1.15), (-6.6, -29, 1.1), (6.7, -29.5, 1.1),
                                    (-6.6, -36.6, 1.3), (6.7, -36.2, 1.3), (-1.8, -39.5, 1.2), (1.9, -39.8, 1.2))):
         tree(k, x, z, s, i)
-    for i, (x, z, s) in enumerate(((-5.4, -10.6, .65), (5.5, -10.2, .7), (-2.4, -13.0, .6), (2.5, -12.9, .6), (-4.6, 8.8, .6), (4.8, 8.9, .65),
+    for i, (x, z, s) in enumerate(((-4.9, -13.4, .7), (5.0, -12.9, .65),
                                    (-5.8, -21, .7), (5.8, -26.5, .7))):
         bush(k, x, z, s, i)
     tent(k, -4.5, -39.6, 1.15, "ee4f4f", CREAM)
     tent(k, 4.6, -39.8, 1.2, "5a8df5", CREAM)
     for s in (-1, 1):
-        pole(k, s * 1.75, -9.4, 2.2)
         pole(k, s * 5.5, -20.0, 2.7)
         pole(k, s * 5.5, -26.0, 2.7)
         bunting(k, (s * 5.5, 2.7, -20.0), (s * 5.5, 2.7, -26.0), .5, 10, 2 + s)
-    bunting(k, (-1.75, 2.2, -9.4), (1.75, 2.2, -9.4), .3, 6)
     return k
 
 
@@ -953,9 +946,9 @@ def ground():
     s = reset()
     bpy.ops.mesh.primitive_plane_add(size=160, rotation=(-math.pi / 2, 0, 0))
     bpy.context.object.data.materials.append(node_ground())
-    curb = material("stoeprand", lin("fff6ea"), .8, .2)
-    path = material("pad", lin("c3bff0"), .85, .15)
-    mark = material("pijltjes", lin("d9d6fa"), .85, .15)
+    curb = material("stoeprand", lin("eceafb"), .8, .2)
+    path = material("pad", lin("cfccef"), .85, .15)
+    mark = material("pijltjes", lin("dcd9f6"), .85, .15)
     floor_a = material("dansvloer", lin("f3b7dc"), .8, .2)
     floor_b = material("straal", lin("fbcbe6"), .8, .2)
 
@@ -977,12 +970,6 @@ def ground():
         for a in (-1, 1):
             pts = [(0, -.2), (a * .34, .14), (a * .34, .34), (0, 0)]
             arrows.add([tuple(m @ Vector((px, .0602, pz))) for px, pz in pts], [(0, 1, 2, 3)[::a]])
-    for a in (-1, 1):
-        for z in (4.6, 3.0, 1.4, -.2, -1.8, -3.4, -5.0):
-            chevron(a * RING_X, z, 0)
-        for x in (1.2, 2.8):
-            chevron(a * x, RING_Z, -90 * a)
-            chevron(a * (x + .7), -RING_Z, 90 * a)
     for z in (-8.4, -10.2, -12.0, -13.8, -15.6):
         chevron(0, z, 0)
     arrows.build("pijltjes", ao=0).data.materials.append(mark)
@@ -1000,7 +987,7 @@ def ground():
     pol = Model()
     for i in range(620):
         x, z = rnd.uniform(-8, 8), rnd.uniform(-42, 12)
-        if (abs(x) < 6.1 and -7.5 < z < 7.5) or (abs(x) < 1.8 and -20 < z < -7) or (abs(x) < 5.5 and -37 < z < -17.4):
+        if z > -17 or (abs(x) < 1.8 and -20 < z < -7) or (abs(x) < 5.5 and -37 < z < -17.4):
             continue
         c = rnd.choice(["ffffff", "ffe27a", "ff9ec7"])
         if i % 3 == 0:

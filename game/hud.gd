@@ -25,6 +25,8 @@ var _panel: Control
 var _height := .5             # 0 = bovenaan, 1 = onderaan
 var _stats: Label
 var _film: Control
+var _opening: Tween
+const PER_PAGE := 25
 var _low := Control.new()                # onderin: munten en hulpjes
 var _low_on := false
 var _low_in := 0.0
@@ -33,6 +35,8 @@ var _boosts: Array[JuicyButton] = []
 var _coach := Control.new()              # uitleg: donkere waas en een tekstballon
 var _teach := -1
 var _aim := -1
+var _tip := ""                # uitleg bij een nieuw obstakel, tot de eerste groep weg is
+var _page := 0
 var _coins := -1.0
 var _coins_want := 0
 var _font := FontVariation.new()
@@ -104,6 +108,7 @@ func _layout() -> void:
 
 func set_level(id: int) -> void:
 	_chip.text = str(id)
+	_tip = "TIP_%d" % id if id in [16, 21, 31, 41] else ""
 	_chip.queue_redraw()
 	_bar_value = 0.0
 	_bar_target = 0.0
@@ -112,6 +117,9 @@ func set_level(id: int) -> void:
 
 func set_progress(done: int, total: int) -> void:
 	_bar_target = float(done) / total
+	if done > 0 and _tip != "":
+		_tip = ""
+		_coach.queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -196,7 +204,8 @@ func _open(size_px: Vector2, height := .5, dark := .55) -> Control:
 	_overlay.show()
 	_overlay.modulate.a = 0.0
 	panel.scale = Vector2.ONE * .6
-	var tw := create_tween().set_parallel()
+	_opening = create_tween().set_parallel()
+	var tw := _opening
 	tw.tween_property(_overlay, "modulate:a", 1.0, .15)
 	tw.tween_property(panel, "scale", Vector2.ONE, .42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return panel
@@ -362,6 +371,8 @@ func _draw_coach() -> void:
 		var b := _boosts[_teach]
 		var hop := absf(sin(Time.get_ticks_msec() * .005)) * 22.0
 		_balloon(Vector2(_low.position.x + b.position.x + b.size.x / 2, _low.position.y - 115 - hop), tr("HELP_%d" % _teach), true)
+	elif _tip != "":
+		_balloon(Vector2(size.x / 2, _top.position.y + 128 + 85), tr(_tip), false)
 
 
 func _balloon(at: Vector2, what: String, tail: bool) -> void:
@@ -411,18 +422,24 @@ func _draw_lose(on: Control) -> void:
 	on.draw_arc(Vector2(0, 55), 52, PI * 1.2, PI * 1.8, 24, Palette.INK, 16, true)
 
 
-func show_picker(count: int, current: int, done: Dictionary) -> void:
-	var rows := ceili(count / 5.0)
-	var panel := _open(Vector2(960, 250 + rows * 172))
-	var close := JuicyButton.new(Vector2(110, 110), Color("f3dfbd"), JuicyButton.Icon.CLOSE)
-	close.position = Vector2(805, 45)
-	close.pressed.connect(hide_overlay)
-	panel.add_child(close)
-	for i in count:
-		var id := i + 1
-		var b := JuicyButton.new(Vector2(150, 150), Palette.KINDS[4] if id == current else Color("f3dfbd"),
-			JuicyButton.Icon.NONE, str(id))
-		b.ink = Palette.CREAM if id == current else Palette.INK
+func show_picker(count: int, current: int, done: Dictionary, page := -1) -> void:
+	var fresh := page < 0
+	page = (current - 1) / PER_PAGE if fresh else page
+	_page = page
+	var pages := ceili(count / float(PER_PAGE))
+	var panel := _open(Vector2(960, 1260))
+	if not fresh:
+		# Bladeren: niet opnieuw laten opspringen.
+		_overlay.modulate.a = 1.0
+		_opening.kill()
+		panel.scale = Vector2.ONE
+	_button(panel, Vector2(110, 110), Vector2(805, 45), Color("f3dfbd"), JuicyButton.Icon.CLOSE).pressed.connect(hide_overlay)
+	for i in mini(PER_PAGE, count - page * PER_PAGE):
+		var id := page * PER_PAGE + i + 1
+		var b := _button(panel, Vector2(150, 150), Vector2(61 + (i % 5) * 172, 190 + (i / 5) * 172), Color("f3dfbd"), JuicyButton.Icon.NONE, str(id))
+		if id == current:
+			b.color = Palette.KINDS[4]
+			b.ink = Palette.CREAM
 		b.star = done.has(id)
 		var open := id == 1 or id == current or done.has(id) or done.has(id - 1)
 		if not open:
@@ -430,13 +447,23 @@ func show_picker(count: int, current: int, done: Dictionary) -> void:
 			b.text = ""
 			b.color = Color("e6d6bb")
 			b.ink = Color("a8977f")
-		b.position = Vector2(61 + (i % 5) * 172, 190 + (i / 5) * 172)
 		b.pressed.connect(func() -> void:
 			if open:
 				pick.emit(id)
 			else:
 				b.refuse())
-		panel.add_child(b)
+	for side: int in [-1, 1]:
+		if page + side >= 0 and page + side < pages:
+			var b := _button(panel, Vector2(200, 120), Vector2(380 + side * 319, 1080), Color("f3dfbd"), JuicyButton.Icon.NEXT)
+			b.flip = side < 0
+			b.pressed.connect(func() -> void: show_picker(count, current, done, page + side))
+	var dots := Control.new()
+	dots.position = Vector2(480, 1135)
+	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dots.draw.connect(func() -> void:
+		for i in pages:
+			dots.draw_circle(Vector2((i - (pages - 1) / 2.0) * 46, 0), 13, Palette.KINDS[4] if i == page else Color("e2cfb0"), true, -1, true))
+	panel.add_child(dots)
 
 
 ## Muziek, geluid en (waar het kan) trillen aan of uit.
