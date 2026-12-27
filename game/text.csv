@@ -24,7 +24,7 @@ TAB_SHOP,Shop,Winkel,Shop,Mağaza
 TAB_RANKING,Ranking,Ranglijst,Rangliste,Sıralama
 TAB_HOME,Home,Thuis,Start,Ana sayfa
 TAB_CARDS,Collection,Collectie,Sammlung,Koleksiyon
-TAB_LEVELS,Levels,Levels,Level,Seviyeler
+TAB_FESTIVAL,Festival,Festival,Festival,Festival
 FULL,Full,Vol,Voll,Dolu
 DAYS,%dd %dh,%dd %du,%dT %dh,%dg %ds
 HOURS,%dh,%du,%dh,%ds
@@ -46,7 +46,7 @@ READY,Choose your head start,Kies je voorsprong,Wähle deinen Vorsprung,Avantaj�
 NEXT_LIFE,Next life in %s,Volgend leven over %s,Nächstes Leben in %s,Sonraki can: %s
 QUIT,Stopping costs a life,Stoppen kost een leven,Aufhören kostet ein Leben,Bırakmak bir can götürür
 FESTIVAL,Your festival,Jouw festival,Dein Festival,Festivalin
-FESTIVAL_GAIN,Each one: +%d coins per new level,Elk stuk: +%d munten per nieuw level,Jedes Teil: +%d Münzen pro neuem Level,Her biri: yeni seviye başına +%d jeton
+FESTIVAL_GAIN,Each one: +%d coin per new level,Elk stuk: +%d munt per nieuw level,Jedes Teil: +%d Münze pro neuem Level,Her biri: yeni seviye başına +%d jeton
 FEST_0,Lights,Lampjes,Lichter,Işıklar
 FEST_1,Ice cream,IJskraam,Eisstand,Dondurmacı
 FEST_2,Popcorn,Popcorn,Popcorn,Patlamış mısır
@@ -58,3 +58,5 @@ FEST_7,Golden stage,Gouden podium,Goldene Bühne,Altın sahne
 OPENS,Opens at level %d,Open vanaf level %d,Ab Level %d,Seviye %d ile açılır
 RANKING_ABOUT,Every win moves you up.|Finish high and earn coins!,Win levels en klim omhoog.|Eindig hoog en verdien munten!,Jeder Sieg bringt dich hoch.|Oben gibt es Münzen!,Her galibiyetle yüksel.|Üst sıralar jeton kazanır!
 CARDS_ABOUT,Every new level gives a card.|Full set? You earn coins!,Elk nieuw level geeft een kaart.|Setje vol? Dan krijg je munten!,Jedes neue Level gibt eine Karte.|Set voll? Dann gibt es Münzen!,Her yeni seviye bir kart verir.|Set tamam mı? Jeton kazan!
+HARD,Hard level: +%d coins,Moeilijk level: +%d munten,Schweres Level: +%d Münzen,Zor seviye: +%d jeton
+LIVES_ABOUT,Time up? That costs a heart.|Quitting halfway does too.,Tijd op? Dat kost een hartje.|Halverwege stoppen ook.,Zeit um? Das kostet ein Herz.|Mittendrin aufhören auch.,Süre biterse bir kalp gider.|Yarıda bırakırsan da.

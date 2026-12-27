@@ -18,6 +18,7 @@ var _stats := {"face": 0, "tries": 0, "wins": 0, "people": 0, "streak": 0, "best
 var _paid_life := false      # deze poging heeft al een leven gekost
 var direct := false          # tests: meteen in het level, zonder beginscherm
 var _wins := 0               # sinds de laatste reclame
+var _won := 0                            # laatste winst, kan nog verdubbeld
 var _last_ad := 0
 var _teach := -1             # hulpje dat nu wordt uitgelegd
 var _film_used := false      # één filmpje per poging voor extra tijd
@@ -68,6 +69,15 @@ func _ready() -> void:
 			_write_progress()
 			_hud.hide_overlay()
 			_refresh()
+		elif kind == -5:
+			_wallet.coins += _won
+			_won = 0
+			# Net een filmpje gezien: dan niet ook nog reclame voor het volgende level.
+			_wins = 0
+			_last_ad = Time.get_ticks_msec()
+			_write_progress()
+			_refresh()
+			_hud.win_doubled()
 		else:
 			_wallet.stock[kind] += 1
 			_write_progress()
@@ -85,7 +95,6 @@ func _ready() -> void:
 		_stats.face = face
 		_write_progress()
 		_refresh()))
-	_hud.building.connect(func() -> void: _hud.pages.show_build(_board.festival))
 	_hud.build.connect(func(which: int) -> void:
 		var price: int = Festival.ITEMS[which].price
 		if _wallet.coins < price or _board.festival.built.has(which):
@@ -95,11 +104,9 @@ func _ready() -> void:
 		_write_progress()
 		_hud.hide_overlay()
 		_refresh())
-	_hud.hearts.connect(func() -> void:
-		if _wallet.lives < Wallet.LIVES and not _wallet.endless(_now()):
-			_hud.pages.show_lives())
+	_hud.hearts.connect(func() -> void: _hud.pages.show_lives())
 	_hud.fill_lives.connect(func() -> void:
-		_wallet.coins -= Wallet.LIVES_PRICE
+		_wallet.coins -= _wallet.lives_price()
 		_wallet.lives = Wallet.LIVES
 		Sound.play("win")
 		_write_progress()
@@ -114,11 +121,7 @@ func _ready() -> void:
 	_hud.begin.connect(func(id: int, picks: Array) -> void: _hud.change(_start.bind(id, picks)))
 	_hud.buy.connect(_on_buy)
 	_hud.settings_changed.connect(_write_progress)
-	_hud.pick.connect(func(id: int) -> void:
-		if id == 0:
-			_hud.show_picker(_count, _level_id, _done)
-		else:
-			_leave(_prepare.bind(_level_id if id < 0 else id)))
+	_hud.play.connect(func() -> void: _leave(_prepare.bind(_level_id)))
 	if OS.has_feature("web"):
 		# Handig bij testen: ...?level=7
 		var asked := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('level') || ''")).to_int()
@@ -197,8 +200,8 @@ func _on_tab(which: int) -> void:
 			_hud.pages.show_ranking(_rivals.table(_now(), _stats.face), _rivals.began + Rivals.ROUND - _now())
 		Home.Tab.CARDS:
 			_hud.pages.show_cards(_cards)
-		Home.Tab.LEVELS:
-			_hud.show_picker(_count, _level_id, _done)
+		Home.Tab.FESTIVAL:
+			_hud.pages.show_build(_board.festival)
 		_:
 			_hud.hide_overlay()
 
@@ -223,10 +226,10 @@ func _go_home() -> void:
 func _hand_out() -> void:
 	if _done.size() / Wallet.GIFT_EVERY > _wallet.gifts:
 		_wallet.gifts += 1
-		_give(Wallet.GIFT_COINS, 1, tr("GIFT"))
+		_give(Wallet.GIFT_COINS, 1, tr("GIFT"), (_wallet.gifts - 1) % 3)
 	elif _cards.full_sets() > _cards.paid:
 		_cards.paid += 1
-		_give(Cards.SET_COINS, 1, tr("SET_DONE"))
+		_give(Cards.SET_COINS, 1, tr("SET_DONE"), Wallet.ARTIST)
 	elif _rivals.over(_now()):
 		var place := _rivals.rank(_now())
 		var played := _rivals.points > 0
@@ -238,14 +241,14 @@ func _hand_out() -> void:
 			_refresh()
 
 
-func _give(coins: int, help: int, note: String) -> void:
-	_wallet.add(coins, help)
+func _give(coins: int, help: int, note: String, kind := -1) -> void:
+	_wallet.add(coins, help, kind)
 	_write_progress()
 	_refresh()
 	_hud.show_prize(coins, help, note, func() -> void:
 		_hud.hide_overlay()
 		if _hud.at_home:
-			_hand_out())
+			_hand_out(), 0, kind)
 
 
 ## Nog geen echte betaling: dit is de testversie.
@@ -332,6 +335,7 @@ func _on_boost(kind: int) -> void:
 
 func _on_finished(won: bool) -> void:
 	var reward := 0
+	var double := won and _level_id >= Wallet.DOUBLE_FROM and not _done.has(_level_id)
 	if _rivals.began == 0:
 		_rivals.start(_now())
 	var before := _rivals.rank(_now())
@@ -349,6 +353,7 @@ func _on_finished(won: bool) -> void:
 		if not _done.has(_level_id):
 			reward += Festival.PER_WIN * _board.festival.built.size()
 		_wallet.coins += reward
+		_won = reward
 		if not _done.has(_level_id):
 			card = _cards.draw()
 			_wallet.coins += 0 if card[1] else Cards.DOUBLE
@@ -363,7 +368,7 @@ func _on_finished(won: bool) -> void:
 		Sound.buzz(70)
 	if won:
 		var ranked := _reached() >= Wallet.RANKING_FROM
-		_hud.show_win(reward, _rivals.rank(_now()) if ranked else 0, before, card)
+		_hud.show_win(reward, _rivals.rank(_now()) if ranked else 0, before, card, double)
 	else:
 		_hud.show_lose(_wallet.coins >= Wallet.EXTRA_PRICE, not _film_used)
 

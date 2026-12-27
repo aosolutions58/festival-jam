@@ -11,7 +11,7 @@ Laadscherm: pas `web/shell.src.html` aan en draai `python3 web/make_shell.py <So
 aosolutions-logo, uit npm-pakket @fontsource-variable/sora); dat schrijft `web/shell.html`. Beeld: stap `poster` in
 `art/build_art.py`; het rennende poppetje is stap `runner`, daarna omgezet naar `web/runner.webp`.
 
-Het spel begint op het beginscherm (`game/home.gd`) met tabbladen voor winkel, ranglijst, collectie en levels (`game/pages.gd`).
+Het spel begint op het beginscherm (`game/home.gd`) met tabbladen voor winkel, ranglijst, collectie en je festival (`game/pages.gd`).
 Levens, prijzen en vanaf welk level iets opengaat staan in `game/wallet.gd`, de kaarten in `game/cards.gd`.
 Attracties om te kopen, met prijs en plek, staan in `game/festival.gd`; de modellen komen uit `art/build_art.py -- fest fest_icons`.
 Een poort zuigt een groep pas aan als je hem vlakbij loslaat (`_pull` in `game/puzzle.gd`). De
@@ -47,7 +47,7 @@ godot --headless --path . -s tools/check_levels.gd                          # op
 godot --headless --fixed-fps 60 --path . -s tools/playtest.gd               # speltest
 godot --headless --fixed-fps 60 --path . -s tools/stresstest.gd             # raar doen, mag nooit stuk
 godot --headless --fixed-fps 60 --path . -s tools/helptest.gd               # hulpjes, munten, vrijspelen
-godot --headless --path . -s tools/make_levels.gd -- 7                      # level 7 opnieuw maken
+godot --headless --path . -s tools/make_levels.gd -- 7                      # level 7 opnieuw maken (`tijd`: alleen de tijden)
 ```
 
 Alle geluiden en muziek zijn zelf gemaakt: `python3 art/make_sound.py` (numpy en ffmpeg nodig).

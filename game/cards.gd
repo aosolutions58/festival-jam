@@ -5,8 +5,8 @@ extends RefCounted
 
 const PER_SET := 6
 const SETS := [["DJs", Color("7b4fe0")], ["Summer", Color("f59a23")], ["Rock", Color("e2455f")], ["Royal", Color("1f9fd8")]]
-const SET_COINS := 100
-const DOUBLE := 5                        # munten voor een kaart die je al hebt
+const SET_COINS := 50
+const DOUBLE := 2                        # munten voor een kaart die je al hebt
 
 var have := {}
 var paid := 0                            # al beloonde volle bands

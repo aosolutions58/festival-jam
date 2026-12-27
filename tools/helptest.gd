@@ -94,15 +94,8 @@ func _run() -> void:
 	await shot("1_level1")
 
 	m._done = {1: true, 2: true, 3: true}
-	hud.show_picker(m._count, 3, m._done)
-	await wait(30)
-	await shot("2_kiezer")
-	await button(in_panel()[5 + 1])
-	check(m._level_id == 1, "level 6 zit op slot")
-	await button(in_panel()[4])
-	await wait(15)
-	check(m._level_id == 4, "level 4 is open")
-	await wait(80)
+	await level(4)
+	await wait(60)
 	await shot("3_level4")
 
 	# Uitleg: het veld wacht, de eerste keer is gratis
@@ -165,7 +158,7 @@ func _run() -> void:
 	# Betalen met munten, en als die op zijn een filmpje
 	await level(8)
 	w.stock.fill(0)
-	w.coins = 60
+	w.coins = Wallet.PRICE[Wallet.SURF]
 	m._refresh()
 	await button(hud._boosts[Wallet.SURF])
 	await group(0)
@@ -198,7 +191,7 @@ func _run() -> void:
 	await wait(200)
 	check(b.accept_input and b.puzzle._left > 28.0, "filmpje geeft 30 seconden")
 	b.puzzle._left = .2
-	w.coins = 70
+	w.coins = Wallet.EXTRA_PRICE + 20
 	await wait(110)
 	check(in_panel().size() == 3, "tweede keer geen filmpje meer")
 	await button(in_panel()[0])
@@ -213,11 +206,17 @@ func _run() -> void:
 		await wait(40)
 	var coins := w.coins
 	await wait(300)
-	check(w.coins == coins + 20 + (0 if m._cards.have.size() > 0 else 5) and m._cards.have.size() > 0, "20 munten en een kaart verdiend")
+	check(w.coins == coins + 10 and m._cards.have.size() == 1, "10 munten en een kaart verdiend")
 	check(b.crowd.people.all(func(p: Person) -> bool: return p.pos.z < -17.0), "iedereen is bij het podium")
 	await shot("b_gewonnen")
+	m._wins = 3
+	await button(find(hud._panel, "x2"))
+	await wait(240)
+	check(w.coins == coins + 20 and m._wins == 0 and hud.is_open(), "filmpje verdubbelt de winst, daarna geen reclame")
+	check(find(hud._panel, "x2") == null or not find(hud._panel, "x2").is_visible_in_tree(), "maar één keer")
+	await shot("b_verdubbeld")
 	await level(8)
-	check(m._done.has(8) and Wallet.reward(8, false) == 5, "nog eens spelen: 5 munten")
+	check(m._done.has(8) and Wallet.reward(8, false) == 2 and Wallet.reward(15, true) == 25 and Wallet.reward(20, true) == 50, "moeilijk level geeft meer, nog eens spelen bijna niets")
 
 	# Pijl: dwars trekken doet niets
 	await level(21)
@@ -371,6 +370,7 @@ func _run() -> void:
 	await button(in_panel()[1])
 	await wait(230)
 	check(w.lives == 1 and not hud.is_open(), "filmpje geeft een leven")
+	check(w.lives_price() == 4 * Wallet.LIFE_PRICE, "je betaalt per hartje dat je mist")
 	w.life_from = m._now() - Wallet.LIFE_TIME * 2 - 5
 	w.refresh_lives(m._now())
 	check(w.lives == 3 and w.life_left(m._now()) == Wallet.LIFE_TIME - 5, "levens komen vanzelf terug")
@@ -402,14 +402,15 @@ func _run() -> void:
 	w.coins = 350
 	m._go_home()
 	await wait(40)
-	check(hud._home._build.visible and hud._home._build.dot, "je kunt iets bouwen")
-	await button(hud._home._build)
+	check(hud._home._can_build, "je kunt iets bouwen")
+	await shot("n_thuis")
+	await tab(Home.Tab.FESTIVAL)
 	await wait(35)
 	await shot("n_bouwen")
-	await button(in_panel()[4])
+	await button(in_panel()[3])
 	check(w.coins == 350 and hud.is_open(), "te duur: gebeurt niets")
 	await wait(20)
-	await button(in_panel()[1])
+	await button(in_panel()[0])
 	await wait(120)
 	check(w.coins == 250 and b.festival.built.has(0) and b.festival._nodes.has(0) and not hud.is_open(), "lampjes gekocht en ze hangen er")
 	hud.build.emit(0)
@@ -417,7 +418,7 @@ func _run() -> void:
 	for which in range(1, Festival.ITEMS.size()):
 		b.festival.build(which)
 	m._refresh()
-	check(not hud._home._build.visible, "alles gebouwd: knop weg")
+	check(not hud._home._can_build, "alles gebouwd: bolletje weg")
 	await wait(200)
 	m._done.erase(9)
 	await level(9)
@@ -427,7 +428,7 @@ func _run() -> void:
 		b.puzzle.head_start(Wallet.ARTIST)
 		await wait(30)
 	await wait(300)
-	check(w.coins >= had + 20 + Festival.PER_WIN * 8, "attracties leveren munten op")
+	check(w.coins >= had + 10 + Festival.PER_WIN * 8, "attracties leveren munten op")
 
 	# Cadeau per tien levels, en prijs als de ranglijst om is
 	for n in range(1, 11):
@@ -435,7 +436,7 @@ func _run() -> void:
 	had = w.coins
 	m._go_home()
 	await wait(40)
-	check(w.coins == had + Wallet.GIFT_COINS and w.gifts == 1, "cadeau na tien levels")
+	check(w.coins == had + Wallet.GIFT_COINS and w.gifts == 1 and w.stock[0] == 1 and w.stock[1] == 0, "cadeau na tien levels")
 	hud.hide_overlay()
 	await wait(20)
 	m._rivals.began -= Rivals.ROUND
@@ -443,7 +444,7 @@ func _run() -> void:
 	had = w.coins
 	m._go_home()
 	await wait(40)
-	check(w.coins == had + 300 and m._rivals.points == 0, "nummer 1 krijgt 300 munten, daarna begint een nieuwe")
+	check(w.coins == had + Rivals.PRIZES[0] and m._rivals.points == 0, "nummer 1 krijgt munten, daarna begint een nieuwe")
 	hud.hide_overlay()
 	await wait(20)
 	var t: Rivals = m._rivals
@@ -479,16 +480,6 @@ func _run() -> void:
 	m._on_next()
 	check(hud._film == null, "zonder reclame als je die weg hebt")
 	await wait(40)
-
-	# Bladeren door de levels
-	hud.show_picker(m._count, 41, m._done)
-	await wait(30)
-	await shot("d_bladeren")
-	check(hud._page == 1, "opent op de goede bladzijde")
-	await button(in_panel()[-1])
-	check(hud._page == 2, "bladert verder")
-	hud.hide_overlay()
-	await wait(20)
 
 	# Bewaren
 	m._write_progress()

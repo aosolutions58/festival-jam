@@ -1,5 +1,5 @@
 extends SceneTree
-## Maakt een level: godot --headless --path . -s tools/make_levels.gd -- 7
+## Maakt een level: godot --headless --path . -s tools/make_levels.gd -- 7   (of `-- tijd`: alleen de tijden)
 
 const SHAPES := [[[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]], [[0, 0], [0, 1], [1, 1]], [[1, 0], [0, 1], [1, 1]],
 	[[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0]]]
@@ -21,6 +21,10 @@ var rng := RandomNumberGenerator.new()
 
 
 func _init() -> void:
+	if "tijd" in OS.get_cmdline_user_args():
+		_retime()
+		quit()
+		return
 	for ask in OS.get_cmdline_user_args():
 		var id := int(ask)
 		rng.seed = 40 + id
@@ -43,13 +47,37 @@ func _init() -> void:
 
 func _plan(id: int) -> Array:
 	if id <= PLAN.size():
-		return PLAN[id - 1] + [0, 0, 0]
+		return PLAN[id - 1] + [0, 0, 0, id]
 	var p := (id - 1) % 10
 	var x: Array = EXTRA[(id - 21) / 10]
 	# Het eerste level van een tiental laat alleen het nieuwe zien.
 	var first := p == 0
 	return [GROUPS[p] - x[3], 5 if p in [0, 3] else 6, 3, ASIDE[p], 0 if first else x[0], 0 if first and x[2] + x[3] + x[4] > 0 else x[1],
-		x[2] + int(p > 5 and x[2] > 0), x[3] + int(p > 6 and x[3] > 0), mini(x[4], 1) if first else x[4]]
+		x[2] + int(p > 5 and x[2] > 0), x[3] + int(p > 6 and x[3] > 0), mini(x[4], 1) if first else x[4], id]
+
+
+## Seconden voor een level. De eerste vijf zijn ruim; daarna wordt het tot level 40 steeds krapper.
+func _time(id: int, steps: int, aside: int) -> int:
+	var part := clampf((id - 5) / 35.0, 0.0, 1.0)
+	var t := lerpf(20, 16, part) + lerpf(5.0, 3.8, part) * steps + 6 * aside
+	return ceili(t * [1.0, .9, .85][Wallet.hard(id)] / 5.0) * 5
+
+
+## Alleen de tijd van bestaande levels opnieuw uitrekenen; de puzzel blijft gelijk. Nooit ruimer dan het was.
+func _retime() -> void:
+	for id in range(6, Rules.count_levels() + 1):
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Rules.path(id)))
+		var steps := Rules.new(data).solve()
+		var aside := steps.filter(func(s: Array) -> bool: return s.size() == 3).size()
+		var was: int = data.time
+		if steps.is_empty():
+			printerr("level %d: geen oplossing gevonden" % id)
+			quit(1)
+			return
+		var now := mini(was, _time(id, steps.size(), aside))
+		print("%d: %d -> %d (%d stappen)" % [id, was, now, steps.size()])
+		var text := FileAccess.get_file_as_string(Rules.path(id))
+		FileAccess.open(Rules.path(id), FileAccess.WRITE).store_string(text.replace('"time":%d' % was, '"time":%d' % now))
 
 
 func _gates(n: int) -> Array:
@@ -158,7 +186,7 @@ func _make(plan: Array, least := 2) -> Dictionary:
 		if steps.is_empty() or aside < mini(plan[3], least) or aside > plan[3]:
 			continue
 		var worth := steps.size() * 3.0 + _useful(data, r) * 5.0 + aside * 4.0 + taken.size() * .5 - loose
-		data.time = ceili((20 + 5 * steps.size() + 6 * aside) / 5.0) * 5
+		data.time = _time(int(plan[-1]), steps.size(), aside)
 		if worth > most:
 			most = worth
 			best = data

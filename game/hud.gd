@@ -4,21 +4,20 @@ extends CanvasLayer
 
 signal retry
 signal next
-signal pick(level_id: int)
+signal play
 signal settings_changed
 signal boost(kind: int)
 signal buy_time
 signal go_home
 signal tab(which: int)                  # Home.Tab
 signal profile
-signal building
 signal build(which: int)
 signal hearts
 signal fill_lives
 signal buy_help(kind: int)
 signal begin(level_id: int, picks: Array)
 signal buy(id: String)
-signal film_seen(kind: int)              # -1 = extra tijd, -2 = tussen levels, -3 = gratis munten, -4 = leven
+signal film_seen(kind: int)              # -1 = extra tijd, -2 = tussen levels, -3 = gratis munten, -4 = leven, -5 = winst verdubbelen
 
 const BOOST: Array = [[JuicyButton.Icon.PAUSE, Color("1f9fd8")], [JuicyButton.Icon.SURF, Color("e8527f")], [JuicyButton.Icon.ARTIST, Color("6a3fc4")]]
 
@@ -50,7 +49,6 @@ var films_left := 0
 var _curtain := ColorRect.new()
 var _opening: Tween
 var _closing: Tween
-const PER_PAGE := 25
 var _low := Control.new()                # onderin: munten en hulpjes
 var _low_on := false
 var _low_in := 0.0
@@ -60,7 +58,7 @@ var _coach := Control.new()              # uitleg: donkere waas en een tekstball
 var _teach := -1
 var _aim := -1
 var _tip := ""                # uitleg bij een nieuw obstakel, tot de eerste groep weg is
-var _page := 0
+var _double: Callable
 var _coins := -1.0
 var _coins_want := 0
 var _font := FontVariation.new()
@@ -76,7 +74,7 @@ func _ready() -> void:
 	_root.add_child(_top)
 	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chip = JuicyButton.new(Vector2(190, 128), Palette.CREAM, JuicyButton.Icon.NONE, "1")
-	_chip.pressed.connect(func() -> void: pick.emit(0))
+	_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_top.add_child(_chip)
 	var again := JuicyButton.new(Vector2(128, 128), Palette.CREAM, JuicyButton.Icon.RETRY)
 	again.name = "Again"
@@ -314,7 +312,7 @@ func _open(size_px: Vector2, height := .5, dark := .55, page := -1) -> Control:
 	return panel
 
 
-func show_win(coins: int, place: int, before: int, card: Array) -> void:
+func show_win(coins: int, place: int, before: int, card: Array, double: bool) -> void:
 	# Laag en zonder donkere waas: het feest blijft in beeld.
 	var panel := _open(Vector2(720, 880), .85, 0.0)
 	_art(panel, 212, _draw_win)
@@ -359,10 +357,29 @@ func show_win(coins: int, place: int, before: int, card: Array) -> void:
 			Sound.play("unlock")
 			Sound.buzz(15))
 		flip.tween_property(art, "scale:x", 1.0, .28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var b := _button(panel, Vector2(400, 180), Vector2(260, 660), Palette.GOOD, JuicyButton.Icon.NEXT)
-	_button(panel, Vector2(170, 180), Vector2(60, 660), Color("f3dfbd"), JuicyButton.Icon.HOME).pressed.connect(func() -> void: go_home.emit())
+	var b := _button(panel, Vector2(210 if double else 400, 180), Vector2(465 if double else 260, 660), Palette.GOOD, JuicyButton.Icon.NEXT)
+	if double:
+		var film := _button(panel, Vector2(210, 180), Vector2(235, 660), Color("ffc21c"), JuicyButton.Icon.NONE, "x2")
+		film.sub = "film"
+		film.pressed.connect(_play_film.bind(-5))
+		_double = func() -> void:
+			film.hide()
+			b.position.x = 260
+			b.size.x = 400
+			b.pivot_offset = b.size / 2
+			var up := row.create_tween()
+			up.tween_method(func(v: float) -> void:
+				shown[0] = roundi(v)
+				row.queue_redraw(), float(coins), coins * 2.0, .6)
+	_button(panel, Vector2(170 if not double else 150, 180), Vector2(60, 660), Color("f3dfbd"), JuicyButton.Icon.HOME).pressed.connect(func() -> void: go_home.emit())
 	b.ink = Palette.CREAM
 	b.pressed.connect(func() -> void: next.emit())
+
+
+## Het filmpje is gezien: de munten tellen door tot het dubbele.
+func win_doubled() -> void:
+	if _double.is_valid():
+		_double.call()
 
 
 ## Tijd om: verder met extra tijd (munten of een filmpje), of opnieuw.
@@ -560,55 +577,10 @@ func _draw_lose(on: Control) -> void:
 	on.draw_arc(Vector2(0, 55), 52, PI * 1.2, PI * 1.8, 24, Palette.INK, 16, true)
 
 
-func show_picker(count: int, current: int, done: Dictionary, page := -1) -> void:
-	var fresh := page < 0
-	page = (current - 1) / PER_PAGE if fresh else page
-	_page = page
-	var last := ceili(count / float(PER_PAGE))
-	var panel := _open(Vector2(960, 1260), .5, .55, Home.Tab.LEVELS)
-	if not fresh:
-		# Bladeren: niet opnieuw laten opspringen.
-		_overlay.modulate.a = 1.0
-		_opening.kill()
-		panel.scale = Vector2.ONE * _fit
-	pages._close(panel)
-	_art(panel, 105, func(on: Control) -> void: _text(on, Vector2.ZERO, tr("TAB_LEVELS"), 72, Palette.INK, 600))
-	for i in mini(PER_PAGE, count - page * PER_PAGE):
-		var id := page * PER_PAGE + i + 1
-		var b := _button(panel, Vector2(150, 150), Vector2(61 + (i % 5) * 172, 190 + (i / 5) * 172), Color("f3dfbd"), JuicyButton.Icon.NONE, str(id))
-		if id == current:
-			b.color = Palette.KINDS[4]
-			b.ink = Palette.CREAM
-		b.star = done.has(id)
-		var open := id == 1 or id == current or done.has(id) or done.has(id - 1)
-		if not open:
-			b.icon = JuicyButton.Icon.LOCK
-			b.text = ""
-			b.color = Color("e6d6bb")
-			b.ink = Color("a8977f")
-		b.pressed.connect(func() -> void:
-			if open:
-				pick.emit(id)
-			else:
-				b.refuse())
-	for side: int in [-1, 1]:
-		if page + side >= 0 and page + side < last:
-			var b := _button(panel, Vector2(200, 120), Vector2(380 + side * 319, 1080), Color("f3dfbd"), JuicyButton.Icon.NEXT)
-			b.flip = side < 0
-			b.pressed.connect(func() -> void: show_picker(count, current, done, page + side))
-	var dots := Control.new()
-	dots.position = Vector2(480, 1135)
-	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dots.draw.connect(func() -> void:
-		for i in last:
-			dots.draw_circle(Vector2((i - (last - 1) / 2.0) * 46, 0), 13, Palette.KINDS[4] if i == page else Color("e2cfb0"), true, -1, true))
-	panel.add_child(dots)
-
-
 # --- cadeaus en instellingen -------------------------------------------------------------
 
 ## Cadeau, aankoop of prijs van de ranglijst. Staat al op je rekening; dit is het feestje erbij.
-func show_prize(coins: int, help: int, note: String, then: Callable, hours := 0) -> void:
+func show_prize(coins: int, help: int, note: String, then: Callable, hours := 0, kind := -1) -> void:
 	var panel := _open(Vector2(760, 860))
 	_art(panel, 250, func(on: Control) -> void:
 		for i in 12:
@@ -619,11 +591,13 @@ func show_prize(coins: int, help: int, note: String, then: Callable, hours := 0)
 		_text(on, Vector2(0, -45), note, 50, Palette.INK, 680)
 		if coins > 0:
 			_draw_coins(on, Vector2(-130 if help > 0 else 0, 55), "+%d" % coins, 76)
-		if help > 0:
+		if help > 0 and kind < 0:
 			_text(on, Vector2(190, 55), tr("HELPERS") % help, 44, Palette.INK, 290)
 		if hours > 0:
 			JuicyButton.draw_heart(on, Vector2(250, -170), 62)
 			_text(on, Vector2(250, -170), tr("HOURS") % hours, 40, Palette.CREAM))
+	if help > 0 and kind >= 0:
+		pages._mini(panel, Vector2(480, 525), BOOST[kind][0], BOOST[kind][1], 108)
 	var b := _button(panel, Vector2(360, 170), Vector2(200, 645), Palette.GOOD, JuicyButton.Icon.CHECK)
 	b.ink = Palette.CREAM
 	b.pressed.connect(then)

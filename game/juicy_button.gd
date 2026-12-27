@@ -6,8 +6,6 @@ signal pressed
 
 enum Icon { NONE, NEXT, RETRY, CLOSE, GEAR, MUSIC, SPEAKER, BUZZ, PAUSE, SURF, ARTIST, FILM, LOCK, HOME, SHOP, TROPHY, GRID, COINS, CHECK, NO_ADS, LIVES }
 
-var picture: Texture2D       # plaatje in plaats van een icoon
-var dot := false             # rood bolletje: hier kun je iets
 var count := 0               # getal in het hart
 
 var color := Palette.CREAM
@@ -72,8 +70,6 @@ func _draw() -> void:
 		_draw_sub(mid + Vector2(0, u * .29), u * .3)
 		mid.y -= u * .14
 		u *= .74
-	if picture:
-		draw_texture_rect(picture, Rect2(mid - Vector2.ONE * u * .52, Vector2.ONE * u * 1.04), false)
 	match icon:
 		Icon.PAUSE:
 			draw_arc(mid, u * .29, 0, TAU, 40, ink, u * .08, true)
@@ -185,9 +181,6 @@ func _draw() -> void:
 		if icon == Icon.LIVES:
 			mid.x += u * (.12 if count >= 0 and count < Wallet.LIVES else .4)
 		draw_string(_font, mid + Vector2(-w / 2, fs * .33), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
-	if dot:
-		draw_circle(Vector2(size.x - u * .1, push + u * .1), u * .17, Palette.CREAM, true, -1, true)
-		draw_circle(Vector2(size.x - u * .1, push + u * .1), u * .13, Palette.DANGER, true, -1, true)
 	if star:
 		_poly(Palette.shape(2), Vector2(size.x - u * .12, push + u * .12), u * .2, Color("ffc21c"), true)
 

@@ -3,8 +3,8 @@ extends Control
 ## Beginscherm: het podium met je eigen publiek, de speelknop en het cadeau. `frame` hoort erbij maar blijft
 ## ook boven de bladen staan: profiel, munten en levens bovenin, tabbladen onderin.
 
-enum Tab { SHOP, RANKING, HOME, CARDS, LEVELS }
-const NAMES := ["TAB_SHOP", "TAB_RANKING", "TAB_HOME", "TAB_CARDS", "TAB_LEVELS"]
+enum Tab { SHOP, RANKING, HOME, CARDS, FESTIVAL }
+const NAMES := ["TAB_SHOP", "TAB_RANKING", "TAB_HOME", "TAB_CARDS", "TAB_FESTIVAL"]
 const BAR := 190.0
 const TOP := 150.0
 const BLUE := Color("5b46d8")
@@ -20,7 +20,7 @@ var _gear: JuicyButton
 var _face := Control.new()
 var _play: JuicyButton
 var _gift := Control.new()
-var _build: JuicyButton                  # het volgende voor je festival
+var _can_build := false                  # genoeg munten voor iets nieuws
 var _bar := Control.new()
 var _part := 0
 var _level := 1
@@ -59,19 +59,13 @@ func _ready() -> void:
 	add_child(_gift)
 	_play = hud._button(self, Vector2(620, 220), Vector2.ZERO, Palette.GOOD, JuicyButton.Icon.NONE)
 	_play.ink = Palette.CREAM
-	_build = hud._button(self, Vector2(200, 210), Vector2.ZERO, Palette.CREAM, JuicyButton.Icon.NONE)
-	_build.pressed.connect(func() -> void: hud.building.emit())
-	_play.pressed.connect(func() -> void: hud.pick.emit(-1))
+	_play.pressed.connect(func() -> void: hud.play.emit())
 
 
 func update_build(festival: Festival, coins: int) -> void:
 	var i := festival.next()
-	_build.visible = i >= 0
-	if i >= 0:
-		_build.picture = Festival.icon(i)
-		_build.sub = str(Festival.ITEMS[i].price)
-		_build.dot = coins >= Festival.ITEMS[i].price
-		_build.queue_redraw()
+	_can_build = i >= 0 and coins >= Festival.ITEMS[i].price
+	_bar.queue_redraw()
 
 
 func arrange(screen: Vector2, top: float, low: float) -> void:
@@ -87,12 +81,12 @@ func arrange(screen: Vector2, top: float, low: float) -> void:
 	_bar.size = Vector2(screen.x, BAR + low)
 	_play.position = Vector2(screen.x / 2 - 310, screen.y - BAR - low - 300)
 	_gift.position = Vector2(screen.x / 2 - 350, screen.y - BAR - low - 425)
-	_build.position = Vector2(left + width - 232, _gift.position.y - 235)
 	_bar.queue_redraw()
 
 
 func update(level: int, reached: int, done: int, place: int, who: int) -> void:
 	_play.text = tr("LEVEL") % level
+	_play.color = [Palette.GOOD, Color("f0642e"), Color("d92f5f")][Wallet.hard(level)]
 	_part = done % Wallet.GIFT_EVERY
 	_level = reached
 	_place = place
@@ -196,6 +190,9 @@ func _draw_bar() -> void:
 		elif i == Tab.RANKING and not locked(i) and _place > 0:
 			hud._box(_bar, Rect2(at + Vector2(12, -74), Vector2(84, 46)), Palette.DANGER, 23)
 			hud._text(_bar, at + Vector2(54, -52), "#%d" % _place, 32, Palette.CREAM)
+		elif i == Tab.FESTIVAL and _can_build:
+			_bar.draw_circle(at + Vector2(54, -52), 24, Palette.CREAM, true, -1, true)
+			_bar.draw_circle(at + Vector2(54, -52), 18, Palette.DANGER, true, -1, true)
 
 
 func _icon(i: int, at: Vector2, s: float) -> void:
@@ -234,6 +231,13 @@ func _icon(i: int, at: Vector2, s: float) -> void:
 				hud._box(on, Rect2(Vector2(-.36, -.6) * s, Vector2(.72, 1.2) * s), [Color("ff4f86"), Color("ff9d2e"), Color("22b5e8")][n + 1], s * .1)
 			on.draw_set_transform(Vector2.ZERO)
 			hud._star(on, at, s * .27, Color("ffc21c"))
-		Tab.LEVELS:
-			for n in 9:
-				hud._box(on, Rect2(at + (Vector2(n % 3 - 1.5, n / 3 - 1.5) * .54 + Vector2(.03, .03)) * s, Vector2(.48, .48) * s), Palette.KINDS[[4, 1, 5, 2, 0, 3, 1, 5, 2][n]].lightened(.12), s * .12)
+		Tab.FESTIVAL:
+			# Reuzenrad
+			for x: float in [-1.0, 1.0]:
+				on.draw_line(at + Vector2(0, -.12) * s, at + Vector2(.55 * x, .88) * s, Palette.CREAM, s * .13, true)
+			on.draw_arc(at + Vector2(0, -.12) * s, s * .68, 0, TAU, 40, Color("ff86c3"), s * .13, true)
+			for n in 6:
+				var out := Vector2.from_angle(TAU * n / 6.0 + .26) * s * .68
+				on.draw_line(at + Vector2(0, -.12) * s, at + Vector2(0, -.12) * s + out, Color("ff86c3"), s * .06, true)
+				on.draw_circle(at + Vector2(0, -.12) * s + out, s * .19, Palette.KINDS[[0, 1, 2, 3, 5, 2][n]].lightened(.1), true, -1, true)
+			hud._star(on, at + Vector2(0, -.12) * s, s * .24, Color("ffc21c"))

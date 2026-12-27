@@ -5,8 +5,8 @@ extends RefCounted
 
 const NAMES := ["Luna", "Miso", "Koko", "Ziggy", "Pip", "Nova", "Bobbi", "Taco", "Mimi", "Jazz", "Otis", "Fizz", "Lola", "Momo", "Remy", "Kiki", "Dino", "Suki", "Toto"]
 const ROUND := 3 * 86400
-const PRIZES := [300, 200, 150]          # nummer 1, 2 en 3
-const TOP_TEN := 50
+const PRIZES := [150, 100, 75]          # nummer 1, 2 en 3
+const TOP_TEN := 25
 
 var began := 0
 var points := 0

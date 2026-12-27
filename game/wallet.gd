@@ -4,11 +4,11 @@ extends RefCounted
 
 enum { PAUSE, SURF, ARTIST }
 
-const PRICE: Array[int] = [40, 60, 100]  # klok stil, één groep, hele kleur
+const PRICE: Array[int] = [80, 120, 200]  # klok stil, één groep, hele kleur
 const PAUSE_TIME := 10.0
 const HEAD_START := 10.0                 # klok vooraf gekozen: zoveel seconden erbij
 const EXTRA_TIME := 30.0
-const EXTRA_PRICE := 50
+const EXTRA_PRICE := 100
 const START := 100
 const GIFT := 1                          # van elk hulpje bij het begin, na de gratis eerste keer
 const FROM_LEVEL: Array[int] = [3, 5, 7] # vanaf hier wordt het hulpje uitgelegd
@@ -37,11 +37,14 @@ func lesson(level: int) -> int:
 	return -1
 
 
-## Elk vijfde level is het grote feest. Nog eens spelen levert een beetje op.
+## 0 = gewoon, 1 = moeilijk (elk vijfde), 2 = heel moeilijk (elk tiende). De tijd volgt uit tools/make_levels.gd.
+static func hard(level: int) -> int:
+	return 0 if level < 10 or level % 5 else 2 if level % 10 == 0 else 1
+
+
+## Nog eens spelen levert bijna niets op. Verdubbelen kan met een filmpje.
 static func reward(level: int, first_time: bool) -> int:
-	if not first_time:
-		return 5
-	return 50 if level % 5 == 0 else 20
+	return [10, 25, 50][hard(level)] if first_time else 2
 
 
 # --- winkel ------------------------------------------------------------------------------
@@ -58,10 +61,11 @@ const SHOP: Array[Dictionary] = [
 	{"id": "large", "coins": 8000, "help": 0, "hours": 0, "no_ads": false, "price": "€ 9,99"},
 	{"id": "no_ads", "coins": 0, "help": 0, "hours": 0, "no_ads": true, "price": "€ 3,99"},
 ]
-const FILM_COINS := 30
+const DOUBLE_FROM := 3                    # vanaf dit level kan je winst keer twee met een filmpje
+const FILM_COINS := 20
 const FILMS_A_DAY := 5
 const GIFT_EVERY := 10                   # cadeau na elke tien gehaalde levels
-const GIFT_COINS := 100
+const GIFT_COINS := 50
 const ADS_FROM := 10                     # reclame tussen levels: niet eerder, niet vaker
 const ADS_EVERY := 3
 const ADS_GAP := 120.0
@@ -82,10 +86,12 @@ func count_film(day: int) -> void:
 	film_day = day
 
 
-func add(more_coins: int, help: int) -> void:
+## kind: alleen dit hulpje; anders van elk.
+func add(more_coins: int, help: int, only := -1) -> void:
 	coins += more_coins
 	for kind in stock.size():
-		stock[kind] += help
+		if only < 0 or kind == only:
+			stock[kind] += help
 
 
 func bought(id: String, now: int) -> void:
@@ -103,7 +109,7 @@ func bought(id: String, now: int) -> void:
 
 const LIVES := 5
 const LIFE_TIME := 20 * 60               # zo snel komt er een bij
-const LIVES_PRICE := 100                 # in één keer vol
+const LIFE_PRICE := 60                   # per leven; je koopt alles wat je mist
 
 var lives := LIVES
 var life_from := 0                       # sinds wanneer het volgende leven onderweg is
@@ -116,6 +122,10 @@ func refresh_lives(now: int) -> void:
 	while lives < LIVES and now - life_from >= LIFE_TIME:
 		lives += 1
 		life_from += LIFE_TIME
+
+
+func lives_price() -> int:
+	return (LIVES - lives) * LIFE_PRICE
 
 
 func endless(now: int) -> bool:

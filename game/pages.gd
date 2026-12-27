@@ -262,11 +262,11 @@ func face(on: CanvasItem, at: Vector2, i: int, s := 1.0, extra := -1) -> void:
 # --- je festival -------------------------------------------------------------------------
 
 func show_build(festival: Festival) -> void:
-	var panel := hud._open(Vector2(1000, 1500), .5, .55, Home.Tab.HOME)
-	hud._button(panel, Vector2(110, 110), Vector2(855, 35), SAND, JuicyButton.Icon.CLOSE).pressed.connect(hud.hide_overlay)
+	var panel := hud._open(Vector2(1000, 1500), .5, .55, Home.Tab.FESTIVAL)
+	_close(panel)
 	_layer(panel, func(on: Control) -> void:
-		hud._text(on, Vector2(460, 68), "%s  %d/%d" % [tr_("FESTIVAL"), festival.built.size(), Festival.ITEMS.size()], 62, Palette.INK, 720)
-		hud._text(on, Vector2(460, 138), tr_("FESTIVAL_GAIN") % Festival.PER_WIN, 38, Color(Palette.INK, .65), 760)
+		hud._text(on, Vector2(500, 68), "%s  %d/%d" % [tr_("FESTIVAL"), festival.built.size(), Festival.ITEMS.size()], 62, Palette.INK, 720)
+		hud._text(on, Vector2(500, 138), tr_("FESTIVAL_GAIN") % Festival.PER_WIN, 38, Color(Palette.INK, .65), 760)
 		for i in Festival.ITEMS.size():
 			var at := Vector2(40 + i % 2 * 470, 200 + i / 2 * 318)
 			var have := festival.built.has(i)
@@ -333,7 +333,7 @@ func show_ready(id: int) -> void:
 	_close(panel)
 	_layer(panel, func(on: Control) -> void:
 		hud._text(on, Vector2(450, 95), tr_("LEVEL") % id, 84, Palette.INK, 560)
-		hud._text(on, Vector2(450, 200), tr_("READY"), 46, Color(Palette.INK, .75), 800))
+		hud._text(on, Vector2(450, 200), tr_("HARD") % Wallet.reward(id, true) if Wallet.hard(id) else tr_("READY"), 46, Color("d92f5f") if Wallet.hard(id) else Color(Palette.INK, .75), 800))
 	var picked := {}
 	for k in 3:
 		var b := hud._button(panel, Vector2(245, 260), Vector2(62 + k * 265, 265), Hud.BOOST[k][1], Hud.BOOST[k][0])
@@ -373,21 +373,28 @@ func show_ready(id: int) -> void:
 
 func show_lives() -> void:
 	var w := hud._wallet
-	var panel := hud._open(Vector2(800, 850))
+	var full := w.lives >= Wallet.LIVES or w.endless(int(Time.get_unix_time_from_system()))
+	var panel := hud._open(Vector2(800, 640 if full else 920))
 	_close(panel)
+	_layer(panel, func(on: Control) -> void:
+		var lines := tr_("LIVES_ABOUT").split("|")
+		for n in lines.size():
+			hud._text(on, Vector2(400, panel.size.y - 105 + n * 48), lines[n], 38, Color(Palette.INK, .7), 720))
 	var art := _layer(panel, func(on: Control) -> void:
 		var now := int(Time.get_unix_time_from_system())
 		JuicyButton.draw_heart(on, Vector2(400, 220), 135)
 		hud._text(on, Vector2(400, 215), str(w.lives), 130, Palette.CREAM)
 		hud._text(on, Vector2(400, 430), tr_("FULL") if w.lives >= Wallet.LIVES else tr_("NEXT_LIFE") % time_text(w.life_left(now)), 50, Palette.INK, 700))
 	art.create_tween().set_loops().tween_callback(art.queue_redraw).set_delay(.5)
+	if full:
+		return
 	var film := hud._button(panel, Vector2(320, 230), Vector2(65, 540), Palette.GOOD, JuicyButton.Icon.NONE, "+1")
 	film.ink = Palette.CREAM
 	film.sub = "film"
 	film.pressed.connect(hud._play_film.bind(-4))
-	var can := w.coins >= Wallet.LIVES_PRICE
+	var can := w.coins >= w.lives_price()
 	var pay := hud._button(panel, Vector2(320, 230), Vector2(415, 540), Color("ffc21c") if can else Color("e2cfb0"), JuicyButton.Icon.NONE, "+%d" % (Wallet.LIVES - w.lives))
-	pay.sub = str(Wallet.LIVES_PRICE)
+	pay.sub = str(w.lives_price())
 	pay.pressed.connect(func() -> void:
 		if can:
 			hud.fill_lives.emit()

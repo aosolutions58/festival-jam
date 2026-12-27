@@ -5,15 +5,15 @@ extends Node3D
 # prijs, plek (het podium staat op z = -35)
 const ITEMS := [
 	{"price": 100, "at": Vector3(0, 0, -35)},        # lampjes
-	{"price": 200, "at": Vector3(-4.95, .06, -29.3)},  # ijskraam
-	{"price": 300, "at": Vector3(4.95, .06, -29.3)},   # popcorn
-	{"price": 400, "at": Vector3(0, .06, -32.3)},    # ballonnen, aan twee kanten
-	{"price": 600, "at": Vector3(-3.7, .06, -21.6)}, # vuurwerk
-	{"price": 800, "at": Vector3(-2.9, 3.3, -41)},   # luchtballon
-	{"price": 1200, "at": Vector3(3.0, 1.3, -42.5)},   # reuzenrad
-	{"price": 2000, "at": Vector3(0, 0, -35)},       # gouden podium
+	{"price": 250, "at": Vector3(-4.95, .06, -29.3)},  # ijskraam
+	{"price": 400, "at": Vector3(4.95, .06, -29.3)},   # popcorn
+	{"price": 650, "at": Vector3(0, .06, -32.3)},    # ballonnen, aan twee kanten
+	{"price": 1000, "at": Vector3(-3.7, .06, -21.6)}, # vuurwerk
+	{"price": 1500, "at": Vector3(-2.9, 3.3, -41)},   # luchtballon
+	{"price": 2500, "at": Vector3(3.0, 1.3, -42.5)},   # reuzenrad
+	{"price": 4000, "at": Vector3(0, 0, -35)},       # gouden podium
 ]
-const PER_WIN := 2                       # extra munten per attractie bij elk nieuw level
+const PER_WIN := 1                       # extra munten per attractie bij elk nieuw level
 const BURSTS := 3
 
 var built := {}
