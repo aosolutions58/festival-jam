@@ -20,6 +20,7 @@ aosolutions-logo, uit npm-pakket @fontsource-variable/sora); dat schrijft `web/s
 | `art/` | Het Blender-script dat ze maakt |
 | `levels/` | Eén JSON-bestand per level |
 | `tools/` | Levels maken en controleren, automatische speltest |
+| `engine/` | Kleine webversie van Godot (`web.zip`) en hoe die gebouwd is |
 | `web/` | Laadscherm van de webversie |
 
 ## Opdrachten
@@ -28,6 +29,7 @@ aosolutions-logo, uit npm-pakket @fontsource-variable/sora); dat schrijft `web/s
 godot --path .                                                              # spelen
 godot --headless --path . -s tools/check_levels.gd                          # oplosbaarheid
 godot --headless --fixed-fps 60 --path . -s tools/playtest.gd               # speltest
+godot --headless --fixed-fps 60 --path . -s tools/stresstest.gd             # raar doen, mag nooit stuk
 godot --headless --path . -s tools/make_levels.gd -- 7                      # level 7 opnieuw maken
 ```
 

@@ -27,10 +27,8 @@ jobs:
         id: cache
         uses: actions/cache@v4
         with:
-          path: |
-            ~/godot
-            ~/.local/share/godot/export_templates
-          key: godot-${{ env.GODOT }}-web
+          path: ~/godot
+          key: godot-${{ env.GODOT }}
 
       - name: Godot ophalen
         if: steps.cache.outputs.cache-hit != 'true'
@@ -38,13 +36,10 @@ jobs:
           base="https://github.com/godotengine/godot-builds/releases/download/${GODOT}-stable"
           curl -fsSL --retry 3 -O "$base/SHA512-SUMS.txt"
           curl -fsSL --retry 3 -O "$base/Godot_v${GODOT}-stable_linux.x86_64.zip"
-          curl -fsSL --retry 3 -O "$base/Godot_v${GODOT}-stable_export_templates.tpz"
           sha512sum --check --ignore-missing --strict SHA512-SUMS.txt
-          mkdir -p ~/godot "$HOME/.local/share/godot/export_templates/${GODOT}.stable"
+          mkdir -p ~/godot
           unzip -qo "Godot_v${GODOT}-stable_linux.x86_64.zip" -d ~/godot
           mv ~/godot/Godot_v* ~/godot/godot
-          unzip -qoj "Godot_v${GODOT}-stable_export_templates.tpz" 'templates/web_nothreads*' templates/version.txt \
-            -d "$HOME/.local/share/godot/export_templates/${GODOT}.stable"
           rm -f Godot_v* SHA512-SUMS.txt
 
       - run: echo "$HOME/godot" >> "$GITHUB_PATH"
@@ -62,13 +57,18 @@ jobs:
           done
           for taak in $taken; do wait $taak; done
 
+      - name: Stresstest
+        run: |
+          timeout 200 godot --headless --fixed-fps 60 --path . -s tools/stresstest.gd -- 1 2>&1 | tee stress.log
+          test "${PIPESTATUS[0]}" -eq 0 && ! grep -q "SCRIPT ERROR" stress.log && rm stress.log
+
       - name: Webversie bouwen
         run: |
           sed -i "s|^config/version=.*|config/version=\"0.1.${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7}\"|" project.godot
           mkdir -p build/web
           godot --headless --path . --export-release Web
           cp web/poster.jpg build/web/
-          test -s build/web/index.wasm
+          test -s build/web/index.wasm && cmp build/web/index.wasm <(unzip -p engine/web.zip godot.wasm)
           size=$(stat -c %s build/web/index.pck)
           echo "Spelpakket: $((size / 1024)) KB (maximum 8192 KB)"
           test "$size" -gt 100000 && test "$size" -lt 8388608

@@ -26,6 +26,7 @@ var _view := Vector2(11, 20)
 var _play_z := 0.0
 var _show_z := 0.0
 var _showing := false
+var _big := false                        # groot feest na dit level
 var _warm := 8
 
 
@@ -72,6 +73,7 @@ func load_level(id: int) -> void:
 	_timeline.clear()
 	crowd.people.clear()
 	_showing = false
+	_big = id % 5 == 0
 	Sound.party(false)
 	arrow.hide()
 	if _warm <= 0:
@@ -227,22 +229,27 @@ func lose() -> void:
 func win() -> void:
 	if not accept_input:
 		return
-	stay_busy(7.0)
+	# Kort feest na elk level; elk vijfde level pakt groot uit. Tikken slaat het over.
+	var long := 2.2 if _big else 0.0
+	stay_busy(3.4 + long)
 	accept_input = false
 	arrow.hide()
-	# Eerst de laatsten zien weglopen, dan schuift het beeld mee naar het podium.
-	after(1.5, func() -> void:
+	for p in crowd.people:
+		p.hurry = 1.7
+	after(.45, func() -> void:
 		_showing = true
 		crowd.min_z = -999.0
 		_stage.position = Vector3(0, 0, SHOW_Z)
 		_stage.show()
 		_stage.set_energy(1.0)
 		Sound.party(true)
+		Sound.play("win")
+		Sound.buzz(45)
 		var tw := create_tween()
-		tw.tween_property(camera, "position", _cam(_show_z), 1.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT))
-	for i in 6:
-		after(2.9 + .16 * i, confetti.burst.bind(Vector3([-3.6, 3.6, -1.4, 1.4, -2.6, 2.6][i], 1.4, SHOW_Z + [1.6, 1.6, 5, 5, 9, 9][i])))
-	after(5.4, _finish)
+		tw.tween_property(camera, "position", _cam(_show_z), .85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT))
+	for i in (16 if _big else 5):
+		after(1.25 + .16 * i, confetti.burst.bind(Vector3([-3.6, 3.6, -1.4, 1.4, 0.0][i % 5], 1.4, SHOW_Z + [1.6, 1.6, 6, 6, 9][i % 5])))
+	after(2.7 + long, _finish)
 
 
 func _finish() -> void:

@@ -17,6 +17,7 @@ var _moving_until := 0
 var _overlay := Control.new()
 var _scrim := ColorRect.new()
 var _panel: Control
+var _height := .5             # 0 = bovenaan, 1 = onderaan
 var _stats: Label
 
 
@@ -67,7 +68,7 @@ func _layout() -> void:
 	_bar.size = Vector2(width - 270 - 352, 56)
 	_bar.queue_redraw()
 	if _panel:
-		_panel.position = (size - _panel.size) / 2
+		_panel.position = Vector2((size.x - _panel.size.x) / 2, (size.y - _panel.size.y) * _height)
 
 
 func set_level(id: int) -> void:
@@ -140,7 +141,9 @@ func hide_overlay() -> void:
 	tw.chain().tween_callback(_overlay.hide)
 
 
-func _open(size_px: Vector2) -> Control:
+func _open(size_px: Vector2, height := .5, dark := .55) -> Control:
+	_height = height
+	_scrim.color.a = dark
 	_moving_until = Time.get_ticks_msec() + 900
 	if _panel:
 		_panel.queue_free()
@@ -164,7 +167,8 @@ func _open(size_px: Vector2) -> Control:
 
 
 func show_result(won: bool) -> void:
-	var panel := _open(Vector2(720, 700))
+	# Na winst laag en zonder donkere waas: het feest blijft in beeld.
+	var panel := _open(Vector2(720, 700), .78, 0.0) if won else _open(Vector2(720, 700))
 	var art := Control.new()
 	art.position = Vector2(360, 235)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE

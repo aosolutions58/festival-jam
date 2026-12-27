@@ -33,6 +33,7 @@ var way := PackedVector3Array()
 var step := 0
 var along := 0.0             # afgelegd binnen het huidige stukje
 var speed := 0.0
+var hurry := 1.0             # laatste groep: doorlopen, het feest begint
 var on_arrive := Callable()
 
 
@@ -65,7 +66,7 @@ func update(delta: float, now: float) -> void:
 func _walk(delta: float) -> void:
 	walk = move_toward(walk, 1.0, delta * 10.0)
 	# Voorbij het veld, buiten beeld, mag het sneller.
-	speed = move_toward(speed, 11.0 if pos.z > -9.0 else 24.0, delta * 40.0)
+	speed = move_toward(speed, (11.0 if pos.z > -9.0 else 24.0) * hurry, delta * 40.0)
 	along += speed * delta
 	while step < way.size() - 1:
 		var length := way[step].distance_to(way[step + 1])

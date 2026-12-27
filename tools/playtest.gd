@@ -116,7 +116,7 @@ func _end(what: String, want: bool) -> void:
 		_fail("%s: %d keer iemand naast de weg" % [what, off_road])
 	if result == 1:
 		for p in board.crowd.people:
-			if p.mode != Person.Mode.STAND or p.pos.z > -20.0:
+			if p.pos.z > -17.0:
 				_fail("%s: iemand is niet aangekomen" % what)
 
 

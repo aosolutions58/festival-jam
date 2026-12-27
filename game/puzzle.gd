@@ -279,6 +279,7 @@ func _go(i: int, g: int, cells: Dictionary) -> void:
 	var dir := Vector2(Rules.DIRS[side])
 	var m := _mats[i]
 	rules.at[i] = null
+	_hint = []
 	# Voorste eerst: gerekend naar de poort toe.
 	var order := range(m.people.size())
 	var ahead := func(n: int) -> float: return Vector2(m.people[n].pos.x, m.people[n].pos.z).dot(dir)

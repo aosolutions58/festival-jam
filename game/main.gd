@@ -54,8 +54,9 @@ func _on_finished(won: bool) -> void:
 	if won:
 		_done[_level_id] = true
 		_write_progress()
-	Sound.play("win" if won else "lose")
-	Sound.buzz(45 if won else 70)
+	if not won:
+		Sound.play("lose")
+		Sound.buzz(70)
 	_hud.show_result(won)
 
 
