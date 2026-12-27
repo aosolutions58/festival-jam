@@ -1,9 +1,9 @@
 extends Node3D
 ## Verloop van het spel: level laden, winnen, verliezen, voortgang bewaren.
 
-const SAVE := "user://progress.cfg"
-
-var _board := Board.new()
+var _save := "user://progress.cfg"
+var _trial := false          # de drie proefpuzzels: ...?spel=proef
+var _board: Node3D
 var _hud := Hud.new()
 var _level_id := 1
 var _count := 0
@@ -16,7 +16,14 @@ var _tuning_done := false
 
 
 func _ready() -> void:
-	_count = LevelData.count_levels()
+	_trial = OS.get_cmdline_user_args().has("proef")
+	if OS.has_feature("web"):
+		_trial = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('spel') || ''")) == "proef"
+	# Pas laden wat nodig is: elk spel heeft een eigen grondplaat.
+	_board = load("res://proto/trial_board.gd" if _trial else "res://game/board.gd").new()
+	if _trial:
+		_save = "user://proef.cfg"
+	_count = 3 if _trial else LevelData.count_levels()
 	_read_progress()
 	add_child(_board)
 	add_child(_hud)
@@ -41,7 +48,10 @@ func _start(id: int) -> void:
 	_level_id = id
 	_hud.hide_overlay()
 	_hud.set_level(id)
-	_board.load_level(LevelData.load_level(id))
+	if _trial:
+		_board.load_level(id)
+	else:
+		_board.load_level(LevelData.load_level(id))
 	_write_progress()
 
 
@@ -56,6 +66,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Reageert op het neerzetten van de vinger, niet op het loslaten.
 	if event is InputEventScreenTouch and event.pressed:
 		_board.tap(event.position)
+	elif _trial and event is InputEventScreenDrag:
+		_board.drag(event.position)
+	elif _trial and event is InputEventScreenTouch:
+		_board.lift()
 
 
 ## Meet per 2 seconden. Onder 50 fps tekenen we op lagere resolutie; helpt dat niet
@@ -85,7 +99,7 @@ func _process(delta: float) -> void:
 
 func _read_progress() -> void:
 	var f := ConfigFile.new()
-	if f.load(SAVE) != OK:
+	if f.load(_save) != OK:
 		return
 	_level_id = clampi(int(f.get_value("game", "level", 1)), 1, maxi(_count, 1))
 	for id: int in f.get_value("game", "done", []):
@@ -96,4 +110,4 @@ func _write_progress() -> void:
 	var f := ConfigFile.new()
 	f.set_value("game", "level", _level_id)
 	f.set_value("game", "done", _done.keys())
-	f.save(SAVE)
+	f.save(_save)

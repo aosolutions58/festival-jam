@@ -65,7 +65,7 @@ func queue_at(where: Transform3D, size_now: float, depth: int, delay := 0.0, fro
 	var tw := _fresh_tween().set_parallel()
 	tw.tween_property(self, "position", where.origin, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(delay)
 	tw.tween_property(self, "scale", Vector3.ONE * size_now, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(delay)
-	tw.tween_method(_set_fade, _fade, 0.0 if depth == 0 else .3, .2).set_delay(delay)
+	tw.tween_method(_set_fade, _fade, 0.0 if depth == 0 else (.3 if depth < 9 else .5), .2).set_delay(delay)
 
 
 ## Directe reactie op de vinger, ook als het poortje nog even bezet is.
@@ -88,12 +88,13 @@ func fly_to(target: Gate) -> void:
 	var to := target.position + Gate.BOARD
 	var lift := Vector3(0, 3.2, 1.0)
 	var tilt := rotation.x
+	var skew := rotation.z
 	var size_from := _home_scale
 	var tw := _fresh_tween()
 	tw.tween_property(self, "scale", Vector3.ONE * _home_scale * .88, .045)
 	tw.tween_method(func(t: float) -> void:
 		position = from.bezier_interpolate(from.lerp(to, .3) + lift, to + lift * .6, to, t)
-		rotation = Vector3(lerpf(tilt, deg_to_rad(Gate.BOARD_TILT), t), 0, sin(t * PI) * clampf(from.x - to.x, -1, 1) * .22)
+		rotation = Vector3(lerpf(tilt, deg_to_rad(Gate.BOARD_TILT), t), 0, skew * (1.0 - t) + sin(t * PI) * clampf(from.x - to.x, -1, 1) * .22)
 		scale = Vector3.ONE * lerpf(size_from, Gate.BOARD_SIZE, t), 0.0, 1.0, .27) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(func() -> void:

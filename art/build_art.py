@@ -933,6 +933,30 @@ def ground():
     s.render.image_settings.file_format = "PNG"
 
 
+def ground_shot(pol, hidden, w, h, z, res, name):
+    """Foto van de grond recht van boven. hidden = wel schaduw, zelf niet in beeld."""
+    s = bpy.context.scene
+    for ob in hidden:
+        ob.visible_camera = False
+    for ob in (pol.build("pol", ao=0), *hidden):
+        m = material("vc", (0, 0, 0), .8, .2)
+        at = m.node_tree.nodes.new("ShaderNodeVertexColor")
+        at.layer_name = "Col"
+        g = m.node_tree.nodes.new("ShaderNodeGamma")
+        g.inputs[1].default_value = 2.2
+        m.node_tree.links.new(at.outputs[0], g.inputs[0])
+        m.node_tree.links.new(g.outputs[0], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+        ob.data.materials.append(m)
+    light_world(top=(.78, .84, 1), side=(.62, .66, .95), low=(.6, .5, .7), power=.62)
+    sun(SUN, 2.35, 7)
+    cam_top(w, h, (0, z))
+    s.render.resolution_x, s.render.resolution_y = res
+    s.cycles.samples = 14
+    s.cycles.use_denoising = True
+    s.render.filepath = os.path.join(OUT, name + ".png")
+    bpy.ops.render.render(write_still=True)
+
+
 def shadows():
     """Echte zachte schaduw van een figuur als klein plaatje."""
     import numpy as np
@@ -970,7 +994,86 @@ def shadows():
         im.save()
 
 
-STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows, "poster": poster}
+# --- proef: drie puzzels ------------------------------------------------------------------
+# Maten gelijk aan TrialBoard in proto/trial_board.gd.
+SHOW_Z = -35.0
+LW, LH, LZ = 14.0, 54.0, -14.0
+
+
+def trial_scenery():
+    k = Model()
+    for i, (x, z, s) in enumerate(((-6.3, -13.6, 1.0), (6.4, -13.2, 1.05), (-3.6, -14.6, .8), (3.7, -14.8, .85), (-6.6, -7.5, 1.0), (6.7, -6.8, 1.0),
+                                   (-6.5, -.5, .95), (6.6, .2, .95), (-6.7, 5.0, 1.0), (6.7, 5.6, 1.0),
+                                   (-6.4, -18.5, 1.1), (6.5, -18.9, 1.1), (-6.7, -23.5, 1.1), (6.7, -24, 1.15), (-6.6, -29, 1.1), (6.7, -29.5, 1.1),
+                                   (-6.6, -36.6, 1.3), (6.7, -36.2, 1.3), (-1.8, -39.5, 1.2), (1.9, -39.8, 1.2))):
+        tree(k, x, z, s, i)
+    for i, (x, z, s) in enumerate(((-5.7, -10.6, .65), (5.7, -10.0, .7), (-5.6, -3.6, .6), (5.7, -3.2, .6), (-2.4, -13.0, .6), (2.5, -12.9, .6),
+                                   (-5.8, -21, .7), (5.8, -26.5, .7))):
+        bush(k, x, z, s, i)
+    tent(k, -4.5, -39.6, 1.15, "ee4f4f", CREAM)
+    tent(k, 4.6, -39.8, 1.2, "5a8df5", CREAM)
+    for s in (-1, 1):
+        pole(k, s * 1.75, -12.3, 2.0)
+        pole(k, s * 5.5, -20.0, 2.7)
+        pole(k, s * 5.5, -26.0, 2.7)
+        bunting(k, (s * 5.5, 2.7, -20.0), (s * 5.5, 2.7, -26.0), .5, 10, 2 + s)
+    bunting(k, (-1.75, 2.0, -12.3), (1.75, 2.0, -12.3), .3, 6)
+    return k
+
+
+def trial():
+    global DETAIL
+    reset()
+    DETAIL = .8
+    save([trial_scenery().build("trial_decor", ao=.6, ao_dist=1.2, floor=0)], "../../proto/trial")
+
+
+def trial_ground():
+    s = reset()
+    bpy.ops.mesh.primitive_plane_add(size=160, rotation=(-math.pi / 2, 0, 0))
+    bpy.context.object.data.materials.append(node_ground())
+    curb = material("stoeprand", lin("fff6ea"), .8, .2)
+    path = material("pad", lin("c3bff0"), .85, .15)
+    floor_a = material("dansvloer", lin("f3b7dc"), .8, .2)
+    floor_b = material("straal", lin("fbcbe6"), .8, .2)
+
+    def bed(x, z, bw, bd, rad, m, y):
+        plate(None, bw, bd, x, z, rad, y, m)
+    # Weg naar het podium en het veld daar.
+    bed(0, -13.7, 2.9, 12.0, .3, curb, .044)
+    bed(0, -13.7, 2.56, 12.0, .2, path, .058)
+    bed(0, -27.0, 10.4, 18.6, 1.2, curb, .046)
+    bed(0, -27.0, 10.06, 18.26, 1.05, floor_a, .062)
+    rays = Model()
+    n = 15
+    for i in range(0, n, 2):
+        pts = [(0, -36.0)]
+        for j in range(9):
+            a = math.pi * (i + j / 8) / n
+            dx, dz = math.cos(a), max(math.sin(a), 1e-4)
+            t = min(4.9 / max(abs(dx), 1e-6), 17.0 / dz)
+            pts.append((dx * t, -36.0 + dz * t))
+        rays.add([(x, .0652, z) for x, z in pts], [(0, j, j + 1) for j in range(1, len(pts) - 1)])
+    rays.build("stralen", ao=0).data.materials.append(floor_b)
+    pol = Model()
+    for i in range(620):
+        x, z = rnd.uniform(-8, 8), rnd.uniform(-42, 12)
+        if (abs(x) < 5.3 and -11 < z < 11) or (abs(x) < 1.8 and -20 < z < -11) or (abs(x) < 5.5 and -37 < z < -17.4):
+            continue
+        c = rnd.choice(["ffffff", "ffe27a", "ff9ec7"])
+        if i % 3 == 0:
+            for j in range(4):
+                a = math.tau * j / 4
+                pol.ball((x + math.cos(a) * .07, .05, z + math.sin(a) * .07), (.055, .03, .055), 6, 4, color=c)
+        else:
+            for j in (-1, 0, 1):
+                pol.capsule((x + j * .06, 0, z), (x + j * .13, .2, z), .025, .008, sides=5, cuts=1, color="6cc265")
+    stage_ob = main_stage().build("podium", ao=0)
+    stage_ob.matrix_world = move(0, 0, SHOW_Z)
+    ground_shot(pol, [trial_scenery().build("decor", ao=0), stage_ob], LW, LH, LZ, (1062, 4096), "../../proto/trial_ground")
+
+
+STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows, "poster": poster, "trial": trial, "trialground": trial_ground}
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(STEPS)
 for a in args:
     STEPS[a]()

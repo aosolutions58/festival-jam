@@ -8,6 +8,7 @@ const CAPACITY := 128
 
 var people: Array[Person] = []
 var max_x := 99.0            # naast de schermrand: niet tekenen
+var min_z := -999.0          # voorbij de bovenrand: wel bewegen, niet tekenen
 var head := 0                # voorste in de rij, zoals nu te zien
 var path := PackedVector3Array()
 const PATH_STEP := 0.1
@@ -153,6 +154,8 @@ func update(delta: float, now: float) -> void:
 			continue
 		for n in steps:
 			p.update(h, now)
+		if p.pos.z < min_z:
+			continue
 		var n := counts[p.kind]
 		if n >= CAPACITY or shade >= CAPACITY:
 			continue
