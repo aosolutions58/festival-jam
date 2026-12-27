@@ -298,7 +298,8 @@ def person(kind, badge=.245):
     # Muts met omslag, daarop het symbool.
     k.lathe([(.35, .085), (.352, .15), (.325, .24), (.25, .325), (.13, .375), (.001, .39)], 14, m=h, mat=TINT)
     k.lathe([(.32, .05), (.365, .05), (.385, .09), (.38, .135), (.35, .155)], 14, m=h, mat=PALE)
-    k.symbol(kind, .09, .15, m=move(0, 1.47, -.17) @ rot(x=-42) @ move(0, (badge - .245) * .8, 0) @ size(badge), seg=1, color="ecdcc2", clean=True)
+    if badge:
+        k.symbol(kind, .09, .15, m=move(0, 1.47, -.17) @ rot(x=-42) @ move(0, (badge - .245) * .8, 0) @ size(badge), seg=1, color="ecdcc2", clean=True)
     return k
 
 
@@ -1012,7 +1013,7 @@ def loop():
     global DETAIL
     reset()
     DETAIL = .52
-    save([person(i, .15).build("low_%d" % i, ao=.6, ao_dist=.5, floor=0) for i in range(6)], "people_low")
+    save([person(i, 0).build("low_%d" % i, ao=.6, ao_dist=.5, floor=0) for i in range(6)], "people_low")
     reset()
     DETAIL = .66
     b = bear().build("bear", ao=.5, ao_dist=.6, floor=0)
@@ -1056,7 +1057,7 @@ def loop_ground():
     bed(0, cz, w + 1.86, d + 1.86, r_ + .93, curb, .048)
     bed(0, cz, w + 1.56, d + 1.56, r_ + .78, path, .070)
     bed(0, cz, w - 1.5, d - 1.5, r_ - .6, curb, .082)
-    bed(0, cz, w - 1.8, d - 1.8, r_ - .72, floor_a, .094)
+    bed(0, cz, w - 1.8, d - 1.8, r_ - .72, material("veld", lin("fff1d6"), .85, .15), .094)
     chev = Model()
 
     def arrow_at(x, z, turn):

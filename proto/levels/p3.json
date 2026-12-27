@@ -2,42 +2,34 @@
   "columns": [
     [
       "Y4",
+      "G2",
+      "K6",
+      "Y3",
+      "K3"
+    ],
+    [
+      "R1",
+      "B6",
+      "K1",
+      "Y1"
+    ],
+    [
+      "K1",
+      "B6",
       "K4",
-      "K7",
-      "B5",
-      "R1"
-    ],
-    [
-      "Y7",
-      "G8",
-      "P2",
-      "B8",
-      "B4"
-    ],
-    [
-      "Y4",
-      "K5",
-      "G4",
-      "B4"
-    ],
-    [
-      "K4",
-      "B7",
-      "Y6",
-      "B6"
+      "K1"
     ]
   ],
   "id": 3,
   "picture": [
-    "BBBBRBBBB",
-    "BBBKKKBBB",
-    "BBKKKKKBB",
-    "BKKPKKKKB",
-    "BKKKKPKKB",
-    "BYYYYYYYB",
-    "BBYYYYYBB",
-    "GBYYYYYBG",
-    "GBBYYYBBG",
-    "GGGGYGGGG"
+    "..KKK..",
+    ".KBBBK.",
+    "KBYYYBK",
+    "KBYRYBK",
+    "KBYYYBK",
+    ".KBBBK.",
+    "..KKK..",
+    "...G...",
+    "...G..."
   ]
 }

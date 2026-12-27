@@ -5,9 +5,9 @@ extends SceneTree
 
 # plaatje, kolommen, kleinste en grootste groep, gewenste winkans bij willekeurig spelen
 const PLAN := {
-	1: [["BRRBBRRB", "RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "BRRRRRRB", "BBRRRRBB", "BBBRRBBB"], 3, 6, 12, .75],
-	2: [["BBBBBBBB", "BBYYYYBB", "BYYYYYYB", "BYPYYPYB", "BYYYYYYB", "BYRYYRYB", "BYYRRYYB", "GGYYYYGG", "GGGGGGGG"], 3, 4, 10, .3],
-	3: [["BBBBRBBBB", "BBBKKKBBB", "BBKKKKKBB", "BKKPKKKKB", "BKKKKPKKB", "BYYYYYYYB", "BBYYYYYBB", "GBYYYYYBG", "GBBYYYBBG", "GGGGYGGGG"], 4, 4, 9, .08],
+	1: [[".RR.RR.", "RRRRRRR", "RRYYYRR", ".RRYRR.", "..RRR..", "...R..."], 2, 4, 9, .9],
+	2: [[".YYYYY.", "YYYYYYY", "YYBYBYY", "YYYYYYY", "YRYYYRY", "YYRRRYY", ".YYYYY."], 3, 2, 7, .5],
+	3: [["..KKK..", ".KBBBK.", "KBYYYBK", "KBYRYBK", "KBYYYBK", ".KBBBK.", "..KKK..", "...G...", "...G..."], 3, 1, 6, .2],
 }
 
 
@@ -29,10 +29,12 @@ func _check() -> void:
 		var path := solver.solve()
 		if why == "" and path == [null]:
 			why = "niet oplosbaar"
+		if why == "" and not _good_start(solver):
+			why = "geen enkele beer kan beginnen"
 		if why != "":
 			errors += 1
 		print("polonaise %d: %d mensen, %d beren, winkans willekeurig %.0f%%  %s" % [id, r.cells.size() - r.cells.count(-1),
-			r.columns.reduce(func(n: int, c: Array) -> int: return n + c.size(), 0), solver.chance(rng, 150) * 100.0, why if why != "" else "goed"])
+			r.columns.reduce(func(n: int, c: Array) -> int: return n + c.size(), 0), solver.chance(rng, 300) * 100.0, why if why != "" else "goed"])
 	print("%d fouten" % errors)
 	quit(1 if errors > 0 else 0)
 
@@ -43,7 +45,7 @@ func _make(id: int) -> void:
 	rng.seed = 100 + id
 	var best := {}
 	var score := INF
-	var until := Time.get_ticks_msec() + 45000
+	var until := Time.get_ticks_msec() + 35000
 	while Time.get_ticks_msec() < until and score > .02:
 		var data := {"id": id, "picture": plan[0], "columns": []}
 		var bears: Array = []
@@ -53,7 +55,7 @@ func _make(id: int) -> void:
 				n += row.count("RBYGPK"[k])
 			while n > 0:
 				var take := rng.randi_range(plan[2], plan[3])
-				if n - take < plan[2]:
+				if n - take < plan[2] or n <= plan[2]:
 					take = n if n <= plan[3] else n - plan[2]
 				bears.append("%s%d" % ["RBYGPK"[k], take])
 				n -= take
@@ -67,7 +69,9 @@ func _make(id: int) -> void:
 		for i in bears.size():
 			data.columns[i % int(plan[1])].append(bears[i])
 		var solver := LoopSolver.new(LoopRules.from_dict(data))
-		var off := absf(solver.chance(rng, 60) - plan[4])
+		if not _good_start(solver):
+			continue
+		var off := absf(solver.chance(rng, 40) - plan[4])
 		if off < score and solver.solve() != [null]:
 			score = off
 			best = data
@@ -79,3 +83,9 @@ func _make(id: int) -> void:
 	f.store_string(JSON.stringify(best, "  "))
 	print("polonaise %d gemaakt, afwijking %.2f" % [id, score])
 	quit()
+
+
+## Vooraan staat minstens één beer die meteen iemand kan halen.
+func _good_start(solver: LoopSolver) -> bool:
+	return solver.rules.columns.any(func(col: Array) -> bool:
+		return not solver.rules.plan(solver.rules.cells, col[0], solver.order).is_empty())

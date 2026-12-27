@@ -1,27 +1,21 @@
 {
   "columns": [
     [
-      "R6",
-      "B6",
-      "B10"
+      "R8",
+      "R6"
     ],
     [
       "R9",
-      "R8"
-    ],
-    [
-      "R11",
-      "R6"
+      "Y4"
     ]
   ],
   "id": 1,
   "picture": [
-    "BRRBBRRB",
-    "RRRRRRRR",
-    "RRRRRRRR",
-    "RRRRRRRR",
-    "BRRRRRRB",
-    "BBRRRRBB",
-    "BBBRRBBB"
+    ".RR.RR.",
+    "RRRRRRR",
+    "RRYYYRR",
+    ".RRYRR.",
+    "..RRR..",
+    "...R..."
   ]
 }

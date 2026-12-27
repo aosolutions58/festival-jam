@@ -4,7 +4,7 @@ extends RefCounted
 ## [kleur, aantal]. Een beer loopt één rondje met de klok mee en neemt langs elke rij en kolom
 ## de buitenste persoon mee als die zijn kleur heeft.
 
-const SPOTS := 4
+const SPOTS := 2
 const PICTURE_W := 5.9          # breedte van het plaatje in beeld
 const START_X := -1.0           # hier begint en eindigt het rondje, aan de bovenkant
 
@@ -74,17 +74,26 @@ func outer(on: PackedInt32Array, side: int, n: int) -> int:
 	return -1
 
 
-## Eén rondje alleen op de baan. Past `on` aan en geeft terug hoeveel er over is.
-func lap(on: PackedInt32Array, bear: Vector2i, order: Array) -> int:
-	var left := bear.y
-	for line: Array in order:
-		if left == 0:
+## Wie een beer in één rondje meeneemt: [[nummer van de lijn, vakje], ...].
+func plan(on: PackedInt32Array, bear: Vector2i, order: Array) -> Array:
+	var out: Array = []
+	var rest := on.duplicate()
+	for i in order.size():
+		if out.size() == bear.y:
 			break
-		var cell := outer(on, line[0], line[1])
-		if cell >= 0 and on[cell] == bear.x:
-			on[cell] = -1
-			left -= 1
-	return left
+		var cell := outer(rest, order[i][0], order[i][1])
+		if cell >= 0 and rest[cell] == bear.x:
+			rest[cell] = -1
+			out.append([i, cell])
+	return out
+
+
+## Eén rondje. Past `on` aan en geeft terug hoeveel er over is.
+func lap(on: PackedInt32Array, bear: Vector2i, order: Array) -> int:
+	var list := plan(on, bear, order)
+	for take: Array in list:
+		on[take[1]] = -1
+	return bear.y - list.size()
 
 
 func validate() -> String:

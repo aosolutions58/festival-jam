@@ -1,34 +1,30 @@
 {
   "columns": [
     [
-      "Y7",
-      "Y10",
-      "G6",
-      "B7"
-    ],
-    [
-      "R4",
       "Y4",
-      "B8",
-      "Y5"
+      "Y4",
+      "Y3",
+      "Y6"
     ],
     [
-      "P2",
-      "Y6",
-      "B7",
-      "G6"
+      "B2",
+      "R3",
+      "Y7"
+    ],
+    [
+      "R2",
+      "Y7",
+      "Y7"
     ]
   ],
   "id": 2,
   "picture": [
-    "BBBBBBBB",
-    "BBYYYYBB",
-    "BYYYYYYB",
-    "BYPYYPYB",
-    "BYYYYYYB",
-    "BYRYYRYB",
-    "BYYRRYYB",
-    "GGYYYYGG",
-    "GGGGGGGG"
+    ".YYYYY.",
+    "YYYYYYY",
+    "YYBYBYY",
+    "YYYYYYY",
+    "YRYYYRY",
+    "YYRRRYY",
+    ".YYYYY."
   ]
 }

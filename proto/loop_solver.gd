@@ -84,17 +84,26 @@ func _search(state: Array, path: Array) -> bool:
 	return false
 
 
-## Kans dat iemand wint die zomaar wat kiest (maar wel iets nuttigs als dat kan).
+## Kans dat iemand wint die zomaar op beren tikt. Net als in het spel worden tikken
+## geweigerd die niets opleveren en geen plek hebben.
 func chance(rng: RandomNumberGenerator, games: int) -> float:
 	var won := 0
 	for g in games:
 		var state := start()
-		for i in 200:
-			if _people(state) == 0:
+		while true:
+			var people := _people(state)
+			if people == 0:
 				won += 1
 				break
-			var list := moves(state)
-			var next: Variant = play(state, list[rng.randi_range(0, list.size() - 1)])
+			var options: Array = []
+			for m: int in moves(state):
+				var bear: Vector2i = rules.columns[m][state[1][m]] if m >= 0 else state[2][-m - 1]
+				var gain := not rules.plan(state[0], bear, order).is_empty()
+				if gain or (m >= 0 and state[2].size() < LoopRules.SPOTS):
+					options.append(m)
+			if options.is_empty():
+				break
+			var next: Variant = play(state, options[rng.randi_range(0, options.size() - 1)])
 			if next == null:
 				break
 			state = next

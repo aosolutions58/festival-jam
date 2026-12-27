@@ -1,6 +1,6 @@
 class_name Bear
 extends Node3D
-## Gangmaker van een polonaise, met een bordje: vorm en hoeveel mensen er nog mee mogen.
+## Gangmaker van een polonaise, met een bordje: hoeveel mensen er nog mee mogen.
 
 static var _mats := {}
 static var _pill: Mesh
@@ -33,27 +33,22 @@ func setup(what: Vector2i) -> void:
 	_sign.rotation.x = deg_to_rad(-52)
 	add_child(_sign)
 	if _pill == null:
-		_pill = MeshKit.new().use(MeshKit.Mat.FIXED, Palette.CREAM).prism(Palette.round_rect(1.52, .86, .42), .08, .03) \
-			.use(MeshKit.Mat.TINT).prism(Palette.round_rect(1.36, .7, .34), .13, .04).build()
+		_pill = MeshKit.new().use(MeshKit.Mat.FIXED, Palette.CREAM).prism(Palette.round_rect(1.16, .9, .42), .08, .03) \
+			.use(MeshKit.Mat.TINT).prism(Palette.round_rect(1.0, .74, .34), .13, .04).build()
 	_disc.mesh = _pill
 	_sign.add_child(_disc)
-	var shape := MeshInstance3D.new()
-	shape.mesh = Art.mesh("symbol_%d" % kind)
-	shape.material_override = paint(kind, false)
-	shape.scale = Vector3(.25, .25, .2)
-	shape.position = Vector3(-.36, 0, .14)
-	_sign.add_child(shape)
 	_label.font = preload("res://game/baloo2.ttf")
 	_label.font_size = 96
-	_label.pixel_size = .0066
+	_label.pixel_size = .0074
 	_label.outline_size = 22
 	_label.outline_modulate = Palette.INK
-	_label.position = Vector3(.25, .01, .2)
+	_label.position = Vector3(0, .01, .2)
 	_label.text = str(left)
 	_sign.add_child(_label)
 	dim(false)
 
 
+## Kan deze beer nu iemand meenemen? Zo niet, dan is hij grijs-licht en kleiner.
 func dim(on: bool) -> void:
 	_body.material_override = paint(kind, on)
 	_disc.material_override = paint(kind, on)

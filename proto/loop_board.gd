@@ -1,7 +1,7 @@
 class_name LoopBoard
 extends Node3D
-## Proef: polonaise-rondje. Tik op een beer, hij danst een rondje om het plaatje en neemt
-## mensen van zijn kleur mee. Niet vol? Dan wacht hij op een plek. Geen plek meer = verloren.
+## Proef: polonaise-rondje. Tik op een beer: wie meegaat steekt meteen de armen op, de rest
+## staat stil. De beer loopt een rondje om het plaatje en haalt ze op. Niet vol? Dan wacht hij op een plek. Geen plek meer = verloren.
 
 signal finished(won: bool)
 signal progress(done: int, total: int)
@@ -16,17 +16,18 @@ const SPEED := 9.5
 const GAP := .74                 # afstand tussen mensen in de polonaise
 const STEP := .05
 const TRAY := 5.6
-const VISIBLE_DEPTH := 3
+const VISIBLE_DEPTH := 2
+const MAX_ON_TRACK := 3
 const EXTRA := LoopRules.SPOTS   # nummer van de plek achter het filmpje
 
 var rules: LoopRules
-var cells := PackedInt32Array()
+var cells := PackedInt32Array()     # wie nog niet aan een beer beloofd is
 var crowd := Crowd.new()
 var camera := Camera3D.new()
 var now := 0.0
 var accept_input := false
 var waiting: Array = []          # per plek een beer of null
-var congas: Array = []           # {bear, s, members, line, cap}, voorste eerst
+var congas: Array = []           # {bear, s, members, plan, cap}, voorste eerst
 
 var _path := PackedVector3Array()
 var _lap := 0.0                  # lengte van een rondje
@@ -258,6 +259,7 @@ func load_level(data: LoopRules) -> void:
 		_place_stack(c, .08 * c)
 	progress.emit(0, _total)
 	accept_input = true
+	_refresh()
 
 
 func _fill_picture() -> void:
@@ -277,9 +279,9 @@ func _fill_picture() -> void:
 		p.phase = rng.randf() * TAU
 		p.mode = Person.Mode.STAND
 		p.pos = _cell_pos(i % rules.width, i / rules.width)
-		p.want_size = dx * 1.02
+		p.want_size = dx * 1.08
 		p.size = .02
-		p.want_cheer = .16
+		p.want_cheer = 0.0
 		var f := .95
 		p.spot = Vector3((i % rules.width - (rules.width - 1) / 2.0) * f, Art.GROUND_Y, SHOW_Z + 3.4 + (i / rules.width) * 1.08)
 		_people[i] = p
@@ -338,7 +340,7 @@ func _gap_x() -> float:
 
 
 func _slot(col: int, depth: int) -> Vector2:
-	return Vector2((col - (rules.columns.size() - 1) / 2.0) * _gap_x(), [3.62, 2.32, 1.2][depth])
+	return Vector2((col - (rules.columns.size() - 1) / 2.0) * _gap_x(), [3.05, 1.42][depth])
 
 
 func _place_stack(col: int, delay: float) -> void:
@@ -349,12 +351,12 @@ func _place_stack(col: int, delay: float) -> void:
 			b.hide()
 			continue
 		var t := _on_screen(_slot(col, i), i * .8)
-		var size := t.basis.get_scale().x * (1.12 if i == 0 else .86)
+		var size := t.basis.get_scale().x * (1.42 if i == 0 else .95)
 		if not b.visible:
 			b.show()
 			b.position = t.origin
 			b.scale = Vector3.ONE * .001
-		b.dim(i > 0)
+		b.dim(i > 0 or not _useful(b))
 		b.slide(t.origin, size, delay + .04 * i)
 	var hidden := maxi(0, list.size() - VISIBLE_DEPTH)
 	var label := _more[col]
@@ -395,7 +397,7 @@ func tap(screen: Vector2) -> bool:
 		var col := roundi(at.x / _gap_x() + (_stacks.size() - 1) / 2.0)
 		if col < 0 or col >= _stacks.size() or _stacks[col].is_empty():
 			return false
-		var depth := 0 if at.y > 3.2 else (1 if at.y > 2.0 else 2)
+		var depth := 0 if at.y > 2.3 else 1
 		if depth > 0 and _stacks[col].size() > depth:
 			_stacks[col][depth].refuse()
 			_stacks[col][0].refuse()
@@ -423,23 +425,30 @@ func on_track() -> int:
 func choose(col: int) -> bool:
 	if not accept_input or _stacks[col].is_empty():
 		return false
-	if on_track() >= 5:
+	if on_track() >= MAX_ON_TRACK:
 		_stacks[col][0].refuse()
 		return false
-	_launch(_stacks[col].pop_front())
+	if not _launch(_stacks[col][0]):
+		return false
+	_stacks[col].pop_front()
 	_place_stack(col, .04)
+	_refresh()
 	return true
 
 
 func choose_waiting(i: int) -> bool:
 	if not accept_input or waiting[i] == null or waiting[i].busy:
 		return false
-	if on_track() >= 5:
+	if on_track() >= MAX_ON_TRACK:
 		waiting[i].refuse()
 		return false
 	var b: Bear = waiting[i]
+	if not _useful(b):
+		b.refuse()
+		return false
 	waiting[i] = null
 	_launch(b)
+	_refresh()
 	return true
 
 
@@ -454,7 +463,48 @@ func open_extra() -> void:
 	_confetti.burst(_spot_pos(EXTRA) + Vector3(0, .5, 0))
 
 
-func _launch(b: Bear) -> void:
+func _plan(b: Bear) -> Array:
+	return rules.plan(cells, Vector2i(b.kind, b.left), _order)
+
+
+func _useful(b: Bear) -> bool:
+	return not _plan(b).is_empty()
+
+
+func _free_spot() -> int:
+	for i in waiting.size():
+		if waiting[i] == null and (i != EXTRA or _extra_open):
+			return i
+	return -1
+
+
+## Felle beer = kan nu iemand meenemen, bleke beer = nu niet.
+func _refresh() -> void:
+	for list: Array in _stacks:
+		if not list.is_empty():
+			list[0].dim(not _useful(list[0]))
+	for b: Variant in waiting:
+		if b != null:
+			(b as Bear).dim(not _useful(b))
+
+
+func _launch(b: Bear) -> bool:
+	var list := _plan(b)
+	if list.is_empty():
+		# Niemand te halen: geen zinloos rondje, meteen naar een wachtplek.
+		var spare := _free_spot()
+		if spare < 0 or on_track() > 0:
+			b.refuse()
+			return false
+		waiting[spare] = b
+		b.hop(_spot_pos(spare) + Vector3(0, .08, .1), .84, 3.0, .36)
+		_last_tap = now
+		return true
+	for take: Array in list:
+		cells[take[1]] = -1
+		var p: Person = _people[take[1]]
+		p.want_cheer = 1.0
+		p.bump(5.0)
 	_last_tap = now
 	_arrow.hide()
 	b.dim(false)
@@ -463,8 +513,9 @@ func _launch(b: Bear) -> void:
 		if c.s <= .001:
 			queued += 1
 	var s := -1.0 * queued
-	congas.append({"bear": b, "s": s, "members": [], "line": 0, "cap": b.left})
-	b.hop(_at_path(s), .95, 3.4, .36)
+	congas.append({"bear": b, "s": s, "members": [], "plan": list, "cap": list.size()})
+	b.hop(_at_path(s), 1.1, 3.0, .36)
+	return true
 
 
 func _move_congas(delta: float) -> void:
@@ -475,9 +526,8 @@ func _move_congas(delta: float) -> void:
 			# Afstand houden tot het eind van de polonaise ervoor.
 			c.s = maxf(c.s, minf(c.s + SPEED * delta, ahead))
 		ahead = c.s - (c.cap + 1) * GAP - .9
-		while b != null and b.left > 0 and c.line < _order.size() and _line_at[c.line] <= c.s:
-			_try_pick(c, _order[c.line])
-			c.line += 1
+		while b != null and not c.plan.is_empty() and _line_at[c.plan[0][0]] <= c.s:
+			_pick(c, c.plan.pop_front()[1])
 		if b != null and not b.busy:
 			_dance(b, c.s)
 			if c.s >= _lap and b.left > 0:
@@ -498,27 +548,20 @@ func _move_congas(delta: float) -> void:
 
 
 func _dance(b: Bear, s: float) -> void:
-	b.position = _at_path(s) + Vector3(0, absf(sin(now * 13.0)) * .16, 0)
+	b.position = _at_path(s) + Vector3(0, absf(sin(now * 13.0)) * .07, 0)
 	# Driekwart gedraaid, zodat je het bordje en het gezicht blijft zien.
-	b.rotation = Vector3(0, 0, sin(now * 13.0) * .07)
+	b.rotation = Vector3.ZERO
 	b._body.rotation.y = lerp_angle(b._body.rotation.y, _yaw_path(s) * .62, .25)
 
 
-func _try_pick(c: Dictionary, line: Array) -> void:
-	var cell := rules.outer(cells, line[0], line[1])
+func _pick(c: Dictionary, cell: int) -> void:
 	var b: Bear = c.bear
-	if cell < 0 or cells[cell] != b.kind:
-		return
-	cells[cell] = -1
 	var p: Person = _people[cell]
 	c.members.append({"p": p, "from": p.pos, "t": 0.0, "n": c.members.size() + 1})
-	p.want_size = .84
-	p.bump(5.0)
+	p.want_size = .92
 	b.count_down()
 	_picked += 1
 	progress.emit(_picked, _total)
-	if b.left == 0:
-		_confetti.burst(b.position + Vector3(0, 1.4, 0))
 	if _picked == _total:
 		accept_input = false
 
@@ -537,28 +580,46 @@ func _move_members(c: Dictionary, delta: float) -> void:
 		m.t = minf(m.t + delta / .3, 1.0)
 		var to := _at_path(maxf(s, 0.0))
 		var u: float = m.t * m.t * (3.0 - 2.0 * m.t)
-		p.pos = (m.from as Vector3).lerp(to, u) + Vector3(0, 3.0 * m.t * (1.0 - m.t), 0)
+		p.pos = (m.from as Vector3).lerp(to, u) + Vector3(0, 1.6 * m.t * (1.0 - m.t), 0)
 		p.want_yaw = _yaw_path(maxf(s, 0.0)) * .72
 		p.walk = 1.0
-		p.want_cheer = .5
+		p.want_cheer = 0.0
 
 
 ## Rondje klaar, maar niet vol: naar een vrije plek, of verloren.
 func _return(b: Bear) -> void:
 	b._body.rotation.y = 0.0
-	for i in waiting.size():
-		if waiting[i] == null and (i != EXTRA or _extra_open):
-			waiting[i] = b
-			b.hop(_spot_pos(i) + Vector3(0, .08, .1), .84, 3.6, .42)
-			return
-	_over = true
-	accept_input = false
+	var i := _free_spot()
+	if i >= 0:
+		waiting[i] = b
+		b.hop(_spot_pos(i) + Vector3(0, .08, .1), .84, 2.6, .42)
+		_refresh()
+		return
 	b.hop(Vector3(0, Art.GROUND_Y, SPOT_Z - 1.9), .95, 3.4, .42, func() -> void:
 		b.refuse()
 		for other: Variant in waiting:
 			if other != null:
 				(other as Bear).refuse())
+	_lose()
+
+
+func _lose() -> void:
+	_over = true
+	accept_input = false
 	_at(now + 1.3, func() -> void: finished.emit(false))
+
+
+## Alles vol en niemand kan nog iemand halen: ook verloren.
+func _check_stuck() -> void:
+	if not accept_input or on_track() > 0 or _free_spot() >= 0:
+		return
+	for list: Array in _stacks:
+		if not list.is_empty() and _useful(list[0]):
+			return
+	for b: Variant in waiting:
+		if b != null and _useful(b):
+			return
+	_lose()
 
 
 func _at(time: float, what: Callable) -> void:
@@ -613,6 +674,7 @@ func _process(delta: float) -> void:
 	_move_congas(delta)
 	crowd.update(delta, now)
 	_check_win()
+	_check_stuck()
 	_update_spots(delta)
 	_update_hint()
 
@@ -648,5 +710,5 @@ func _update_hint() -> void:
 		if _hint < 0:
 			return
 		_arrow.show()
-	var at := _on_screen(_slot(_hint, 0) + Vector2(0, 2.75 + absf(sin(now * 4.2)) * .4), 3.0)
+	var at := _on_screen(_slot(_hint, 0) + Vector2(0, 3.0 + absf(sin(now * 4.2)) * .4), 3.0)
 	_arrow.transform = Transform3D(at.basis.scaled_local(Vector3.ONE * minf(1.0, (now - _last_tap - .9) * 5.0 + .01)), at.origin)

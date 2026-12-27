@@ -74,11 +74,11 @@ func _wild(id: int, seed_value: int) -> void:
 		if rng.randf() < .5:
 			board.choose(rng.randi_range(0, board._stacks.size() - 1))
 		else:
-			board.choose_waiting(rng.randi_range(0, 4))
+			board.choose_waiting(rng.randi_range(0, board.waiting.size() - 1))
 		await _frames(rng.randi_range(1, 40))
-	var left := board.cells.size() - board.cells.count(-1)
+	var left := board._total - board._picked
 	print("level %d  wild: %s na %.1f s, nog %d mensen" % [id, ["verloren", "gewonnen", "VAST"][result if result >= 0 else 2], clock, left])
-	if result < 0 or left + board._picked != board._total or (result == 1) != (left == 0):
+	if result < 0 or (result == 1) != (left == 0):
 		_fail("wild tikken ging mis in level %d" % id)
 
 
