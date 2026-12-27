@@ -329,7 +329,7 @@ int main(int argc, char** argv) {
         // Kijken en slepen, plus nadenken voor elke keer opzij. In het begin wat ruimer, zware levels krapper.
         double part = min(1.0, id / 30.0), hard = id < 10 || id % 5 ? 1 : id % 10 ? .93 : .88;
         double t = (12 + (2.9 - .5 * part) * leave + (6.5 - 1.5 * part) * s.aside) * hard;
-        int time = int(ceil(t / 5)) * 5;
+        int time = int(ceil(t / 5)) * 5;            // ruim; tools/retime.gd maakt het daarna krap
         string o = "{\"blocks\":[";
         char x[200];
         for (size_t i = 0; i < l.b.size(); i++) {

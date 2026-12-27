@@ -1,18 +1,25 @@
 class_name Wallet
 extends RefCounted
-## Munten en hulpjes. Alle prijzen en beloningen staan hier bij elkaar.
+## Munten, hulpjes en startvoordelen. Alle prijzen en beloningen staan hier bij elkaar.
 
 enum { PAUSE, SURF, ARTIST }
 
 const PRICE: Array[int] = [80, 120, 200]  # klok stil, één groep, hele kleur
 const PAUSE_TIME := 10.0
-const HEAD_START := 10.0                 # klok vooraf gekozen: zoveel seconden erbij
 const EXTRA_TIME := 30.0
 const EXTRA_PRICE := 100
 const START := 100
 const GIFT := 1                          # van elk hulpje bij het begin, na de gratis eerste keer
 const FROM_LEVEL: Array[int] = [3, 5, 7] # vanaf hier wordt het hulpje uitgelegd
 
+# Startvoordelen kies je alleen vooraf, hulpjes alleen tijdens het spel.
+enum Boon { TIME, FLYING, DOUBLE }
+const BOON_PRICE: Array[int] = [80, 200, 20]
+const BOON_FROM: Array[int] = [8, 10, 12]
+const BOON_TIME := 15.0
+const BOON_GROUPS := 2
+
+var boons: Array[int] = [1, 1, 1]        # de eerste van elk is gratis
 var coins := START
 var stock: Array[int] = [GIFT, GIFT, GIFT]
 var learned: Array[bool] = [false, false, false]
@@ -92,6 +99,8 @@ func add(more_coins: int, help: int, only := -1) -> void:
 	for kind in stock.size():
 		if only < 0 or kind == only:
 			stock[kind] += help
+			if only < 0:
+				boons[kind] += help
 
 
 func bought(id: String, now: int) -> void:

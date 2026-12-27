@@ -7,7 +7,7 @@ enum Shape { BUTTON, CARD, WELL }        # bol, bijna vlak, verdiept
 # Zelfde volgorde als GLYPHS + COLORED in build_art.py. De eerste WHITE stuks zijn wit en krijgen hier hun kleur.
 const NAMES: Array[String] = ["next", "retry", "close", "check", "plus", "home", "gear", "music", "speaker", "buzz", "infinity", "arrow",
 	"coin", "heart", "gift", "star", "lock", "film", "noads", "slash", "clock", "surf", "mic", "shop", "trophy", "stage", "cards", "wheel",
-	"coins1", "coins2", "coins3", "medal1", "medal2", "medal3"]
+	"coins1", "coins2", "coins3", "medal1", "medal2", "medal3", "hourglass", "rocket", "double"]
 const WHITE := 12
 const BIG: Array[String] = ["winstar", "sadclock", "bigheart", "starter", "friends", "festival", "vip"]
 

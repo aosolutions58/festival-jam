@@ -20,7 +20,8 @@ Een poort zuigt een groep pas aan als je hem vlakbij loslaat (`_pull` in `game/p
 ranglijst is tegen verzonnen rivalen (`game/rivals.gd`); dat staat er in het spel ook bij. Aankopen en filmpjes zijn nog nep
 en herkenbaar als TEST. Met `?level=7` sla je het beginscherm over.
 
-Hulpjes: klok 10 seconden stil (vanaf level 3), één groep laten crowdsurfen (5), of een hele kleur (7). De eerste
+Vooraf kies je startvoordelen (vanaf level 8): 15 seconden erbij, twee groepen meteen weg, of dubbele munten.
+Tijdens het spel zijn er andere hulpjes: klok 10 seconden stil (vanaf level 3), één groep laten crowdsurfen (5), of een hele kleur (7). De eerste
 keer wordt een hulpje uitgelegd en is het gratis. Teksten in vier talen: `game/text.csv`. Is de tijd om, dan
 kan je door met 30 extra seconden. Betalen gaat met munten of een (nu nog nep) filmpje; alle prijzen staan in
 `game/wallet.gd`.
@@ -50,6 +51,7 @@ godot --headless --fixed-fps 60 --path . -s tools/playtest.gd               # sp
 godot --headless --fixed-fps 60 --path . -s tools/stresstest.gd             # raar doen, mag nooit stuk
 godot --headless --fixed-fps 60 --path . -s tools/helptest.gd               # hulpjes, munten, vrijspelen
 g++ -O2 -std=c++17 -o /tmp/make_levels tools/make_levels.cpp && /tmp/make_levels levels 7 7   # level 7 opnieuw maken
+godot --headless --path . -s tools/retime.gd                              # daarna: krappe tijden uitrekenen
 ```
 
 Alle geluiden en muziek zijn zelf gemaakt: `python3 art/make_sound.py` (numpy en ffmpeg nodig).

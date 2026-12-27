@@ -447,13 +447,15 @@ func _send(kind: int, who: int) -> void:
 	_look = true
 
 
-## Vooraf gekozen hulpje: begint vanzelf, bij de lastigste groep of de grootste kleur.
-func head_start(kind: int) -> void:
+## Startvoordeel: meer tijd.
+func more_time(seconds: float) -> void:
+	_left += seconds
+	Sound.play("unlock")
+
+
+## Startvoordeel: de lastigste groep is meteen weg.
+func head_start() -> void:
 	if not board.accept_input or done == total:
-		return
-	if kind == Wallet.PAUSE:
-		_left += Wallet.HEAD_START
-		Sound.play("unlock")
 		return
 	var best := -1
 	var most := -1
@@ -461,14 +463,12 @@ func head_start(kind: int) -> void:
 		if rules.at[i] == null or i == _held or board.now < _mats[i].ready_at:
 			continue
 		var worth: int = rules.shapes[i].size() + (10 if rules.locked(i) else 0)
-		if kind == Wallet.ARTIST:
-			worth = range(rules.at.size()).filter(func(n: int) -> bool: return rules.at[n] != null and rules.kinds[n] == rules.kinds[i]).size()
 		if worth > most:
 			most = worth
 			best = i
 	if best >= 0:
 		lift()
-		_send(kind, best)
+		_send(Wallet.SURF, best)
 
 
 ## Crowdsurfen: over iedereen heen naar de dichtstbijzijnde poort van hun kleur.

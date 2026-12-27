@@ -27,7 +27,9 @@ func _go() -> void:
 			3: m._hud.pages.show_build(b.festival)
 			4: m._hud.hide_overlay()
 			5: root.size = [Vector2i(1080, 2000), Vector2i(800, 900), Vector2i(1500, 1000), Vector2i(1080, 2340)][rng.randi_range(0, 3)]
-			6: b.puzzle._left = minf(b.puzzle._left, 1.0); b.puzzle._started = true
+			6:
+				if b.puzzle:
+					b.puzzle._left = minf(b.puzzle._left, 1.0); b.puzzle._started = true
 			7, 8: m._hud.boost.emit(rng.randi_range(0, 2))
 			9: m._wallet.coins = rng.randi_range(0, 200)
 			_:

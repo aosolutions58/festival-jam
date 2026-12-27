@@ -350,7 +350,7 @@ func _run() -> void:
 	# Levens
 	w.endless_until = 0
 	w.lives = Wallet.LIVES
-	await level(8)
+	await level(7)              # nog zonder startvoordelen
 	hud.retry.emit()
 	await wait(40)
 	check(w.lives == Wallet.LIVES and not hud.is_open(), "nog niet begonnen: opnieuw kost niets")
@@ -378,21 +378,43 @@ func _run() -> void:
 	w.refresh_lives(m._now())
 	check(w.lives == 3 and w.life_left(m._now()) == Wallet.LIFE_TIME - 5, "levens komen vanzelf terug")
 
-	# Vooraf hulpjes kiezen
-	w.stock = [1, 0, 0]
-	w.coins = Wallet.PRICE[1]
-	m._level_id = 8
+	# Startvoordelen kiezen: los van de hulpjes voor tijdens het spel
+	w.stock = [1, 1, 1]
+	w.boons = [1, 0, 1]
+	w.coins = Wallet.BOON_PRICE[1]
+	m._level_id = 12
+	m._done.erase(12)
 	m._refresh()
 	await button(hud._home._play)
 	await wait(35)
 	await shot("m_kiezen")
 	await button(in_panel()[1])
 	await button(in_panel()[2])
+	await button(in_panel()[3])
 	await button(in_panel()[-1])
 	await wait(150)
-	check(not hud.at_home and w.stock[0] == 0 and w.stock[1] == 0 and w.coins == 0, "twee gekozen, een met munten gekocht")
-	check(b.puzzle.done >= 1 and absf(b.puzzle._left + b.puzzle._ran - b.puzzle.rules.time - Wallet.HEAD_START) < .01, "meteen voorsprong")
-	check(b.accept_input, "en je kunt spelen")
+	check(not hud.at_home and w.boons == [0, 0, 0] and w.stock == [1, 1, 1] and w.coins == 0, "drie gekozen, een met munten gekocht, hulpjes blijven")
+	check(b.puzzle.done >= Wallet.BOON_GROUPS and absf(b.puzzle._left + b.puzzle._ran - b.puzzle.rules.time - Wallet.BOON_TIME) < .01, "meteen voorsprong")
+	check(b.accept_input and m._double, "en je kunt spelen, voor dubbele munten")
+	var worth: int = m._reward(12) * 2
+	var cash := w.coins
+	while b.puzzle.done < b.puzzle.total:
+		b.puzzle.head_start()
+		await wait(30)
+	await wait(300)
+	check(m._won == worth and w.coins - cash in [worth, worth + Cards.DOUBLE], "winst telt dubbel")
+	await level(12)
+	check(not m._double, "maar een keer")
+
+	b.puzzle._left = .1
+	await wait(110)
+	hud.retry.emit()
+	await wait(40)
+	check(hud.is_open() and not hud.at_home and in_panel().size() == 5, "verloren: opnieuw begint met kiezen")
+	await button(in_panel()[0])
+	await wait(60)
+	check(hud.at_home, "kiezen sluiten na verlies: naar huis")
+	await level(12)
 
 	# Kaarten
 	var cards := Cards.new()
@@ -428,7 +450,7 @@ func _run() -> void:
 	check(not b.festival.visible, "tijdens het spelen niet getekend")
 	had = w.coins
 	while b.puzzle.done < b.puzzle.total:
-		b.puzzle.head_start(Wallet.ARTIST)
+		b.puzzle.head_start()
 		await wait(30)
 	await wait(300)
 	check(w.coins >= had + 10 + Festival.PER_WIN * Festival.ITEMS.size(), "attracties leveren munten op")
@@ -437,6 +459,7 @@ func _run() -> void:
 	for n in range(1, 11):
 		m._done[n] = true
 	had = w.coins
+	w.stock.fill(0)
 	m._go_home()
 	await wait(40)
 	check(w.coins == had + Wallet.GIFT_COINS and w.gifts == 1 and w.stock[0] == 1 and w.stock[1] == 0, "cadeau na tien levels")

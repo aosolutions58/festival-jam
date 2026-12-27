@@ -14,11 +14,12 @@ signal profile
 signal build(which: int)
 signal hearts
 signal fill_lives
-signal buy_help(kind: int)
+signal buy_boon(kind: int)
 signal begin(level_id: int, picks: Array)
 signal buy(id: String)
 signal film_seen(kind: int)              # -1 = extra tijd, -2 = tussen levels, -3 = gratis munten, -4 = leven, -5 = winst verdubbelen
 
+const BOON: Array = [[JuicyButton.Icon.HOURGLASS, Color("1f9a94")], [JuicyButton.Icon.ROCKET, Color("c93a36")], [JuicyButton.Icon.DOUBLE, Color("3c4a78")]]
 const BOOST: Array = [[JuicyButton.Icon.PAUSE, Color("2684c9")], [JuicyButton.Icon.SURF, Color("ee7a1e")], [JuicyButton.Icon.ARTIST, Color("4a55b8")]]
 
 var _root := Control.new()
@@ -309,7 +310,7 @@ func _open(size_px: Vector2, height := .5, dark := .55, page := -1) -> Control:
 	return panel
 
 
-func show_win(coins: int, place: int, before: int, card: Array, double: bool) -> void:
+func show_win(coins: int, place: int, before: int, card: Array, double: bool, boosted := false) -> void:
 	# Laag en zonder donkere waas: het feest blijft in beeld.
 	var panel := _open(Vector2(720, 880), .85, 0.0)
 	_hero(panel, 205, "winstar", 430)
@@ -320,6 +321,11 @@ func show_win(coins: int, place: int, before: int, card: Array, double: bool) ->
 	var shown := [0]
 	row.draw.connect(func() -> void:
 		_draw_coins(row, Vector2(-220 if place > 0 else -165, 0), "+%d" % shown[0], 72)
+		if boosted:
+			# Startvoordeel: dubbele munten.
+			var tag := Vector2(-220 if place > 0 else -165, -78)
+			Ui.box(row, Rect2(tag - Vector2(55, 32), Vector2(110, 64)), Color("ffc02e"), 32, Ui.Shape.BUTTON)
+			_text(row, tag, "x2", 46, Palette.INK)
 		if place == 0:
 			return
 		# Plek op de ranglijst, met een pijl als je gestegen bent.

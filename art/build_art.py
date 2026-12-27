@@ -1642,6 +1642,31 @@ def colored(name):
                 flat_coin(t, x + q.uniform(-.05, .05), i * .15, z + q.uniform(-.05, .05), .6, q.uniform(0, 90))
         coin(t, move(.72 if n == 1 else -.1, .42, .62 if n == 1 else .82) @ rot(z=-10, x=-14, y=12) @ size(.52))
         return merge(k, t, rot(x=24))
+    if name == "hourglass":
+        t = Model()
+        for y in (-1.0, 1.0):
+            t.lathe([(.001, y - .13), (.72, y - .13), (.78, y), (.72, y + .13), (.001, y + .13)], 32, color=GOLD)
+        for i in range(3):
+            a = math.tau * i / 3 + .5
+            t.capsule((math.sin(a) * .62, -.95, math.cos(a) * .62), (math.sin(a) * .62, .95, math.cos(a) * .62), .07, sides=10, cuts=1, color="8a5a3a")
+        t.lathe([(.5, -.86), (.55, -.6), (.4, -.25), (.12, -.02), (.12, .02), (.4, .25), (.55, .6), (.5, .86)], 32, color="d5ecf5")
+        t.lathe([(.57, .3), (.575, .58), (.001, .6)], 28, color="ff8a2b")
+        t.lathe([(.55, -.87), (.6, -.62), (.45, -.45), (.001, -.4)], 28, color="ff8a2b")
+        return merge(k, t, rot(z=-14) @ rot(x=14))
+    if name == "rocket":
+        t = Model()
+        t.lathe([(.3, -.75), (.46, -.45), (.5, 0), (.42, .5), (.24, .92), (.001, 1.2)], 32, color="f3ecdd")
+        t.lathe([(.435, .5), (.25, .93), (.1, 1.14), (.001, 1.24)], 32, color="e0323c")
+        t.lathe([(.32, -.9), (.34, -.74), (.2, -.7)], 24, color="2f4470")
+        t.lathe([(.001, -1.5), (.12, -1.25), (.22, -.95), (.001, -.85)], 20, color="ffc933")
+        for a in (90, 210, 330):
+            t.puffy([(.36, -.2), (.92, -.7), (.9, -1.05), (.34, -.68)], .05, .06, m=rot(y=a), seg=4, color="e0323c")
+        t.ball((0, .22, .43), (.2, .2, .1), 18, 10, color=GOLD)
+        t.ball((0, .22, .48), (.13, .13, .09), 18, 10, color="2b8ef0")
+        return merge(k, t, rot(z=-32) @ rot(x=10))
+    if name == "double":
+        coin(k, move(-.4, .28, -.25) @ rot(y=-20, x=8) @ size(.82))
+        return coin(k, move(.4, -.24, .3) @ rot(y=-20, x=8) @ size(.82))
     if name.startswith("medal"):
         c, c2 = {"1": (GOLD, "fff0b0"), "2": ("c3cbe2", "eef1fb"), "3": ("d98a52", "f3c094")}[name[-1]]
         for s in (-1, 1):
@@ -1724,7 +1749,7 @@ def avatar(n):
 
 GLYPHS = ["next", "retry", "close", "check", "plus", "home", "gear", "music", "speaker", "buzz", "infinity", "arrow"]
 COLORED = ["coin", "heart", "gift", "star", "lock", "film", "noads", "slash", "clock", "surf", "mic", "shop", "trophy", "stage", "cards", "wheel",
-           "coins1", "coins2", "coins3", "medal1", "medal2", "medal3"]
+           "coins1", "coins2", "coins3", "medal1", "medal2", "medal3", "hourglass", "rocket", "double"]
 BIG = ["winstar", "sadclock", "bigheart", "starter", "friends", "festival", "vip"]
 
 
@@ -1757,7 +1782,7 @@ def ui():
     global DETAIL, ROUND
     ROUND = True
     DETAIL = 1.3
-    sheet([glyph(n) for n in GLYPHS] + [colored(n) for n in COLORED], 7, 5, 160, "ui_icons")
+    sheet([glyph(n) for n in GLYPHS] + [colored(n) for n in COLORED], 7, 6, 160, "ui_icons")
 
 
 def ui_big():

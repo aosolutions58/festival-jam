@@ -4,10 +4,11 @@ extends Control
 
 signal pressed
 
-enum Icon { NONE, NEXT, RETRY, CLOSE, GEAR, MUSIC, SPEAKER, BUZZ, PAUSE, SURF, ARTIST, FILM, LOCK, HOME, SHOP, COINS, CHECK, LIVES }
+enum Icon { NONE, NEXT, RETRY, CLOSE, GEAR, MUSIC, SPEAKER, BUZZ, PAUSE, SURF, ARTIST, FILM, LOCK, HOME, SHOP, COINS, CHECK, LIVES, HOURGLASS, ROCKET, DOUBLE }
 const PICTURE := {Icon.NEXT: "next", Icon.RETRY: "retry", Icon.CLOSE: "close", Icon.GEAR: "gear", Icon.MUSIC: "music", Icon.SPEAKER: "speaker",
 	Icon.BUZZ: "buzz", Icon.PAUSE: "clock", Icon.SURF: "surf", Icon.ARTIST: "mic", Icon.FILM: "film", Icon.LOCK: "lock", Icon.HOME: "home",
-	Icon.SHOP: "shop", Icon.CHECK: "check"}
+	Icon.SHOP: "shop", Icon.CHECK: "check",
+	Icon.HOURGLASS: "hourglass", Icon.ROCKET: "rocket", Icon.DOUBLE: "double"}
 
 var count := 0               # getal in het hart
 

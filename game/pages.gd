@@ -29,7 +29,12 @@ func time_text(s: int) -> String:
 func _close(panel: Control) -> void:
 	# Als tabblad ga je weg via de balk onderin.
 	if not hud.at_home or hud._page_tab < 0:
-		hud._button(panel, Vector2(110, 110), Vector2(panel.size.x - 145, 35), SAND, JuicyButton.Icon.CLOSE).pressed.connect(hud.hide_overlay)
+		hud._button(panel, Vector2(110, 110), Vector2(panel.size.x - 145, 35), SAND, JuicyButton.Icon.CLOSE).pressed.connect(func() -> void:
+			# Ligt er een afgelopen level onder, dan is er niets om naar terug te gaan.
+			if hud.at_home or hud.board.accept_input:
+				hud.hide_overlay()
+			else:
+				hud.go_home.emit())
 
 
 ## Nog op slot: je ziet de bladzijde wel, met wat het is en vanaf welk level.
@@ -128,9 +133,10 @@ func _bundle(panel: Control, y: float, item: Dictionary) -> void:
 		JuicyButton.draw_heart(on, Vector2(478, 104), 28)
 		Ui.icon(on, "infinity", Vector2(478, 104), 36, Palette.CREAM)
 		Ui.text(on, hud._font, Vector2(514, 120), tr_("HOURS") % item.hours, 42, Palette.CREAM)
-		for k in 3:
-			Ui.icon(on, ["clock", "surf", "mic"][k], Vector2(266 + k * 122, 165), 66)
-			Ui.text(on, hud._font, Vector2(300 + k * 122, 179), "x%d" % item.help, 36, Palette.CREAM)
+		# Zoveel van elk hulpje en elk startvoordeel.
+		Ui.text(on, hud._font, Vector2(240, 180), "%dx" % item.help, 42, Palette.CREAM)
+		for k in 6:
+			Ui.icon(on, ["clock", "surf", "mic", "hourglass", "rocket", "double"][k], Vector2(342 + k * 54, 165), 62)
 		if item.no_ads:
 			Ui.icon(on, "noads", Vector2(692, 166), 66)
 			hud._text(on, Vector2(800, 166), tr_("NO_ADS"), 34, Palette.CREAM, 150))
@@ -296,28 +302,31 @@ func show_profile(level: int, stats: Dictionary, cards: Cards, pick_face: Callab
 
 # --- voor je begint ----------------------------------------------------------------------
 
-## Welke hulpjes doen meteen mee? Op? Dan koop je er hier een met munten.
-func show_ready(id: int) -> void:
+## Startvoordelen kiezen. Op? Dan koop je er hier een met munten.
+func show_ready(id: int, reward: int) -> void:
 	var w := hud._wallet
-	var panel := hud._open(Vector2(900, 840))
+	var panel := hud._open(Vector2(900, 900))
 	_close(panel)
 	_layer(panel, func(on: Control) -> void:
 		hud._text(on, Vector2(450, 95), tr_("LEVEL") % id, 84, Palette.INK, 560)
-		hud._text(on, Vector2(450, 200), tr_("HARD") % Wallet.reward(id, true) if Wallet.hard(id) else tr_("READY"), 46, Color("c9302c") if Wallet.hard(id) else Color(Palette.INK, .75), 800))
+		hud._text(on, Vector2(450, 200), tr_("HARD") % Wallet.reward(id, true) if Wallet.hard(id) else tr_("READY"), 46, Color("c9302c") if Wallet.hard(id) else Color(Palette.INK, .75), 800)
+		for k in 3:
+			if id >= Wallet.BOON_FROM[k]:
+				hud._text(on, Vector2(184 + k * 265, 565), tr_("BOON_%d" % k) % reward if k == Wallet.Boon.DOUBLE else tr_("BOON_%d" % k), 38, Palette.INK, 250))
 	var picked := {}
 	for k in 3:
-		var b := hud._button(panel, Vector2(245, 260), Vector2(62 + k * 265, 265), Hud.BOOST[k][1], Hud.BOOST[k][0])
+		var b := hud._button(panel, Vector2(245, 260), Vector2(62 + k * 265, 265), Hud.BOON[k][1], Hud.BOON[k][0])
 		b.ink = Palette.CREAM
-		if not w.learned[k]:
+		if id < Wallet.BOON_FROM[k]:
 			b.icon = JuicyButton.Icon.LOCK
 			b.color = Color("d8d3c5")
-			b.ink = Color("918d82")
-			b.sub = tr_("LEVEL") % Wallet.FROM_LEVEL[k]
+			b.ink = Color("6b675d")
+			b.sub = tr_("LEVEL") % Wallet.BOON_FROM[k]
 			b.pressed.connect(b.refuse)
 			continue
 		var show := func() -> void:
-			b.sub = "x%d" % w.stock[k] if w.stock[k] > 0 else str(Wallet.PRICE[k])
-			b.color = Color("ffc02e") if picked.has(k) else Hud.BOOST[k][1]
+			b.sub = "x%d" % w.boons[k] if w.boons[k] > 0 else str(Wallet.BOON_PRICE[k])
+			b.color = Color("ffc02e") if picked.has(k) else Hud.BOON[k][1]
 			b.ink = Palette.INK if picked.has(k) else Palette.CREAM
 			b.star = picked.has(k)
 			b.queue_redraw()
@@ -325,16 +334,16 @@ func show_ready(id: int) -> void:
 		b.pressed.connect(func() -> void:
 			if picked.has(k):
 				picked.erase(k)
-			elif w.stock[k] > 0:
+			elif w.boons[k] > 0:
 				picked[k] = true
-			elif w.coins >= Wallet.PRICE[k]:
-				hud.buy_help.emit(k)
+			elif w.coins >= Wallet.BOON_PRICE[k]:
+				hud.buy_boon.emit(k)
 				picked[k] = true
 			else:
 				show_shop()
 				return
 			show.call())
-	var play := hud._button(panel, Vector2(460, 190), Vector2(220, 590), Palette.GOOD, JuicyButton.Icon.NEXT)
+	var play := hud._button(panel, Vector2(460, 190), Vector2(220, 645), Palette.GOOD, JuicyButton.Icon.NEXT)
 	play.ink = Palette.CREAM
 	play.pressed.connect(func() -> void: hud.begin.emit(id, picked.keys()))
 

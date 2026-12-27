@@ -20,6 +20,7 @@ var direct := false          # tests: meteen in het level, zonder beginscherm
 var _wins := 0               # sinds de laatste reclame
 var _won := 0                            # laatste winst, kan nog verdubbeld
 var _last_ad := 0
+var _double := false                     # startvoordeel: deze winst telt dubbel
 var _teach := -1             # hulpje dat nu wordt uitgelegd
 var _film_used := false      # één filmpje per poging voor extra tijd
 var _warmup := 4.0
@@ -87,7 +88,7 @@ func _ready() -> void:
 		_wallet.coins -= Wallet.EXTRA_PRICE
 		_write_progress()
 		_go_on())
-	_hud.retry.connect(func() -> void: _leave(func() -> void: _hud.change(_try.bind(_level_id))))
+	_hud.retry.connect(func() -> void: _leave(_prepare.bind(_level_id)))
 	_hud.next.connect(_on_next)
 	_hud.go_home.connect(func() -> void: _leave(func() -> void: _hud.change(_go_home)))
 	_hud.tab.connect(_on_tab)
@@ -112,9 +113,9 @@ func _ready() -> void:
 		_write_progress()
 		_hud.hide_overlay()
 		_refresh())
-	_hud.buy_help.connect(func(kind: int) -> void:
-		_wallet.coins -= Wallet.PRICE[kind]
-		_wallet.stock[kind] += 1
+	_hud.buy_boon.connect(func(kind: int) -> void:
+		_wallet.coins -= Wallet.BOON_PRICE[kind]
+		_wallet.boons[kind] += 1
 		Sound.play("unlock")
 		_write_progress()
 		_refresh())
@@ -182,14 +183,14 @@ func _try(id: int, picks: Array = []) -> void:
 	_hud.pages.show_lives()
 
 
-## Eerst hulpjes kiezen, behalve zolang je die nog niet kent.
+## Eerst startvoordelen kiezen, zodra je er een hebt.
 func _prepare(id: int) -> void:
 	if not _wallet.can_play(_now()):
 		_try(id)
-	elif not _wallet.learned.has(true) or _wallet.lesson(id) >= 0:
+	elif id < Wallet.BOON_FROM[0]:
 		_hud.change(_start.bind(id))
 	else:
-		_hud.pages.show_ready(id)
+		_hud.pages.show_ready(id, _reward(id))
 
 
 func _on_tab(which: int) -> void:
@@ -285,14 +286,22 @@ func _start(id: int, picks: Array = []) -> void:
 	_film_used = false
 	_paid_life = false
 	_stats.tries += 1
+	_double = false
 	_teach = _wallet.lesson(id)
 	_board.teaching = _teach >= 0
-	# Vooraf gekozen hulpjes doen meteen iets, een voor een.
 	picks.sort()
 	for n in picks.size():
-		if _wallet.stock[picks[n]] > 0:
-			_wallet.stock[picks[n]] -= 1
-			_board.after(.9 + .55 * n, _board.puzzle.head_start.bind(picks[n]))
+		if _wallet.boons[picks[n]] <= 0:
+			continue
+		_wallet.boons[picks[n]] -= 1
+		match picks[n]:
+			Wallet.Boon.TIME:
+				_board.after(.6, _board.puzzle.more_time.bind(Wallet.BOON_TIME))
+			Wallet.Boon.FLYING:
+				for g in Wallet.BOON_GROUPS:
+					_board.after(.9 + .5 * g, _board.puzzle.head_start)
+			Wallet.Boon.DOUBLE:
+				_double = true
 	_write_progress()
 	_refresh()
 	_hud.show_bar(true)
@@ -333,6 +342,11 @@ func _on_boost(kind: int) -> void:
 	_refresh()
 
 
+## Wat winnen oplevert, zonder verdubbelen.
+func _reward(id: int) -> int:
+	return Wallet.reward(id, not _done.has(id)) + (0 if _done.has(id) else Festival.PER_WIN * _board.festival.built.size())
+
+
 func _on_finished(won: bool) -> void:
 	var reward := 0
 	var double := won and _level_id >= Wallet.DOUBLE_FROM and not _done.has(_level_id)
@@ -349,9 +363,9 @@ func _on_finished(won: bool) -> void:
 		# Punten: iedereen die je naar het feest bracht, en wat voor tijd over. Nog eens spelen telt half.
 		var score := _board.crowd.people.size() + int(_board.puzzle._left / 3.0)
 		_rivals.points += score if not _done.has(_level_id) else score / 2
-		reward = Wallet.reward(_level_id, not _done.has(_level_id))
-		if not _done.has(_level_id):
-			reward += Festival.PER_WIN * _board.festival.built.size()
+		reward = _reward(_level_id)
+		if _double:
+			reward *= 2
 		_wallet.coins += reward
 		_won = reward
 		if not _done.has(_level_id):
@@ -368,7 +382,7 @@ func _on_finished(won: bool) -> void:
 		Sound.buzz(70)
 	if won:
 		var ranked := _reached() >= Wallet.RANKING_FROM
-		_hud.show_win(reward, _rivals.rank(_now()) if ranked else 0, before, card, double)
+		_hud.show_win(reward, _rivals.rank(_now()) if ranked else 0, before, card, double, _double)
 	else:
 		_hud.show_lose(_wallet.coins >= Wallet.EXTRA_PRICE, not _film_used)
 
@@ -441,6 +455,9 @@ func _read_progress() -> void:
 	var stock: Array = f.get_value("wallet", "stock", [])
 	for i in mini(stock.size(), _wallet.stock.size()):
 		_wallet.stock[i] = maxi(0, int(stock[i]))
+	var boons: Array = f.get_value("wallet", "boons", [])
+	for i in mini(boons.size(), _wallet.boons.size()):
+		_wallet.boons[i] = maxi(0, int(boons[i]))
 	_wallet.no_ads = f.get_value("wallet", "no_ads", false)
 	_wallet.starter_bought = f.get_value("wallet", "starter", false)
 	_wallet.film_day = f.get_value("wallet", "film_day", 0)
@@ -483,6 +500,7 @@ func _write_progress() -> void:
 	f.set_value("game", "done", _done.keys())
 	f.set_value("wallet", "coins", _wallet.coins)
 	f.set_value("wallet", "stock", Array(_wallet.stock))
+	f.set_value("wallet", "boons", Array(_wallet.boons))
 	f.set_value("wallet", "no_ads", _wallet.no_ads)
 	f.set_value("wallet", "starter", _wallet.starter_bought)
 	f.set_value("wallet", "film_day", _wallet.film_day)
