@@ -63,7 +63,10 @@ jobs:
           sed -i "s|^config/version=.*|config/version=\"0.1.${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7}\"|" project.godot
           mkdir -p build/web
           godot --headless --path . --export-release Web
-          test -s build/web/index.wasm && test -s build/web/index.pck
+          test -s build/web/index.wasm
+          size=$(stat -c %s build/web/index.pck)
+          echo "Spelpakket: $((size / 1024)) KB (maximum 8192 KB)"
+          test "$size" -gt 100000 && test "$size" -lt 8388608
 
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'

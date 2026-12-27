@@ -8,10 +8,10 @@ signal finished(won: bool)
 signal progress(done: int, total: int)
 
 const FRONT_Z := -2.3
-const STACK_GAP := 3.0
 const WAIT_Z := 0.95
-const GATE := Vector3(0, 0, 2.35)
+const GATE := Vector3(0, 0, 2.95)   # gelijk aan LANE in art/build_art.py
 const VISIBLE_DEPTH := 3
+const SIGN_Y := 0.5
 const STEP := 0.1            # tijd tussen twee mensen uit de rij
 
 var level: LevelData
@@ -35,7 +35,6 @@ var _shown_wait := 0
 var _danger := 0.0
 var _over := false
 var _arrow := MeshInstance3D.new()
-var _ribbon := MeshInstance3D.new()
 var _last_tap := 0.0
 var _shake := 0.0
 
@@ -48,24 +47,28 @@ func _ready() -> void:
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	get_viewport().size_changed.connect(_fit_camera)
 	_fit_camera()
-	var toy: Shader = preload("res://game/toy.gdshader")
-	var plain := ShaderMaterial.new()
-	plain.shader = toy
-	crowd.build_path(GATE, 4.3, 1.45, 9)
-	_ribbon.position.y = 0.012
-	_ribbon.material_override = plain
-	add_child(_ribbon)
-	var plaza := MeshInstance3D.new()
-	plaza.mesh = MeshKit.new().use(MeshKit.Mat.FIXED, Palette.PATH).prism(
-		Palette.round_rect(9.9, 1.5, .7), .01, .002, MeshKit.flat()).build()
-	plaza.position = Vector3(0, 0, WAIT_Z)
-	plaza.material_override = plain
-	add_child(plaza)
+	crowd.build_path(GATE, 4.25, 1.62, 9)
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(120, 90)
+	ground.mesh = plane
+	ground.position.z = -2.0
+	var gm := ShaderMaterial.new()
+	gm.shader = preload("res://game/ground.gdshader")
+	gm.set_shader_parameter("picture", preload("res://game/art/ground.png"))
+	ground.material_override = gm
+	add_child(ground)
+	var decor := MeshInstance3D.new()
+	decor.mesh = Art.mesh("decor")
+	var dm := Art.toy()
+	dm.set_shader_parameter("glow", .8)
+	decor.material_override = dm
+	add_child(decor)
 	add_child(_zone_root)
 	add_child(_slot_root)
 	add_child(crowd)
 	_arrow.mesh = MeshKit.arrow()
-	_arrow.material_override = plain
+	_arrow.material_override = Art.toy()
 	_arrow.hide()
 	add_child(_arrow)
 
@@ -77,12 +80,12 @@ func _fit_camera() -> void:
 	var aspect := size.x / size.y
 	var width := maxf(10.5, 19.2 * aspect)
 	var height := width / aspect
-	var pitch := deg_to_rad(remap(clampf(height, 18.6, 23.5), 18.6, 23.5, 50.0, 59.0))
+	var pitch := deg_to_rad(remap(clampf(height, 18.6, 23.5), 18.6, 23.5, 50.0, 54.0))
 	var dist := width / 2.0 / tan(deg_to_rad(camera.fov / 2.0))
-	var back := FRONT_Z - STACK_GAP * 2.0 - 1.0
-	var top := -back * sin(pitch) + 1.6 * cos(pitch)
+	var back := _sign_z(2) - .3
+	var top := -back * sin(pitch) + 1.5 * cos(pitch)
 	var hud := 190.0 / 1920.0 * height * minf(1.0, 1920.0 / size.y)
-	var slack := maxf(0.0, height - 19.0) * 0.12
+	var slack := maxf(0.0, height - 18.6) * 0.42
 	var look := Vector3(0, 0, -(top + hud + slack - height / 2.0) / sin(pitch))
 	camera.transform = Transform3D(Basis(Vector3.RIGHT, -pitch), look + Vector3(0, sin(pitch), cos(pitch)) * dist)
 	_cam_home = camera.position
@@ -122,7 +125,6 @@ func load_level(data: LevelData) -> void:
 	for s in data.wait:
 		_add_slot(s)
 	crowd.fill(data.queue, data.id)
-	_ribbon.mesh = MeshKit.ribbon(crowd.path, 1.1, data.queue.size() * Crowd.SPACING)
 	progress.emit(0, data.queue.size())
 	accept_input = true
 
@@ -131,13 +133,11 @@ func _add_slot(s: int) -> void:
 	# Helft links, helft rechts; het midden blijft vrij als looppad.
 	var half := ceili(level.wait / 2.0)
 	var x := -(half - s - 1) * 1.2 - 1.35 if s < half else (s - half) * 1.2 + 1.35
-	var p := Vector3(x, 0, WAIT_Z)
+	var p := Vector3(x, .05, WAIT_Z)
 	_slot_pos.append(p)
 	var node := MeshInstance3D.new()
-	node.mesh = ZoneView._mesh("slot", MeshKit.disc.bind(.47))
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://game/toy.gdshader")
-	m.set_shader_parameter("tint", Color("d8c7e8"))
+	node.mesh = ZoneView._mesh("slot", MeshKit.disc.bind(.5))
+	var m := Art.toy()
 	node.material_override = m
 	node.position = p
 	node.scale = Vector3.ONE * .001
@@ -149,7 +149,11 @@ func _add_slot(s: int) -> void:
 
 func _zone_pos(col: int, depth: int) -> Vector3:
 	var n := level.columns.size()
-	return Vector3((col - (n - 1) / 2.0) * (3.35 if n < 4 else 2.6), 0, FRONT_Z - depth * STACK_GAP + minf(depth, 1) * .15)
+	return Vector3((col - (n - 1) / 2.0) * (3.35 if n < 4 else 2.6), 0.0 if depth == 0 else SIGN_Y, FRONT_Z if depth == 0 else _sign_z(depth))
+
+
+static func _sign_z(depth: int) -> float:
+	return -4.2 - depth * 1.6
 
 
 func _at(time: float, what: Callable) -> void:
@@ -242,7 +246,7 @@ func _wait_to_zone(p: Person, zone: ZoneView, seat: int) -> void:
 func _queue_to_wait(slot: int) -> void:
 	_shown_wait += 1
 	var p := crowd.take_head()
-	var to := _slot_pos[slot] + Vector3(0, .05, 0)
+	var to := _slot_pos[slot] + Vector3(0, .06, 0)
 	p.travel(p.pos + Vector3(0, 0, -1.0), Vector3(to.x * .55, 0, WAIT_Z + .45), to, .22, 8.0, Callable())
 
 
@@ -261,8 +265,51 @@ func _celebrate(zone: ZoneView) -> void:
 	for p in crowd.people:
 		if p.zone == zone:
 			p.want_cheer = 1.0
+	_confetti(zone)
 	_at(now + 1.0, zone.fly_away)
 	zone.left.connect(_advance.bind(zone), CONNECT_ONE_SHOT)
+
+
+func _confetti(zone: ZoneView) -> void:
+	for side: float in [-1.0, 1.0]:
+		var p := CPUParticles3D.new()
+		var flake := QuadMesh.new()
+		flake.size = Vector2(.24, .15)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		flake.material = m
+		p.mesh = flake
+		p.one_shot = true
+		p.explosiveness = .93
+		p.amount = 40
+		p.lifetime = 1.7
+		p.direction = Vector3(-side * .35, 1, .25)
+		p.spread = 24.0
+		p.initial_velocity_min = 8.0
+		p.initial_velocity_max = 14.0
+		p.gravity = Vector3(0, -11, 0)
+		p.damping_min = .5
+		p.damping_max = 2.0
+		p.particle_flag_rotate_y = true
+		p.angular_velocity_min = -500.0
+		p.angular_velocity_max = 500.0
+		p.angle_max = 360.0
+		var g := Gradient.new()
+		g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+		g.offsets = PackedFloat32Array([0, .17, .34, .5, .67, .84])
+		g.colors = PackedColorArray(Palette.KINDS)
+		p.color_initial_ramp = g
+		var c := Curve.new()
+		c.add_point(Vector2(0, 1))
+		c.add_point(Vector2(.75, 1))
+		c.add_point(Vector2(1, 0))
+		p.scale_amount_curve = c
+		p.position = zone.base + Vector3(1.3 * side, .7, .3)
+		add_child(p)
+		p.emitting = true
+		p.finished.connect(p.queue_free)
 
 
 func _advance(zone: ZoneView) -> void:
@@ -286,7 +333,7 @@ func _overflow() -> void:
 	_over = true
 	_shake = 1.0
 	var p := crowd.take_head()
-	p.travel(p.pos + Vector3(0, 0, -.5), Vector3(0, 0, WAIT_Z + .5), Vector3(0, 0, WAIT_Z), .1, 7.0, func() -> void:
+	p.travel(p.pos + Vector3(0, 0, -.5), Vector3(0, 0, WAIT_Z + .5), Vector3(0, Art.GROUND_Y, WAIT_Z), .1, 7.0, func() -> void:
 		p.angry = 1.4)
 	for other in crowd.people:
 		if other.mode != Person.Mode.QUEUE and other.zone == null and other != p:
@@ -315,7 +362,7 @@ func _update_slots(delta: float) -> void:
 	var want := 1.0 if _over and state.lost else clampf(_shown_wait - level.wait + 2, 0, 2) * .5
 	_danger = lerpf(_danger, want, 1.0 - exp(-8.0 * delta))
 	var beat := _danger * (.72 + .28 * sin(now * 8.0))
-	var tint := Color("d8c7e8").lerp(Palette.DANGER, beat)
+	var tint := Color("c9b3f2").lerp(Palette.DANGER, beat)
 	for m in _slot_mats:
 		m.set_shader_parameter("tint", tint)
 
@@ -335,6 +382,6 @@ func _update_hint() -> void:
 			_arrow.position = _zone_pos(col, 0)
 			_arrow.show()
 			break
-	_arrow.position.y = 1.75 + absf(sin(now * 4.2)) * .5
+	_arrow.position.y = 1.9 + absf(sin(now * 4.2)) * .5
 	_arrow.position.z = FRONT_Z + .75
 	_arrow.scale = Vector3.ONE * minf(1.0, (now - _last_tap - 1.1) * 5.0 + .01)

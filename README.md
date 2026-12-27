@@ -10,6 +10,8 @@ bij, dan is het verloren.
 | --- | --- |
 | `core/` | Spelregels, leveldata en oplosser, zonder beeld |
 | `game/` | Alles wat je ziet: figuren, vakken, camera, interface |
+| `game/art/` | Modellen en plaatjes, gemaakt door Blender |
+| `art/` | Het Blender-script dat ze maakt |
 | `levels/` | Eén JSON-bestand per level |
 | `tools/` | Levels maken en controleren, automatische speltest |
 | `web/` | Laadscherm van de webversie |
@@ -22,6 +24,11 @@ godot --headless --path . -s tools/check_levels.gd                          # op
 godot --headless --fixed-fps 60 --path . -s tools/playtest.gd               # speltest
 godot --headless --path . -s tools/make_levels.gd -- 7                      # level 7 opnieuw maken
 ```
+
+Graphics opnieuw maken (Blender 4.5): `blender -b -P art/build_art.py`, of één deel met
+`-- people`, `stage`, `decor`, `ground`, `light` of `shadows`. Daarna het project opnieuw importeren.
+
+Het spelpakket mag hooguit 8 MB zijn; de build faalt als het groter wordt.
 
 Een push naar `main` controleert de levels, speelt ze automatisch en zet de webversie op
 GitHub Pages. Eén keer instellen: Settings → Pages → Source: **GitHub Actions**.

@@ -2,8 +2,8 @@ class_name Crowd
 extends Node3D
 ## Tekent en beweegt alle bezoekers. Eén MultiMesh per kleur plus één voor de schaduwen.
 
-const SPACING := 0.9
-const VISIBLE_S := 80.0      # verder in de rij valt altijd buiten beeld
+const SPACING := 1.05
+const VISIBLE_S := 62.0      # verder in de rij valt altijd buiten beeld
 const CAPACITY := 128
 
 var people: Array[Person] = []
@@ -22,12 +22,11 @@ func _ready() -> void:
 		m.shader = shader
 		m.set_shader_parameter("tint", Palette.KINDS[k])
 		m.set_shader_parameter("skins", PackedColorArray(Palette.SKIN))
-		_meshes.append(_multimesh(MeshKit.person(k), m, true))
-	var quad := PlaneMesh.new()
-	quad.size = Vector2(0.96, 0.74)
-	var sm := ShaderMaterial.new()
-	sm.shader = preload("res://game/shadow.gdshader")
-	_shadows = _multimesh(quad, sm, false)
+		m.set_shader_parameter("hairs", PackedColorArray(Palette.HAIR))
+		m.set_shader_parameter("light", preload("res://game/art/light.png"))
+		_meshes.append(_multimesh(Art.mesh("person_%d" % k), m, true))
+	_shadows = _multimesh(Art.shadow_mesh(2.4 * Person.SIZE),
+		Art.shadow_material(preload("res://game/art/shadow_person.png")), false)
 
 
 func _multimesh(mesh: Mesh, material: Material, custom: bool) -> MultiMesh:
@@ -91,7 +90,7 @@ func _arc(out: PackedVector3Array, centre: Vector3, r: float, from: float, to: f
 func path_at(s: float) -> Vector3:
 	var f := clampf(s / PATH_STEP, 0.0, path.size() - 1.001)
 	var i := int(f)
-	return path[i].lerp(path[i + 1], f - i)
+	return path[i].lerp(path[i + 1], f - i) + Vector3(0, Art.GROUND_Y, 0)
 
 
 func fill(queue: PackedInt32Array, seed_value: int) -> void:
@@ -103,7 +102,7 @@ func fill(queue: PackedInt32Array, seed_value: int) -> void:
 		var p := Person.new()
 		p.index = i
 		p.kind = queue[i]
-		p.skin = rng.randi_range(0, Palette.SKIN.size() - 1)
+		p.skin = rng.randi_range(0, Palette.SKIN.size() - 1) + 8 * rng.randi_range(0, Palette.HAIR.size() - 1)
 		p.phase = rng.randf() * TAU
 		p.s = i * SPACING + 9.0      # komt aanlopen bij het begin van een level
 		p.pos = path_at(p.s)
@@ -136,7 +135,8 @@ func update(delta: float, now: float) -> void:
 		if speed > 0.6:
 			var dir := p.pos - before
 			if dir.length_squared() > 0.000001:
-				p.want_yaw = atan2(dir.x, dir.z)
+				# Half gedraaid: je ziet waar ze heen lopen én wie het zijn.
+				p.want_yaw = atan2(dir.x, dir.z) * .5
 		else:
 			p.want_yaw = 0.0
 	var counts := PackedInt32Array()
@@ -158,14 +158,14 @@ func update(delta: float, now: float) -> void:
 		counts[p.kind] = n + 1
 		# Schaduw blijft op de grond en krimpt als iemand springt.
 		var seated := p.zone != null and p.mode == Person.Mode.STAND
-		var floor_y := MeshKit.FLOOR_Y + 0.025 if seated else 0.03
+		var floor_y := Art.DECK_Y + 0.02 if seated else Art.GROUND_Y + 0.02
 		var at := p.pos
 		if seated:
 			at = p.zone.transform * Vector3(p.pos.x, 0, p.pos.z)
 			floor_y += p.zone.position.y
 		var height := maxf(0.0, x.origin.y - floor_y)
-		var size := maxf(0.35, 1.0 - height * 0.4) * (p.zone.scale.x if seated else 1.0)
-		_shadows.set_instance_transform(shade, Transform3D(Basis.from_scale(Vector3(size, 1, size)), Vector3(at.x + 0.05, floor_y, at.z + 0.03)))
+		var size := maxf(0.4, 1.0 - height * 0.25) * (p.zone.scale.x if seated else 1.0)
+		_shadows.set_instance_transform(shade, Transform3D(Basis.from_scale(Vector3(size, 1, size)), Vector3(at.x + height * .5, floor_y, at.z - height * .36)))
 		shade += 1
 	for k in _meshes.size():
 		_meshes[k].visible_instance_count = counts[k]

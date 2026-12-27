@@ -14,8 +14,9 @@ const KINDS: Array[Color] = [
 const SKIN: Array[Color] = [
 	Color("ffd9b8"), Color("f2bd92"), Color("d79a6b"), Color("a86d45"), Color("7a4a2e"),
 ]
-const GROUND := Color("9ddb8f")
-const PATH := Color("fff4dd")
+const HAIR: Array[Color] = [
+	Color("3b2a3a"), Color("6b4030"), Color("a8623a"), Color("e3b04f"), Color("54365e"),
+]
 const INK := Color("3a2b57")
 const CREAM := Color("fff8ea")
 const DANGER := Color("ff4a3d")

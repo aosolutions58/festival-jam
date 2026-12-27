@@ -4,11 +4,11 @@ extends RefCounted
 
 enum Mode { QUEUE, TRAVEL, STAND }
 
-const SIZE := 1.13
+const SIZE := 1.08
 
 var index := 0
 var kind := 0
-var skin := 0
+var skin := 0                # huid + 8 * haar
 var phase := 0.0
 var mode := Mode.QUEUE
 
@@ -87,11 +87,11 @@ func _travel(delta: float) -> void:
 	step.y = 0.0
 	if step.length_squared() > 0.000004:
 		want_yaw = atan2(step.x, step.z)
-	next.y = 0.0
+	next.y = Art.GROUND_Y
 	walk = move_toward(walk, 1.0, delta * 9.0)
 	if u > jump_from:
 		var j := (u - jump_from) / (1.0 - jump_from)
-		next.y = d.y * smoothstep(0.0, 0.6, j) + jump * 4.0 * j * (1.0 - j)
+		next.y = lerpf(Art.GROUND_Y, d.y, smoothstep(0.0, 0.6, j)) + jump * 4.0 * j * (1.0 - j)
 		walk = move_toward(walk, 0.0, delta * 14.0)
 	pos = next
 	if t >= 1.0:
@@ -114,7 +114,7 @@ func transform(now: float) -> Transform3D:
 	if angry > 0.0:
 		hop.y += absf(sin(now * 17.0 + phase)) * 0.16 * minf(angry * 3.0, 1.0)
 		hop.x += sin(now * 41.0) * 0.03
-	var run_bob := absf(sin(now * 19.0 + phase)) * 0.07 * walk
+	var run_bob := absf(sin(now * 17.0 + phase)) * 0.07 * walk
 	var stretch := squash + (absf(sin(now * 9.4 + phase * 0.35)) - 0.5) * 0.14 * cheer
 	var basis := Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, 0.16 * walk)
 	basis = basis.scaled_local(Vector3(1.0 - stretch * 0.5, 1.0 + stretch, 1.0 - stretch * 0.5) * SIZE)

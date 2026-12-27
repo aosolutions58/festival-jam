@@ -1,10 +1,9 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
 
-uniform float softness = 0.75;
+uniform sampler2D shape : filter_linear, repeat_disable;
 
 void fragment() {
-	float d = length(UV * 2.0 - 1.0);
-	ALBEDO = vec3(0.13, 0.06, 0.2);
-	ALPHA = 0.3 * (1.0 - smoothstep(1.0 - softness, 1.0, d));
+	ALBEDO = vec3(0.24, 0.1, 0.34);
+	ALPHA = texture(shape, UV).a * 0.85;
 }
