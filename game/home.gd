@@ -27,8 +27,6 @@ var _level := 1
 var _who := 0
 var _place := 0
 var _up: Array[float] = [0.0, 0.0, 1.0, 0.0, 0.0]
-var _no := -1                            # tabblad dat nog dicht is en net werd aangetikt
-var _no_time := 0.0
 var _left := 0.0
 
 
@@ -127,8 +125,7 @@ func _process(delta: float) -> void:
 	if _left < 0.0:
 		_left = .25
 		_clock()
-	var moved := _no_time > 0.0
-	_no_time = maxf(0.0, _no_time - delta)
+	var moved := false
 	for i in 5:
 		var want := 1.0 if i == tab else 0.0
 		if absf(_up[i] - want) > .002:
@@ -148,11 +145,7 @@ func _on_bar(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
 		return
 	var i := clampi(int(e.position.x / _bar.size.x * 5.0), 0, 4)
-	if locked(i):
-		_no = i
-		_no_time = 1.6
-		Sound.play("locked")
-	elif i != tab or hud.is_open():
+	if i != tab or hud.is_open():
 		Sound.play("button")
 		Sound.buzz(8)
 		hud.tab.emit(i)
@@ -203,11 +196,6 @@ func _draw_bar() -> void:
 		elif i == Tab.RANKING and not locked(i) and _place > 0:
 			hud._box(_bar, Rect2(at + Vector2(12, -74), Vector2(84, 46)), Palette.DANGER, 23)
 			hud._text(_bar, at + Vector2(54, -52), "#%d" % _place, 32, Palette.CREAM)
-	if _no_time > 0.0:
-		var x := clampf((_no + .5) * w, 170, _bar.size.x - 170)
-		hud._box(_bar, Rect2(x - 150, -110, 300, 88), Palette.CREAM, 44)
-		_bar.draw_colored_polygon(PackedVector2Array([Vector2((_no + .5) * w - 20, -26), Vector2((_no + .5) * w + 20, -26), Vector2((_no + .5) * w, 4)]), Palette.CREAM)
-		hud._text(_bar, Vector2(x, -66), tr("LEVEL") % locked(_no), 46, Palette.INK)
 
 
 func _icon(i: int, at: Vector2, s: float) -> void:

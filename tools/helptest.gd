@@ -270,7 +270,7 @@ func _run() -> void:
 	check(b.puzzle._held < 0 or b.puzzle._spot.distance_to(b.puzzle._want) < .5, "groep komt waar je vinger is")
 	b.lift()
 
-	# Poort zuigt pas aan van dichtbij, en niet door een ander heen
+	# Poort zuigt pas als je loslaat, en alleen van dichtbij
 	await level(1)
 	r = b.puzzle.rules
 	var step := r.easy_step()
@@ -280,11 +280,14 @@ func _run() -> void:
 	b.puzzle._spot = Vector2(step[1]) - out * 2.0
 	b.puzzle._want = b.puzzle._spot
 	await wait(20)
-	check(b.puzzle._held == step[0], "twee vakken weg: nog niet weg")
+	check(not b.puzzle._gates[g]._near, "twee vakken weg: poort wacht nog")
 	b.puzzle._want = Vector2(step[1]) - out * .8
 	await wait(20)
-	check(b.puzzle._held < 0 and r.at[step[0]] == null, "vlakbij: de poort zuigt hem naar binnen")
+	check(b.puzzle._held == step[0] and b.puzzle._gates[g]._near, "vlakbij en nog vast: poort licht op, groep blijft")
+	await shot("d_poort_wacht")
 	b.lift()
+	await wait(20)
+	check(r.at[step[0]] == null and not b.puzzle._gates[g]._near, "losgelaten: de poort zuigt hem naar binnen")
 
 	# Beginscherm
 	m._done = {1: true, 2: true, 3: true, 4: true}
@@ -296,7 +299,12 @@ func _run() -> void:
 	check(m._rivals.began > 0, "ranglijst is begonnen")
 	await shot("e_begin")
 	await tab(Home.Tab.RANKING)
-	check(not hud.is_open(), "ranglijst nog dicht in level 5")
+	await shot("f_slot_ranglijst")
+	check(hud.is_open() and hud._home.locked(Home.Tab.RANKING) == 6, "ranglijst op slot opent met uitleg")
+	hud._home.update(1, 1, 0, 0, 0)
+	await tab(Home.Tab.CARDS)
+	await shot("f_slot_kaarten")
+	check(hud._home.tab == Home.Tab.CARDS and hud._home.locked(Home.Tab.CARDS) == 4, "collectie op slot opent met uitleg")
 	m._done[5] = true
 	m._refresh()
 	await tab(Home.Tab.RANKING)

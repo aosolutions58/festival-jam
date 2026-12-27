@@ -12,6 +12,8 @@ var _wanted := 0.0
 var _want := 0.0
 var _shade := 0.0
 var _want_shade := 0.0
+var _near := false
+var _lit := 0.0
 var _badge: Badge
 var _bar: MeshInstance3D
 
@@ -95,14 +97,22 @@ func holding(what: int) -> void:
 	_want_shade = .4 if what >= 0 and what != kind else 0.0
 
 
+## De groep staat dichtbij genoeg: loslaten is genoeg. Geeft true als dat net zo werd.
+func near(on: bool) -> bool:
+	var news := on and not _near
+	_near = on
+	return news
+
+
 func tick(delta: float, now: float) -> void:
-	if _wanted == 0.0 and _want == 0.0 and _shade == _want_shade:
+	if _wanted == 0.0 and _want == 0.0 and _lit == 0.0 and not _near and _shade == _want_shade:
 		return
+	_lit = move_toward(_lit, 1.0 if _near else 0.0, delta * 9.0)
 	_wanted = move_toward(_wanted, _want, delta * 7.0)
 	if _shade != _want_shade:
 		_shade = move_toward(_shade, _want_shade, delta * 5.0)
 		_paint.set_shader_parameter("shade", _shade)
 	var beat := absf(sin(now * 7.0))
-	position.y = beat * .16 * _wanted
+	position.y = beat * .16 * _wanted + .12 * _lit
 	_arrows.position.z = beat * .2 * _wanted
-	_paint.set_shader_parameter("flash", beat * .06 * _wanted)
+	_paint.set_shader_parameter("flash", beat * .06 * _wanted + .3 * _lit)

@@ -32,6 +32,25 @@ func _close(panel: Control) -> void:
 		hud._button(panel, Vector2(110, 110), Vector2(panel.size.x - 145, 35), SAND, JuicyButton.Icon.CLOSE).pressed.connect(hud.hide_overlay)
 
 
+## Nog op slot: je ziet de bladzijde wel, met wat het is en vanaf welk level.
+func _lock(panel: Control, which: Home.Tab, about: String) -> void:
+	var from := hud._home.locked(which)
+	if from == 0:
+		return
+	_layer(panel, func(on: Control) -> void:
+		var top := 165.0 if which == Home.Tab.RANKING else 105.0
+		hud._box(on, Rect2(20, top, panel.size.x - 40, panel.size.y - top - 20), Color(Palette.CREAM, .78), 46)
+		var mid := Vector2(panel.size.x / 2, panel.size.y / 2 + 40)
+		hud._box(on, Rect2(mid - Vector2(400, 290), Vector2(800, 580)), Home.BLUE, 60)
+		on.draw_arc(mid + Vector2(0, -190), 40, PI, TAU, 24, Palette.CREAM, 20, true)
+		hud._box(on, Rect2(mid + Vector2(-65, -190), Vector2(130, 105)), Color("ffc21c"), 26)
+		var lines := tr_(about).split("|")
+		for n in lines.size():
+			hud._text(on, mid + Vector2(0, -20 + n * 66), lines[n], 48, Palette.CREAM, 730)
+		hud._box(on, Rect2(mid + Vector2(-260, 135), Vector2(520, 110)), Palette.CREAM, 50)
+		hud._text(on, mid + Vector2(0, 190), tr_("OPENS") % from, 50, Palette.INK, 480))
+
+
 func _layer(panel: Control, how: Callable) -> Control:
 	var c := Control.new()
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -164,6 +183,7 @@ func show_ranking(table: Array, left: int) -> void:
 			var w := hud._font.get_string_size(str(row[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 54).x
 			on.draw_string(hud._font, Vector2(895 - w, y + 78), str(row[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Palette.INK)
 		hud._text(on, Vector2(490, 1335), tr_("BOTS"), 36, Color(Palette.INK, .6), 880))
+	_lock(panel, Home.Tab.RANKING, "RANKING_ABOUT")
 
 
 # --- collectie ---------------------------------------------------------------------------
@@ -183,6 +203,7 @@ func show_cards(cards: Cards) -> void:
 			for n in Cards.PER_SET:
 				var id := s * Cards.PER_SET + n
 				card(on, Vector2(124 + n * 150.5, y + 184), id, cards.have.has(id), 1.0))
+	_lock(panel, Home.Tab.CARDS, "CARDS_ABOUT")
 
 
 ## Kaart van 138 x 196.

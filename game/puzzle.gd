@@ -181,6 +181,10 @@ func lift() -> void:
 		return
 	var i := _held
 	var cell := Vector2i(_spot.round())
+	# Losgelaten vlak bij de poort van zijn kleur: die zuigt hem naar binnen.
+	var to := _pull(_obstacles())
+	if to.x >= 0:
+		cell = to
 	_drop(cell)
 	Sound.play("drop")
 	var tw := _mats[i].fresh().set_parallel()
@@ -194,6 +198,7 @@ func _drop(cell: Vector2i) -> void:
 	_look = true
 	for g in _gates:
 		g.holding(-1)
+		g.near(false)
 
 
 ## Alles wat bezet is voor de vastgepakte groep, ook waar nu iemand naar buiten loopt.
@@ -247,17 +252,16 @@ func _follow(delta: float) -> void:
 		if board.now > _slide_after:
 			_slide_after = board.now + .11
 			Sound.play("slide", .9 + .06 * ((cell.x + cell.y) % 4))
-	# Dicht bij de poort van zijn kleur: die zuigt hem naar binnen, ook met je vinger er nog op.
+	# Dicht genoeg bij zijn poort? Die licht op: laat maar los.
 	var to := _pull(taken)
-	if to.x >= 0:
-		var m := _mats[_held]
-		_drop(to)
-		var tw := m.fresh().set_parallel()
-		tw.tween_property(m, "position", _world(Vector2(to)), .09)
-		tw.tween_property(m, "scale", Vector3.ONE, .09)
+	var ready := rules.way_out(_held, to, taken) if to.x >= 0 else -1
+	for g in _gates.size():
+		if _gates[g].near(g == ready):
+			Sound.play("tick", 1.3)
+			Sound.buzz(8)
 
 
-## Het vak tegen de poort waar de vastgepakte groep naartoe gezogen wordt, of (-1, -1).
+## Het vak tegen de poort waar de vastgepakte groep bij loslaten naartoe gaat, of (-1, -1).
 func _pull(taken: Dictionary) -> Vector2i:
 	for g: Array in rules.gates:
 		if g[2] != rules.kinds[_held]:
@@ -364,6 +368,12 @@ func _go(i: int, g: int, cells: Dictionary) -> void:
 			p.speed = 9.0)
 	var to_edge := (EDGE.y if side % 2 == 0 else EDGE.x) - first
 	var passes := .25 + to_edge / 9.0
+	# Een tikje voor iedereen die door de poort gaat, ook als er twee naast elkaar lopen.
+	for n in order.size():
+		var behind: float = first - ahead.call(order[n]) - Vector2(shift.x, shift.z).dot(dir)
+		board.after(maxf(passes + behind * (.03 + 1.0 / 9.0), passes + n * .07), func() -> void:
+			Sound.buzz(12)
+			Sound.play("pop", 1.0 + .07 * n))
 	_leaving.append([cells, g, board.now + passes + far / 9.0, board.now + .2 + far / 9.0])
 	board.after(passes, func() -> void:
 		_gates[g].nudge()
@@ -386,7 +396,8 @@ func _gone(i: int, here: Vector2i, side := -1) -> void:
 	# Elke volgende groep klinkt een toon hoger.
 	Sound.play("go", pow(2.0, [0, 2, 4, 7, 9][done % 5] / 12.0) * (.75 if done % 10 < 5 else 1.0))
 	Sound.play("steps", 1.0 + .08 * (done % 3))
-	Sound.buzz(35)
+	if side < 0:
+		Sound.buzz(35)
 	if _locks():
 		_look = true
 		board.after(.25, func() -> void:

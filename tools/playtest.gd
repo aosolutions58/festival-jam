@@ -42,7 +42,7 @@ func _run() -> void:
 			_check_groups()
 		await _end("%d oplossing" % id, true)
 	if first == 1:
-		# Vasthouden tussen twee vakken in, recht voor de poort: ook dan gaan ze vanzelf.
+		# Vasthouden tussen twee vakken in, recht voor de poort: ze wachten tot je loslaat, en gaan dan vanzelf.
 		await _begin(1)
 		var step := board.puzzle.rules.easy_step()
 		var from := board.puzzle._world(Vector2(board.puzzle.rules.at[step[0]] + board.puzzle.rules.shapes[step[0]][0])) + Vector3(0, .3, 0)
@@ -51,9 +51,12 @@ func _run() -> void:
 		var there := Vector2(step[1] - board.puzzle.rules.at[step[0]]) + Vector2(Rules.DIRS[side]) * .4
 		board.drag(_screen(from + Vector3(there.x, 0, there.y) * Puzzle.C))
 		await _frames(40)
-		if board.puzzle.done != 1:
-			_fail("groep blijft hangen onder de vinger")
+		if board.puzzle.done != 0:
+			_fail("poort zuigt terwijl de vinger er nog op zit")
 		board.lift()
+		await _frames(20)
+		if board.puzzle.done != 1:
+			_fail("losgelaten voor de poort, maar gaat niet")
 	for id: int in [[2], [count], [20], [35]][(first - 1) % 4] if part.size() == 2 else [2, 20, count]:             # wild vegen: nooit door elkaar heen, altijd een einde
 		await _begin(id)
 		while result < 0 and clock < 170.0 and board.accept_input:

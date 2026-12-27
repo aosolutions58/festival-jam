@@ -79,9 +79,10 @@ $GODOT_HEAD_INCLUDE
 		};
 		return next(turn);
 	};
-	// iPhone: Safari kan niet trillen, maar een schakelaar omzetten geeft wel een tikje.
+	// iPhone: Safari kan niet trillen. Een schakelaar omzetten gaf een tikje, tot Apple dat in 26.5 dichtzette.
+	const safari = parseFloat((navigator.userAgent.match(/Version\/(\d+\.\d+)/) || [])[1] || 99);
 	const box = document.createElement('input');
-	if (!navigator.vibrate && navigator.maxTouchPoints > 0 && 'switch' in box) {
+	if (safari < 26.5 && !navigator.vibrate && navigator.maxTouchPoints > 0 && 'switch' in box) {
 		const label = document.createElement('label');
 		box.type = 'checkbox';
 		box.setAttribute('switch', '');
