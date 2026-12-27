@@ -42,9 +42,6 @@ var _landed := 0                    # op zijn dansplek
 var _over := false
 var _warn := 0.0
 var _arrow := MeshInstance3D.new()
-var _bubble := MeshInstance3D.new()  # laat zien op wie de rij wacht
-var _bubble_size := 0.0
-var _bubble_speed := 0.0
 var _last_tap := 0.0
 var _hint_col := 0
 var _shake := 0.0
@@ -92,9 +89,6 @@ func _ready() -> void:
 	_arrow.material_override = Art.toy()
 	_arrow.hide()
 	add_child(_arrow)
-	_bubble.material_override = Art.toy()
-	_bubble.scale = Vector3.ONE * .001
-	add_child(_bubble)
 	_fit_camera()
 
 
@@ -456,7 +450,6 @@ func _process(delta: float) -> void:
 		return
 	_update_spots(delta)
 	_update_hint()
-	_update_bubble(delta)
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta * 2.5)
 		camera.position = _cam_home + camera.basis.x * sin(now * 50.0) * .13 * _shake * _shake
@@ -493,27 +486,3 @@ func _update_hint() -> void:
 	var grow := minf(1.0, (now - _last_tap - .9) * 5.0 + .01)
 	var at := _on_screen(_card_at(_hint_col, 0) + Vector2(0, 1.75 + absf(sin(now * 4.2)) * .4), 1.0)
 	_arrow.transform = Transform3D(at.basis.scaled_local(Vector3.ONE * grow), at.origin)
-
-
-## Staat de rij stil, dan zegt de voorste met een wolkje welke kaart hij zoekt.
-func _update_bubble(delta: float) -> void:
-	var waiting := accept_input and _steps.is_empty() and state.head < level.queue.size() \
-		and now - _last_tap > .5 and crowd.head == state.head
-	if waiting:
-		var kind := level.queue[state.head]
-		_bubble.mesh = ZoneView.cached("bubble%d" % kind, _make_bubble.bind(kind))
-		(_bubble.material_override as ShaderMaterial).set_shader_parameter("tint", Palette.KINDS[kind])
-		_bubble.position = crowd.people[crowd.head].pos + Vector3(-.95, 1.75 + sin(now * 2.6) * .05, 0)
-	_bubble_speed += (((1.0 if waiting else 0.0) - _bubble_size) * 320.0 - _bubble_speed * 21.0) * minf(delta, .02)
-	_bubble_size += _bubble_speed * minf(delta, .02)
-	_bubble.visible = _bubble_size > .02
-	_bubble.scale = Vector3.ONE * maxf(_bubble_size, .001)
-
-
-static func _make_bubble(kind: int) -> Mesh:
-	var k := MeshKit.new()
-	var tail := PackedVector2Array([Vector2(.2, -.3), Vector2(.78, -.5), Vector2(.42, .05)])
-	k.use(MeshKit.Mat.FIXED, Color.WHITE).prism(Palette.round_rect(1.15, 1.0, .42), .12, .05, MeshKit.tilted(Vector3.ZERO, 38))
-	k.prism(tail, .1, .03, MeshKit.tilted(Vector3.ZERO, 38))
-	k.use(MeshKit.Mat.TINT).prism(Palette.shape(kind), .5, .1, MeshKit.tilted(Vector3.ZERO, 38, .36))
-	return k.build()

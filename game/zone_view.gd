@@ -32,7 +32,6 @@ func setup(zone: Vector2i) -> void:
 	size = zone.y
 	_mat = Art.toy(Palette.KINDS[kind])
 	_add("card_%d" % size)
-	_add("symbol_%d" % kind).transform = Transform3D(Basis.from_scale(Vector3(.46, .46, .5)), Vector3(0, -.22, .14))
 
 
 func _add(mesh_name: String) -> MeshInstance3D:

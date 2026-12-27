@@ -53,10 +53,10 @@ jobs:
         run: godot --headless --path . --import
 
       - name: Levels controleren op oplosbaarheid
-        run: godot --headless --path . -s tools/check_levels.gd && godot --headless --path . -s tools/make_polonaise.gd
+        run: godot --headless --path . -s tools/check_levels.gd
 
       - name: Alle levels automatisch spelen
-        run: timeout 300 godot --headless --fixed-fps 60 --path . -s tools/playtest.gd && timeout 300 godot --headless --fixed-fps 60 --path . -s tools/playtest_polonaise.gd
+        run: timeout 300 godot --headless --fixed-fps 60 --path . -s tools/playtest.gd
 
       - name: Webversie bouwen
         run: |

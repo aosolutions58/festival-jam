@@ -3,8 +3,6 @@ render_mode unshaded;
 
 uniform sampler2D picture : filter_linear_mipmap, repeat_disable;
 
-uniform vec2 area = vec2(16.0, 32.0);
-
 varying vec2 at;
 
 void vertex() {
@@ -13,7 +11,7 @@ void vertex() {
 
 // Buiten het doorgerekende stuk loopt het gras door in één kleur.
 void fragment() {
-	vec2 uv = at / area + 0.5;
-	vec2 edge = smoothstep(vec2(0.0), 0.95 / area, uv) * smoothstep(vec2(0.0), 0.95 / area, 1.0 - uv);
+	vec2 uv = at / vec2(16.0, 32.0) + 0.5;
+	vec2 edge = smoothstep(vec2(0.0), vec2(0.06, 0.03), uv) * smoothstep(vec2(0.0), vec2(0.06, 0.03), 1.0 - uv);
 	ALBEDO = mix(vec3(0.51, 0.85, 0.51), texture(picture, uv).rgb, edge.x * edge.y);
 }

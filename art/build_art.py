@@ -1,5 +1,5 @@
 """Maakt alle graphics van Festival Jam.   blender -b -P art/build_art.py [-- deel ...]
-Delen: light people stage decor ground shadows poster loop loopground   (zonder deel: alles)
+Delen: light people stage decor ground shadows poster   (zonder deel: alles)
 
 Alles staat in Godot-richtingen: x = rechts, y = omhoog, z = naar de camera.
 Hoekpuntkleur: rgb = vaste kleur, a = ingerekende schaduw (AO).
@@ -257,7 +257,7 @@ def symbol(kind, fine=1):
 
 # --- figuren -----------------------------------------------------------------------------
 
-def person(kind, badge=.245):
+def person(kind):
     k = Model()
     for s, leg, arm in ((-1, 3, 1), (1, 4, 2)):
         down = lambda p: (.34 - p.y) / .1
@@ -295,11 +295,9 @@ def person(kind, badge=.245):
     else:
         for s in (-1, 1):
             k.ball((.33 * s, -.13, -.05), .115, 9, 6, m=h, mat=HAIR)
-    # Muts met omslag, daarop het symbool.
+    # Muts met omslag.
     k.lathe([(.35, .085), (.352, .15), (.325, .24), (.25, .325), (.13, .375), (.001, .39)], 14, m=h, mat=TINT)
     k.lathe([(.32, .05), (.365, .05), (.385, .09), (.38, .135), (.35, .155)], 14, m=h, mat=PALE)
-    if badge:
-        k.symbol(kind, .09, .15, m=move(0, 1.47, -.17) @ rot(x=-42) @ move(0, (badge - .245) * .8, 0) @ size(badge), seg=1, color="ecdcc2", clean=True)
     return k
 
 
@@ -350,7 +348,11 @@ def ticket(count):
             bite(-1 if a0 == 90 else 1)
     k.puffy(pts, .04, .08, seg=3, mat=TINT)
     for i in range(count):
-        k.lathe([(.125, 0), (.125, .03), (.1, .05)], 14, m=move((i - (count - 1) / 2) * .335, .5, .11) @ rot(x=90),
+        # Eén rij van drie, of twee rijen.
+        top = count if count == 3 else (count + 1) // 2
+        row, col, n = (0, i, top) if i < top else (1, i - top, count - top)
+        y = 0 if count == 3 else .3 - .6 * row
+        k.lathe([(.225, 0), (.225, .03), (.19, .06)], 18, m=move((col - (n - 1) / 2) * .6, y, .11) @ rot(x=90),
                 mat=DOT, limb=i + 1, clean=True)
     return k
 
@@ -456,9 +458,6 @@ def stages():
         obs[-1].hide_render = True          # anders werpt deze schaduw op de volgende
     for ob in obs:
         ob.hide_render = False
-    DETAIL = 1.0
-    for i in range(6):
-        obs.append(Model().symbol(i, .05, .16, Matrix.Identity(4), seg=3, color=CREAM).build("symbol_%d" % i, ao=0))
     save(obs, "stages")
 
 
@@ -905,20 +904,15 @@ def ground():
         else:
             for j in (-1, 0, 1):
                 pol.capsule((x + j * .06, 0, z), (x + j * .13, .2, z), .025, .008, sides=5, cuts=1, color="6cc265")
-    hidden = [scenery().build("decor", ao=0), main_stage().build("podium", ao=0)]
-    hidden[1].matrix_world = move(0, 0, STAGE_Z)
+    decor_ob = scenery().build("decor", ao=0)
+    extra = [main_stage().build("podium", ao=0)]
+    extra[0].matrix_world = move(0, 0, STAGE_Z)
     for x in (-GATE_X, 0, GATE_X):
-        hidden.append(gate_frame().build("poort", ao=0))
-        hidden[-1].matrix_world = move(x, 0, GATE_Z)
-    ground_shot(pol, hidden, GW, GH, GZ, (1536, 3072), "ground")
-
-
-def ground_shot(pol, hidden, w, h, z, res, name):
-    """Foto van de grond recht van boven. hidden = wel schaduw, zelf niet in beeld."""
-    s = bpy.context.scene
-    for ob in hidden:
+        extra.append(gate_frame().build("poort", ao=0))
+        extra[-1].matrix_world = move(x, 0, GATE_Z)
+    for ob in (decor_ob, *extra):
         ob.visible_camera = False
-    for ob in (pol.build("pol", ao=0), *hidden):
+    for ob in (pol.build("pol", ao=0), decor_ob, *extra):
         m = material("vc", (0, 0, 0), .8, .2)
         at = m.node_tree.nodes.new("ShaderNodeVertexColor")
         at.layer_name = "Col"
@@ -929,12 +923,14 @@ def ground_shot(pol, hidden, w, h, z, res, name):
         ob.data.materials.append(m)
     light_world(top=(.78, .84, 1), side=(.62, .66, .95), low=(.6, .5, .7), power=.62)
     sun(SUN, 2.35, 7)
-    cam_top(w, h, (0, z))
-    s.render.resolution_x, s.render.resolution_y = res
+    cam_top(GW, GH, (0, GZ))
+    s.render.resolution_x, s.render.resolution_y = 1536, 3072
     s.cycles.samples = 14
     s.cycles.use_denoising = True
-    s.render.filepath = os.path.join(OUT, name + ".png")
+    s.render.filepath = os.path.join(OUT, "ground.png")
     bpy.ops.render.render(write_still=True)
+    # Als WebP: veel kleiner dan PNG.
+    s.render.image_settings.file_format = "PNG"
 
 
 def shadows():
@@ -974,122 +970,7 @@ def shadows():
         im.save()
 
 
-# --- proef: polonaise-rondje --------------------------------------------------------------
-# Maten gelijk aan LoopBoard in proto/loop_board.gd.
-LOOP = dict(z=-5.6, w=8.1, d=10.2, r=1.4)
-SHOW_Z = -35.0
-LW, LH, LZ = 14.0, 52.0, -15.0
-
-
-def bear():
-    k = dj()
-    pink = rgb("ff86c3")
-    k.uv = [(u, TINT) if max(abs(a - b) for a, b in zip(c, pink)) < .01 else (u, m) for (u, m), c in zip(k.uv, k.col)]
-    return k
-
-
-def loop_scenery():
-    k = Model()
-    for i, (x, z, s) in enumerate(((-6.3, -13.6, 1.0), (6.4, -13.2, 1.05), (-3.6, -14.6, .8), (3.7, -14.8, .85), (-6.6, -7.5, 1.0), (6.7, -6.8, 1.0),
-                                   (-6.5, -.5, .95), (6.6, .2, .95), (-6.7, 5.0, 1.0), (6.7, 5.6, 1.0),
-                                   (-6.4, -18.5, 1.1), (6.5, -18.9, 1.1), (-6.7, -23.5, 1.1), (6.7, -24, 1.15), (-6.6, -29, 1.1), (6.7, -29.5, 1.1),
-                                   (-6.6, -36.6, 1.3), (6.7, -36.2, 1.3), (-1.8, -39.5, 1.2), (1.9, -39.8, 1.2))):
-        tree(k, x, z, s, i)
-    for i, (x, z, s) in enumerate(((-5.7, -10.6, .65), (5.7, -10.0, .7), (-5.6, -3.6, .6), (5.7, -3.2, .6), (-2.4, -13.0, .6), (2.5, -12.9, .6),
-                                   (-5.8, -21, .7), (5.8, -26.5, .7))):
-        bush(k, x, z, s, i)
-    tent(k, -4.5, -39.6, 1.15, "ee4f4f", CREAM)
-    tent(k, 4.6, -39.8, 1.2, "5a8df5", CREAM)
-    for s in (-1, 1):
-        pole(k, s * 1.75, -12.3, 2.0)
-        pole(k, s * 5.5, -20.0, 2.7)
-        pole(k, s * 5.5, -26.0, 2.7)
-        bunting(k, (s * 5.5, 2.7, -20.0), (s * 5.5, 2.7, -26.0), .5, 10, 2 + s)
-    bunting(k, (-1.75, 2.0, -12.3), (1.75, 2.0, -12.3), .3, 6)
-    return k
-
-
-def loop():
-    global DETAIL
-    reset()
-    DETAIL = .52
-    save([person(i, 0).build("low_%d" % i, ao=.6, ao_dist=.5, floor=0) for i in range(6)], "people_low")
-    reset()
-    DETAIL = .66
-    b = bear().build("bear", ao=.5, ao_dist=.6, floor=0)
-    DETAIL = .8
-    b.hide_render = True
-    d = loop_scenery().build("loop_decor", ao=.6, ao_dist=1.2, floor=0)
-    b.hide_render = False
-    save([b, d], "loop")
-
-
-def loop_ground():
-    s = reset()
-    bpy.ops.mesh.primitive_plane_add(size=160, rotation=(-math.pi / 2, 0, 0))
-    bpy.context.object.data.materials.append(node_ground())
-    curb = material("stoeprand", lin("fff6ea"), .8, .2)
-    path = material("pad", lin("c3bff0"), .85, .15)
-    floor_a = material("dansvloer", lin("f3b7dc"), .8, .2)
-    floor_b = material("straal", lin("fbcbe6"), .8, .2)
-    mark = material("merk", lin("e4e1fb"), .7, .2)
-    cz, w, d, r_ = LOOP["z"], LOOP["w"], LOOP["d"], LOOP["r"]
-
-    def bed(x, z, bw, bd, rad, m, y):
-        plate(None, bw, bd, x, z, rad, y, m)
-    # Weg naar het podium en het veld daar.
-    bed(0, -15.2, 2.9, 9.0, .3, curb, .044)
-    bed(0, -15.2, 2.56, 9.0, .2, path, .058)
-    bed(0, -27.0, 10.4, 18.6, 1.2, curb, .046)
-    bed(0, -27.0, 10.06, 18.26, 1.05, floor_a, .062)
-    rays = Model()
-    n = 15
-    for i in range(0, n, 2):
-        pts = [(0, -36.0)]
-        for j in range(9):
-            a = math.pi * (i + j / 8) / n
-            dx, dz = math.cos(a), max(math.sin(a), 1e-4)
-            t = min(4.9 / max(abs(dx), 1e-6), 17.0 / dz)
-            pts.append((dx * t, -36.0 + dz * t))
-        rays.add([(x, .0652, z) for x, z in pts], [(0, j, j + 1) for j in range(1, len(pts) - 1)])
-    rays.build("stralen", ao=0).data.materials.append(floor_b)
-    # Rondweg met een veldje in het midden.
-    bed(0, cz, w + 1.86, d + 1.86, r_ + .93, curb, .048)
-    bed(0, cz, w + 1.56, d + 1.56, r_ + .78, path, .070)
-    bed(0, cz, w - 1.5, d - 1.5, r_ - .6, curb, .082)
-    bed(0, cz, w - 1.8, d - 1.8, r_ - .72, material("veld", lin("fff1d6"), .85, .15), .094)
-    chev = Model()
-
-    def arrow_at(x, z, turn):
-        m = move(x, .0745, z) @ rot(y=turn)
-        chev.add([(dx, 0, dz) for dx, dz in ((0, -.2), (.3, .08), (.3, .24), (0, -.04), (-.3, .24), (-.3, .08))], [(0, 1, 2, 3), (0, 3, 4, 5)], m=m)
-    for t in range(-2, 3):
-        arrow_at(w / 2, cz + t * 1.75, 180)
-        arrow_at(-w / 2, cz + t * 1.75, 0)
-    for t in (-1, 0, 1):
-        arrow_at(t * 1.9, cz + d / 2, 90)
-        if t:
-            arrow_at(t * 1.9, cz - d / 2, -90)
-    chev.build("pijlen", ao=0).data.materials.append(mark)
-    pol = Model()
-    for i in range(620):
-        x, z = rnd.uniform(-8, 8), rnd.uniform(-42, 12)
-        if (abs(x) < 5.3 and -11.9 < z < 3.6) or (abs(x) < 1.8 and -20 < z < -11) or (abs(x) < 5.5 and -37 < z < -17.4):
-            continue
-        c = rnd.choice(["ffffff", "ffe27a", "ff9ec7"])
-        if i % 3 == 0:
-            for j in range(4):
-                a = math.tau * j / 4
-                pol.ball((x + math.cos(a) * .07, .05, z + math.sin(a) * .07), (.055, .03, .055), 6, 4, color=c)
-        else:
-            for j in (-1, 0, 1):
-                pol.capsule((x + j * .06, 0, z), (x + j * .13, .2, z), .025, .008, sides=5, cuts=1, color="6cc265")
-    stage_ob = main_stage().build("podium", ao=0)
-    stage_ob.matrix_world = move(0, 0, SHOW_Z)
-    ground_shot(pol, [loop_scenery().build("decor", ao=0), stage_ob], LW, LH, LZ, (1102, 4096), "loop_ground")
-
-
-STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows, "poster": poster, "loop": loop, "loopground": loop_ground}
+STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows, "poster": poster}
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(STEPS)
 for a in args:
     STEPS[a]()

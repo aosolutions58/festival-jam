@@ -8,8 +8,6 @@ const CAPACITY := 128
 
 var people: Array[Person] = []
 var max_x := 99.0            # naast de schermrand: niet tekenen
-var min_z := -999.0          # voorbij de bovenrand: wel bewegen, niet tekenen
-var low_detail := false
 var head := 0                # voorste in de rij, zoals nu te zien
 var path := PackedVector3Array()
 const PATH_STEP := 0.1
@@ -27,7 +25,7 @@ func _ready() -> void:
 		m.set_shader_parameter("skins", PackedColorArray(Palette.SKIN))
 		m.set_shader_parameter("hairs", PackedColorArray(Palette.HAIR))
 		m.set_shader_parameter("light", preload("res://game/art/light.png"))
-		_meshes.append(_multimesh(Art.mesh(("low_%d" if low_detail else "person_%d") % k), m, true))
+		_meshes.append(_multimesh(Art.mesh("person_%d" % k), m, true))
 	_shadows = _multimesh(Art.shadow_mesh(2.4 * Person.SIZE),
 		Art.shadow_material(preload("res://game/art/shadow_person.png")), false)
 
@@ -155,8 +153,6 @@ func update(delta: float, now: float) -> void:
 			continue
 		for n in steps:
 			p.update(h, now)
-		if p.pos.z < min_z:
-			continue
 		var n := counts[p.kind]
 		if n >= CAPACITY or shade >= CAPACITY:
 			continue

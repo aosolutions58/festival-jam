@@ -1,7 +1,6 @@
 class_name Palette
 extends RefCounted
-## Kleuren en symbolen. Kleur wordt nooit alleen gebruikt: elke kleur heeft een eigen vorm,
-## en de kleuren verschillen ook in helderheid.
+## Kleuren en een paar vormen (de ster in knoppen). De kleuren verschillen ook in helderheid.
 
 const KINDS: Array[Color] = [
 	Color("ee3b3b"),  # R  hart
