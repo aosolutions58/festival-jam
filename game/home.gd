@@ -5,6 +5,7 @@ extends Control
 
 enum Tab { SHOP, RANKING, HOME, CARDS, FESTIVAL }
 const NAMES := ["TAB_SHOP", "TAB_RANKING", "TAB_HOME", "TAB_CARDS", "TAB_FESTIVAL"]
+const PICTURES := ["shop", "trophy", "stage", "cards", "wheel"]
 const BAR := 190.0
 const TOP := 150.0
 const BLUE := Color("5b46d8")
@@ -27,6 +28,7 @@ var _level := 1
 var _who := 0
 var _place := 0
 var _up: Array[float] = [0.0, 0.0, 1.0, 0.0, 0.0]
+var _speed: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 var _left := 0.0
 
 
@@ -59,6 +61,7 @@ func _ready() -> void:
 	add_child(_gift)
 	_play = hud._button(self, Vector2(620, 220), Vector2.ZERO, Palette.GOOD, JuicyButton.Icon.NONE)
 	_play.ink = Palette.CREAM
+	_play.pulse = .018
 	_play.pressed.connect(func() -> void: hud.play.emit())
 
 
@@ -122,8 +125,11 @@ func _process(delta: float) -> void:
 	var moved := false
 	for i in 5:
 		var want := 1.0 if i == tab else 0.0
-		if absf(_up[i] - want) > .002:
-			_up[i] = lerpf(_up[i], want, 1.0 - exp(-16.0 * delta))
+		if absf(_up[i] - want) > .002 or absf(_speed[i]) > .02:
+			# Veer: schiet er net overheen en komt tot rust.
+			var step := minf(delta, .02)
+			_speed[i] += ((want - _up[i]) * 420.0 - _speed[i] * 26.0) * step
+			_up[i] += _speed[i] * step
 			moved = true
 	if moved:
 		hud.keep_moving(150)
@@ -146,98 +152,47 @@ func _on_bar(e: InputEvent) -> void:
 
 
 func _draw_me() -> void:
-	hud._box(_face, Rect2(5, 8, 140, 136), BLUE.darkened(.35), 40)
-	hud._box(_face, Rect2(5, 0, 140, 136), BLUE, 40)
-	hud._box(_face, Rect2(15, 10, 120, 116), Color("ffd9ec"), 32)
-	hud.pages.face(_face, Vector2(75, 66), _who, 1.15)
-	hud._box(_face, Rect2(32, 112, 86, 48), Color("ffc21c"), 24)
-	hud._text(_face, Vector2(75, 135), str(_level), 40, Palette.INK)
+	hud._box(_face, Rect2(5, 9, 140, 136), BLUE.darkened(.4), 40)
+	Ui.box(_face, Rect2(5, 0, 140, 136), BLUE.lightened(.1), 40, Ui.Shape.BUTTON)
+	Ui.box(_face, Rect2(16, 11, 118, 114), Color("ffd9ec"), 32, Ui.Shape.WELL)
+	hud.pages.face(_face, Vector2(75, 64), _who, 1.15)
+	Ui.box(_face, Rect2(32, 110, 86, 50), Color("ffc21c"), 25, Ui.Shape.BUTTON)
+	hud._text(_face, Vector2(75, 134), str(_level), 40, Palette.INK)
 
 
 ## Nog zoveel levels tot het cadeau.
 func _draw_gift() -> void:
-	hud._box(_gift, Rect2(Vector2.ZERO, _gift.size), Palette.CREAM, 48)
-	hud._box(_gift, Rect2(30, 30, 430, 36), Color("e2cfb0"), 18)
+	Ui.shadow(_gift, Rect2(Vector2.ZERO, _gift.size), 48, .2, 8)
+	hud._box(_gift, Rect2(Vector2(0, 7), _gift.size), Palette.CREAM.darkened(.25), 48)
+	Ui.box(_gift, Rect2(Vector2.ZERO, _gift.size), Palette.CREAM, 48, Ui.Shape.BUTTON)
+	Ui.box(_gift, Rect2(30, 28, 430, 40), Color("d9c39d"), 20, Ui.Shape.WELL)
 	if _part > 0:
-		hud._box(_gift, Rect2(30, 30, maxf(36, 430.0 * _part / Wallet.GIFT_EVERY), 36), Color("ffc21c"), 18)
+		Ui.box(_gift, Rect2(30, 28, maxf(40, 430.0 * _part / Wallet.GIFT_EVERY), 40), Color("ffc21c"), 20, Ui.Shape.BUTTON)
 	hud._text(_gift, Vector2(535, 48), "%d/%d" % [_part, Wallet.GIFT_EVERY], 44, Palette.INK)
-	JuicyButton.draw_gift(_gift, Vector2(640, 42), 74)
+	Ui.icon(_gift, "gift", Vector2(638, 36), 128)
 
 
 func _draw_bar() -> void:
 	var w := _bar.size.x / 5.0
-	_bar.draw_rect(Rect2(0, 0, _bar.size.x, _bar.size.y), BLUE.darkened(.12))
-	_bar.draw_rect(Rect2(0, 0, _bar.size.x, 10), BLUE.lightened(.18))
-	for i in range(1, 5):
-		_bar.draw_line(Vector2(i * w, 45), Vector2(i * w, BAR - 40), BLUE.darkened(.35), 5)
+	Ui.box(_bar, Rect2(-40, 0, _bar.size.x + 80, _bar.size.y + 80), BLUE.darkened(.08), 46, Ui.Shape.BUTTON)
 	for i in 5:
-		var up := _up[i]
+		var up := clampf(_up[i], 0.0, 1.2)
 		if up > .01:
-			var rect := Rect2(i * w - 6, 4 - 44 * up, w + 12, _bar.size.y + 90)
-			hud._box(_bar, rect, BLUE.darkened(.4), 46)
-			hud._box(_bar, rect.grow(-8), BLUE.lightened(.16), 40)
+			var rect := Rect2(i * w - 6, 6 - 46 * up, w + 12, _bar.size.y + 90)
+			Ui.shadow(_bar, rect, 46, .3 * minf(up, 1.0), 0)
+			Ui.box(_bar, rect, Color(BLUE.lightened(.2), minf(up * 2.0, 1.0)), 46, Ui.Shape.BUTTON)
 	for i in 5:
 		var up := _up[i]
-		var at := Vector2((i + .5) * w, 92 - 36 * up)
-		var s := 58.0 + 18.0 * up
+		var at := Vector2((i + .5) * w, 96 - 40 * up)
+		var size_px := (118.0 + 34.0 * up) * (1.4 if i == Tab.HOME else 1.0)
 		if locked(i):
-			hud._box(_bar, Rect2(at - Vector2(34, 8), Vector2(68, 54)), BLUE.lightened(.35), 14)
-			_bar.draw_arc(at + Vector2(0, -8), 22, PI, TAU, 24, BLUE.lightened(.35), 12, true)
+			Ui.icon(_bar, "lock", at, 92 + 20 * up)
 		else:
-			_icon(i, at, s)
+			Ui.icon(_bar, PICTURES[i], at, size_px)
 		if up > .5:
-			hud._text(_bar, Vector2((i + .5) * w, 154), tr(NAMES[i]), 38, Color(Palette.CREAM, up * 2.0 - 1.0), w - 10)
+			hud._text(_bar, Vector2((i + .5) * w, 156), tr(NAMES[i]), 38, Color(Palette.CREAM, clampf(up * 2.0 - 1.0, 0.0, 1.0)), w - 14)
 		elif i == Tab.RANKING and not locked(i) and _place > 0:
-			hud._box(_bar, Rect2(at + Vector2(12, -74), Vector2(84, 46)), Palette.DANGER, 23)
-			hud._text(_bar, at + Vector2(54, -52), "#%d" % _place, 32, Palette.CREAM)
+			Ui.box(_bar, Rect2(at + Vector2(12, -76), Vector2(88, 48)), Palette.DANGER, 24, Ui.Shape.BUTTON)
+			hud._text(_bar, at + Vector2(56, -53), "#%d" % _place, 32, Palette.CREAM)
 		elif i == Tab.FESTIVAL and _can_build:
-			_bar.draw_circle(at + Vector2(54, -52), 24, Palette.CREAM, true, -1, true)
-			_bar.draw_circle(at + Vector2(54, -52), 18, Palette.DANGER, true, -1, true)
-
-
-func _icon(i: int, at: Vector2, s: float) -> void:
-	var on := _bar
-	match i:
-		Tab.SHOP:
-			hud._box(on, Rect2(at + Vector2(-.75, -.1) * s, Vector2(1.5, .95) * s), Palette.CREAM, s * .14)
-			hud._box(on, Rect2(at + Vector2(-.28, .22) * s, Vector2(.56, .63) * s), Color("8a4b2a"), s * .1)
-			for n in 5:
-				var c := Color("ff4f86") if n % 2 == 0 else Palette.CREAM
-				var x := (n - 2.5) * .38
-				on.draw_rect(Rect2(at + Vector2(x, -.8) * s, Vector2(.38, .7) * s), c)
-				on.draw_circle(at + Vector2(x + .19, -.1) * s, s * .19, c, true, -1, true)
-		Tab.RANKING:
-			var gold := Color("ffc21c")
-			for x: float in [-1.0, 1.0]:
-				on.draw_arc(at + Vector2(.55 * x, -.42) * s, s * .26, 0, TAU, 28, gold.darkened(.18), s * .13, true)
-			on.draw_colored_polygon(PackedVector2Array([at + Vector2(-.6, -.85) * s, at + Vector2(.6, -.85) * s, at + Vector2(.46, -.05) * s, at + Vector2(.16, .24) * s, at + Vector2(-.16, .24) * s, at + Vector2(-.46, -.05) * s]), gold)
-			on.draw_rect(Rect2(at + Vector2(-.11, .2) * s, Vector2(.22, .4) * s), gold.darkened(.18))
-			hud._box(on, Rect2(at + Vector2(-.45, .55) * s, Vector2(.9, .28) * s), gold, s * .1)
-			hud._star(on, at + Vector2(0, -.4) * s, s * .24, Color("ff4f86"))
-		Tab.HOME:
-			var arch := PackedVector2Array()
-			for n in 21:
-				arch.append(at + (Vector2(0, .45) + Vector2(cos(PI + PI * n / 20.0) * .92, sin(PI + PI * n / 20.0) * 1.15)) * s)
-			on.draw_colored_polygon(arch, Color("3b2390"))
-			on.draw_polyline(arch, Color("ff86c3"), s * .2, true)
-			hud._box(on, Rect2(at + Vector2(-1.02, .42) * s, Vector2(2.04, .4) * s), Palette.CREAM, s * .12)
-			for n in 5:
-				on.draw_circle(at + Vector2((n - 2) * .38, .62) * s, s * .075, Color("ffc21c"), true, -1, true)
-			hud._star(on, at + Vector2(0, -.12) * s, s * .38, Color("ffc21c"))
-		Tab.CARDS:
-			for n: int in [-1, 1, 0]:
-				on.draw_set_transform(at + Vector2(.36 * n, .08 * absi(n)) * s, .22 * n)
-				hud._box(on, Rect2(Vector2(-.47, -.72) * s, Vector2(.94, 1.44) * s), Palette.CREAM, s * .16)
-				hud._box(on, Rect2(Vector2(-.36, -.6) * s, Vector2(.72, 1.2) * s), [Color("ff4f86"), Color("ff9d2e"), Color("22b5e8")][n + 1], s * .1)
-			on.draw_set_transform(Vector2.ZERO)
-			hud._star(on, at, s * .27, Color("ffc21c"))
-		Tab.FESTIVAL:
-			# Reuzenrad
-			for x: float in [-1.0, 1.0]:
-				on.draw_line(at + Vector2(0, -.12) * s, at + Vector2(.55 * x, .88) * s, Palette.CREAM, s * .13, true)
-			on.draw_arc(at + Vector2(0, -.12) * s, s * .68, 0, TAU, 40, Color("ff86c3"), s * .13, true)
-			for n in 6:
-				var out := Vector2.from_angle(TAU * n / 6.0 + .26) * s * .68
-				on.draw_line(at + Vector2(0, -.12) * s, at + Vector2(0, -.12) * s + out, Color("ff86c3"), s * .06, true)
-				on.draw_circle(at + Vector2(0, -.12) * s + out, s * .19, Palette.KINDS[[0, 1, 2, 3, 5, 2][n]].lightened(.1), true, -1, true)
-			hud._star(on, at + Vector2(0, -.12) * s, s * .24, Color("ffc21c"))
+			Ui.box(_bar, Rect2(at + Vector2(32, -76), Vector2(46, 46)), Palette.DANGER, 23, Ui.Shape.BUTTON)

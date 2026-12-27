@@ -41,9 +41,9 @@ func _lock(panel: Control, which: Home.Tab, about: String) -> void:
 		var top := 165.0 if which == Home.Tab.RANKING else 105.0
 		hud._box(on, Rect2(20, top, panel.size.x - 40, panel.size.y - top - 20), Color(Palette.CREAM, .78), 46)
 		var mid := Vector2(panel.size.x / 2, panel.size.y / 2 + 40)
-		hud._box(on, Rect2(mid - Vector2(400, 290), Vector2(800, 580)), Home.BLUE, 60)
-		on.draw_arc(mid + Vector2(0, -190), 40, PI, TAU, 24, Palette.CREAM, 20, true)
-		hud._box(on, Rect2(mid + Vector2(-65, -190), Vector2(130, 105)), Color("ffc21c"), 26)
+		Ui.shadow(on, Rect2(mid - Vector2(400, 290), Vector2(800, 580)), 70, .3)
+		Ui.box(on, Rect2(mid - Vector2(400, 290), Vector2(800, 580)), Home.BLUE, 70, Ui.Shape.BUTTON)
+		Ui.icon(on, "lock", mid + Vector2(0, -170), 210)
 		var lines := tr_(about).split("|")
 		for n in lines.size():
 			hud._text(on, mid + Vector2(0, -20 + n * 66), lines[n], 48, Palette.CREAM, 730)
@@ -81,13 +81,12 @@ func show_shop() -> void:
 		y += 226
 	var x := 40.0
 	for item in Wallet.SHOP.filter(func(i: Dictionary) -> bool: return i.help == 0 and i.coins > 0):
-		var n: int = {"small": 1, "medium": 3, "large": 5}[item.id]
+		var n: int = {"small": 1, "medium": 2, "large": 3}[item.id]
 		var box := Rect2(x, y, 294, 270)
 		_layer(panel, func(on: Control) -> void:
 			hud._box(on, box, ROW, 46)
-			for i in n:
-				JuicyButton.draw_coin(on, box.position + Vector2(147 + (i - (n - 1) / 2.0) * 34, 58 - (i % 2) * 14), 40)
-			hud._text(on, box.position + Vector2(147, 124), str(item.coins), 54, Palette.INK))
+			Ui.icon(on, "coins%d" % n, box.position + Vector2(147, 48), [170, 170, 140][n - 1])
+			hud._text(on, box.position + Vector2(147, 132), str(item.coins), 52, Palette.INK))
 		_price(panel, Vector2(x + 32, y + 158), item)
 		x += 313
 	y += 288
@@ -98,7 +97,7 @@ func show_shop() -> void:
 		if w.no_ads:
 			hud._text(on, Vector2(265, y + 80), tr_("NO_ADS"), 48, Palette.INK, 400)
 		else:
-			hud._text(on, Vector2(142, y + 80), tr_("NO_ADS"), 40, Palette.INK, 170))
+			Ui.icon(on, "noads", Vector2(142, y + 78), 170))
 	if not w.no_ads:
 		_price(panel, Vector2(242, y + 29), Wallet.SHOP[-1])
 	var film := hud._button(panel, Vector2(200, 100), Vector2(735, y + 30), Palette.GOOD if hud.films_left > 0 else GREY, JuicyButton.Icon.FILM)
@@ -119,21 +118,24 @@ func _price(on: Control, at: Vector2, item: Dictionary) -> void:
 func _bundle(panel: Control, y: float, item: Dictionary) -> void:
 	var c: Color = {"starter": Color("f08a1c"), "friends": Color("1f9fd8"), "festival": Color("e8527f"), "vip": Color("6a3fc4")}[item.id]
 	var row := _layer(panel, func(on: Control) -> void:
-		hud._box(on, Rect2(0, 8, 920, 206), c.darkened(.28), 50)
-		hud._box(on, Rect2(0, 0, 920, 206), c, 50)
-		on.draw_string(hud._font, Vector2(38, 62), tr_("PACK_" + item.id.to_upper()), HORIZONTAL_ALIGNMENT_LEFT, 560, 48, Palette.CREAM)
-		JuicyButton.draw_coin(on, Vector2(66, 110), 30)
-		on.draw_string(hud._font, Vector2(108, 128), str(item.coins), HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Palette.CREAM)
-		JuicyButton.draw_heart(on, Vector2(330, 110), 30)
-		on.draw_string(hud._font, Vector2(372, 126), "∞ " + tr_("HOURS") % item.hours if hud._font.has_char(0x221e) else tr_("HOURS") % item.hours, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Palette.CREAM)
+		hud._box(on, Rect2(0, 8, 920, 206), c.darkened(.35), 50)
+		Ui.box(on, Rect2(0, 0, 920, 206), c, 50, Ui.Shape.BUTTON)
+		Ui.rays(on, Vector2(118, 104), 260, Color(1, 1, 1, .35))
+		Ui.big(on, item.id, Vector2(118, 100), 232)
+		Ui.text(on, hud._font, Vector2(240, 60), tr_("PACK_" + item.id.to_upper()), 48, Palette.CREAM, 380)
+		JuicyButton.draw_coin(on, Vector2(264, 104), 28)
+		Ui.text(on, hud._font, Vector2(302, 122), str(item.coins), 52, Palette.CREAM)
+		JuicyButton.draw_heart(on, Vector2(478, 104), 28)
+		Ui.icon(on, "infinity", Vector2(478, 104), 36, Palette.CREAM)
+		Ui.text(on, hud._font, Vector2(514, 120), tr_("HOURS") % item.hours, 42, Palette.CREAM)
 		for k in 3:
-			on.draw_string(hud._font, Vector2(108 + k * 150, 186), "x%d" % item.help, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Palette.CREAM)
+			Ui.icon(on, ["clock", "surf", "mic"][k], Vector2(266 + k * 122, 165), 66)
+			Ui.text(on, hud._font, Vector2(300 + k * 122, 179), "x%d" % item.help, 36, Palette.CREAM)
 		if item.no_ads:
-			hud._text(on, Vector2(745, 170), tr_("NO_ADS"), 36, Palette.CREAM, 300))
+			Ui.icon(on, "noads", Vector2(692, 166), 66)
+			hud._text(on, Vector2(800, 166), tr_("NO_ADS"), 34, Palette.CREAM, 150))
 	row.position = Vector2(40, y)
-	for k in 3:
-		_mini(row, Vector2(36 + k * 150, 142), Hud.BOOST[k][0], Color(c.darkened(.4)), 58)
-	var b := hud._button(row, Vector2(260, 116), Vector2(620, 26 if item.no_ads else 44), Palette.GOOD, JuicyButton.Icon.NONE, item.price)
+	var b := hud._button(row, Vector2(250, 112), Vector2(642, 22 if item.no_ads else 44), Palette.GOOD, JuicyButton.Icon.NONE, item.price)
 	b.ink = Palette.CREAM
 	b.pressed.connect(func() -> void: confirm_test(item))
 
@@ -171,17 +173,16 @@ func show_ranking(table: Array, left: int) -> void:
 			var row: Array = table[i]
 			hud._box(on, Rect2(45, y, 890, 120), Color("ffc21c") if row[3] else ROW, 44)
 			if i < 3:
-				on.draw_circle(Vector2(115, y + 60), 42, [Color("ffb800"), Color("b9c3d6"), Color("d9935a")][i], true, -1, true)
-				on.draw_arc(Vector2(115, y + 60), 42, 0, TAU, 40, Palette.CREAM, 5, true)
-			hud._text(on, Vector2(115, y + 60), str(i + 1), 52, Palette.CREAM if i < 3 else Palette.INK)
+				Ui.icon(on, "medal%d" % (i + 1), Vector2(115, y + 50), 132)
+			hud._text(on, Vector2(115, y + (62 if i < 3 else 60)), str(i + 1), 52, Palette.CREAM if i < 3 else Palette.INK)
 			face(on, Vector2(230, y + 56), row[2])
 			var name: String = tr_("YOU") if row[3] else row[0]
-			on.draw_string(hud._font, Vector2(300, y + 78), name, HORIZONTAL_ALIGNMENT_LEFT, 330, 54, Palette.INK)
+			Ui.text(on, hud._font, Vector2(300, y + 78), name, 54, Palette.INK, 330)
 			var prize := Rivals.prize(i + 1)
 			if prize > 0:
 				hud._draw_coins(on, Vector2(610, y + 60), str(prize), 40)
 			var w := hud._font.get_string_size(str(row[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 54).x
-			on.draw_string(hud._font, Vector2(895 - w, y + 78), str(row[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Palette.INK)
+			Ui.text(on, hud._font, Vector2(895 - w, y + 78), str(row[1]), 54, Palette.INK, -1)
 		hud._text(on, Vector2(490, 1335), tr_("BOTS"), 36, Color(Palette.INK, .6), 880))
 	_lock(panel, Home.Tab.RANKING, "RANKING_ABOUT")
 
@@ -195,9 +196,9 @@ func show_cards(cards: Cards) -> void:
 		for s in Cards.SETS.size():
 			var y := 120.0 + s * 318
 			hud._box(on, Rect2(30, y, 940, 302), ROW, 46)
-			on.draw_string(hud._font, Vector2(62, y + 60), tr_("SET_%d" % s), HORIZONTAL_ALIGNMENT_LEFT, 500, 46, Palette.INK)
+			Ui.text(on, hud._font, Vector2(62, y + 60), tr_("SET_%d" % s), 46, Palette.INK, 500)
 			if cards.in_set(s) == Cards.PER_SET:
-				hud._star(on, Vector2(905, y + 42), 28, Color("ffc21c"))
+				hud._star(on, Vector2(905, y + 42), 28)
 			else:
 				hud._draw_coins(on, Vector2(860, y + 44), "+%d" % Cards.SET_COINS, 42)
 			for n in Cards.PER_SET:
@@ -209,54 +210,22 @@ func show_cards(cards: Cards) -> void:
 ## Kaart van 138 x 196.
 func card(on: CanvasItem, at: Vector2, id: int, known: bool, s: float) -> void:
 	var size := Vector2(138, 196) * s
-	hud._box(on, Rect2(at - size / 2 + Vector2(0, 6 * s), size), Color(Palette.INK, .3), 24 * s)
+	Ui.shadow(on, Rect2(at - size / 2, size), 24 * s, .25, 7 * s)
 	hud._box(on, Rect2(at - size / 2, size), Palette.CREAM, 24 * s)
 	var c: Color = Cards.SETS[id / Cards.PER_SET][1]
-	hud._box(on, Rect2(at - size / 2, size).grow(-8 * s), c if known else Color("d9cbb2"), 18 * s)
+	Ui.box(on, Rect2(at - size / 2, size).grow(-8 * s), c if known else Color("d9cbb2"), 18 * s, Ui.Shape.BUTTON if known else Ui.Shape.WELL)
 	if known:
-		on.draw_circle(at + Vector2(0, -8) * s, 54 * s, c.lightened(.3), true, -1, true)
-		face(on, at + Vector2(0, -8) * s, id * 11 + 2, 1.02 * s, id / Cards.PER_SET)
+		Ui.rays(on, at + Vector2(0, -8) * s, 128 * s, Color(1, 1, 1, .4))
+		Ui.face(on, 19 + id, at + Vector2(0, -10) * s, 126 * s)
 		for n in id % Cards.PER_SET / 2 + 1:
-			hud._star(on, at + Vector2((n - id % Cards.PER_SET / 2 * .5) * 32, 68) * s, 11 * s, Color("ffc21c"))
+			hud._star(on, at + Vector2((n - id % Cards.PER_SET / 2 * .5) * 32, 68) * s, 14 * s)
 	else:
 		hud._text(on, at, "?", int(80 * s), Color("a8977f"))
 
 
-## Hoofd met muts, zoals de mensen in het spel. extra: 0 koptelefoon, 1 zonnebril, 2 hanenkam, 3 kroon.
-func face(on: CanvasItem, at: Vector2, i: int, s := 1.0, extra := -1) -> void:
-	on.draw_circle(at + Vector2(0, 4) * s, 42 * s, Palette.HAIR[i * 3 % Palette.HAIR.size()], true, -1, true)
-	on.draw_circle(at + Vector2(0, 10) * s, 35 * s, Palette.SKIN[(i * 7 + 3) % Palette.SKIN.size()], true, -1, true)
-	var c := Palette.KINDS[i % 6]
-	if extra == 2:
-		for n in 5:
-			var a := PI * (1.24 + .13 * n)
-			var foot := at + Vector2(0, 4) * s + Vector2.from_angle(a) * 32 * s
-			on.draw_colored_polygon(PackedVector2Array([foot + Vector2.from_angle(a + PI / 2) * 12 * s, foot + Vector2.from_angle(a) * 32 * s, foot - Vector2.from_angle(a + PI / 2) * 12 * s]), c)
-	elif extra == 3:
-		var crown := PackedVector2Array()
-		for p: Vector2 in [Vector2(-36, -12), Vector2(-40, -48), Vector2(-19, -30), Vector2(0, -56), Vector2(19, -30), Vector2(40, -48), Vector2(36, -12)]:
-			crown.append(at + p * s)
-		on.draw_colored_polygon(crown, Color("ffc21c"))
-		on.draw_circle(at + Vector2(0, -24) * s, 7 * s, c, true, -1, true)
-	else:
-		var cap := PackedVector2Array()
-		for n in 17:
-			cap.append(at + (Vector2(0, -6) + Vector2.from_angle(PI + PI * n / 16.0) * 43) * s)
-		on.draw_colored_polygon(cap, c)
-		on.draw_line(at + Vector2(-42, -6) * s, at + Vector2(42, -6) * s, Palette.CREAM, 12 * s, true)
-	if extra == 1:
-		for x: float in [-1.0, 1.0]:
-			on.draw_circle(at + Vector2(16 * x, 12) * s, 14 * s, Palette.INK, true, -1, true)
-			on.draw_line(at + Vector2(16 * x - 6, 8) * s, at + Vector2(16 * x - 1, 4) * s, Color(1, 1, 1, .7), 4 * s, true)
-		on.draw_line(at + Vector2(-34, 8) * s, at + Vector2(34, 8) * s, Palette.INK, 5 * s, true)
-	else:
-		for x: float in [-13.0, 13.0]:
-			on.draw_circle(at + Vector2(x, 13) * s, 5 * s, Palette.INK, true, -1, true)
-	on.draw_arc(at + Vector2(0, 22) * s, 11 * s, .3, PI - .3, 12, Palette.INK, 4 * s, true)
-	if extra == 0:
-		on.draw_arc(at, 46 * s, PI * 1.05, PI * 1.95, 24, Palette.INK, 9 * s, true)
-		for x: float in [-1.0, 1.0]:
-			hud._box(on, Rect2(at + Vector2(44 * x - 11, -8) * s, Vector2(22, 40) * s), Palette.INK, 10 * s)
+## Hoofd met muts, zoals de mensen in het spel.
+func face(on: CanvasItem, at: Vector2, i: int, s := 1.0) -> void:
+	Ui.face(on, i, at + Vector2(0, -3) * s, 118 * s)
 
 
 # --- je festival -------------------------------------------------------------------------
@@ -264,25 +233,25 @@ func face(on: CanvasItem, at: Vector2, i: int, s := 1.0, extra := -1) -> void:
 func show_build(festival: Festival) -> void:
 	var panel := hud._open(Vector2(1000, 1500), .5, .55, Home.Tab.FESTIVAL)
 	_close(panel)
+	var spot := func(i: int) -> Vector2: return Vector2(30 + i % 3 * 317, 185 + i / 3 * 324)
 	_layer(panel, func(on: Control) -> void:
-		hud._text(on, Vector2(500, 68), "%s  %d/%d" % [tr_("FESTIVAL"), festival.built.size(), Festival.ITEMS.size()], 62, Palette.INK, 720)
-		hud._text(on, Vector2(500, 138), tr_("FESTIVAL_GAIN") % Festival.PER_WIN, 38, Color(Palette.INK, .65), 760)
+		hud._text(on, Vector2(500, 66), "%s  %d/%d" % [tr_("FESTIVAL"), festival.built.size(), Festival.ITEMS.size()], 62, Palette.INK, 720)
+		hud._text(on, Vector2(500, 134), tr_("FESTIVAL_GAIN") % Festival.PER_WIN, 38, Color(Palette.INK, .65), 760)
 		for i in Festival.ITEMS.size():
-			var at := Vector2(40 + i % 2 * 470, 200 + i / 2 * 318)
+			var at: Vector2 = spot.call(i)
 			var have := festival.built.has(i)
-			hud._box(on, Rect2(at, Vector2(450, 300)), Color("d3efd6") if have else ROW, 50)
-			hud._text(on, at + Vector2(325, 70), tr_("FEST_%d" % i), 40, Palette.INK, 215)
-			on.draw_texture_rect(Festival.icon(i), Rect2(at + Vector2(12, 45), Vector2(210, 210)), false))
+			Ui.box(on, Rect2(at, Vector2(306, 312)), Color("c9efcd") if have else ROW, 46, Ui.Shape.WELL if have else Ui.Shape.CARD)
+			on.draw_texture_rect(Festival.icon(i), Rect2(at + Vector2(62, 2), Vector2(182, 182)), false)
+			hud._text(on, at + Vector2(153, 200), tr_("FEST_%d" % i), 38, Palette.INK, 280))
 	for i in Festival.ITEMS.size():
-		var at := Vector2(40 + i % 2 * 470, 200 + i / 2 * 318)
+		var at: Vector2 = spot.call(i)
 		var price: int = Festival.ITEMS[i].price
-		var have := festival.built.has(i)
-		var can: bool = hud._wallet.coins >= price
-		var b := hud._button(panel, Vector2(190, 130), at + Vector2(230, 130), Palette.GOOD if have or can else Color("e2cfb0"), JuicyButton.Icon.CHECK if have else JuicyButton.Icon.NONE)
-		b.ink = Palette.CREAM if have or can else Palette.INK
-		if have:
-			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if festival.built.has(i):
+			_layer(panel, func(on: Control) -> void: Ui.icon(on, "check", at + Vector2(153, 262), 72, Palette.GOOD))
 			continue
+		var can: bool = hud._wallet.coins >= price
+		var b := hud._button(panel, Vector2(236, 82), at + Vector2(35, 222), Palette.GOOD if can else Color("e2cfb0"), JuicyButton.Icon.NONE)
+		b.ink = Palette.CREAM if can else Palette.INK
 		b.sub = str(price)
 		b.big_sub = true
 		b.pressed.connect(func() -> void:
@@ -299,10 +268,11 @@ func show_profile(level: int, stats: Dictionary, cards: Cards, pick_face: Callab
 	_close(panel)
 	var who := [int(stats.face)]
 	var me := _layer(panel, func(on: Control) -> void:
-		hud._box(on, Rect2(320, 70, 260, 260), Home.BLUE, 70)
-		hud._box(on, Rect2(338, 88, 224, 224), Color("ffd9ec"), 58)
+		Ui.shadow(on, Rect2(320, 70, 260, 260), 70, .3)
+		Ui.box(on, Rect2(320, 70, 260, 260), Home.BLUE.lightened(.1), 70, Ui.Shape.BUTTON)
+		Ui.box(on, Rect2(338, 88, 224, 224), Color("ffd9ec"), 58, Ui.Shape.WELL)
 		face(on, Vector2(450, 196), who[0], 2.2)
-		hud._box(on, Rect2(330, 300, 240, 78), Color("ffc21c"), 39)
+		Ui.box(on, Rect2(330, 300, 240, 78), Color("ffc21c"), 39, Ui.Shape.BUTTON)
 		hud._text(on, Vector2(450, 338), tr_("LEVEL") % level, 48, Palette.INK, 210))
 	for side: int in [-1, 1]:
 		var b := hud._button(panel, Vector2(120, 120), Vector2(390 + side * 215, 140), SAND, JuicyButton.Icon.NEXT)
@@ -319,9 +289,9 @@ func show_profile(level: int, stats: Dictionary, cards: Cards, pick_face: Callab
 		for i in rows.size():
 			var y := 420.0 + i * 136
 			hud._box(on, Rect2(45, y, 810, 118), ROW, 42)
-			on.draw_string(hud._font, Vector2(85, y + 75), tr_(rows[i][0]), HORIZONTAL_ALIGNMENT_LEFT, 610, 46, Palette.INK)
+			Ui.text(on, hud._font, Vector2(85, y + 75), tr_(rows[i][0]), 46, Palette.INK, 610)
 			var w := hud._font.get_string_size(rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 58).x
-			on.draw_string(hud._font, Vector2(815 - w, y + 79), rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 58, Color("6a3fc4")))
+			Ui.text(on, hud._font, Vector2(815 - w, y + 79), rows[i][1], 58, Color("6a3fc4"), -1))
 
 
 # --- voor je begint ----------------------------------------------------------------------
@@ -382,8 +352,8 @@ func show_lives() -> void:
 			hud._text(on, Vector2(400, panel.size.y - 105 + n * 48), lines[n], 38, Color(Palette.INK, .7), 720))
 	var art := _layer(panel, func(on: Control) -> void:
 		var now := int(Time.get_unix_time_from_system())
-		JuicyButton.draw_heart(on, Vector2(400, 220), 135)
-		hud._text(on, Vector2(400, 215), str(w.lives), 130, Palette.CREAM)
+		JuicyButton.draw_heart(on, Vector2(400, 215), 165)
+		hud._text(on, Vector2(400, 200), str(w.lives), 130, Palette.CREAM)
 		hud._text(on, Vector2(400, 430), tr_("FULL") if w.lives >= Wallet.LIVES else tr_("NEXT_LIFE") % time_text(w.life_left(now)), 50, Palette.INK, 700))
 	art.create_tween().set_loops().tween_callback(art.queue_redraw).set_delay(.5)
 	if full:
@@ -407,7 +377,7 @@ func show_quit(then: Callable) -> void:
 	var panel := hud._open(Vector2(760, 720))
 	_close(panel)
 	hud._art(panel, 270, func(on: Control) -> void:
-		JuicyButton.draw_heart(on, Vector2(0, -30), 115)
+		JuicyButton.draw_heart(on, Vector2(0, -30), 150)
 		hud._text(on, Vector2(0, -35), "-1", 105, Palette.CREAM)
 		hud._text(on, Vector2(0, 155), tr_("QUIT"), 50, Palette.INK, 660))
 	var yes := hud._button(panel, Vector2(280, 170), Vector2(80, 500), Palette.DANGER, JuicyButton.Icon.CHECK)

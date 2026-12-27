@@ -428,7 +428,7 @@ func _run() -> void:
 		b.puzzle.head_start(Wallet.ARTIST)
 		await wait(30)
 	await wait(300)
-	check(w.coins >= had + 10 + Festival.PER_WIN * 8, "attracties leveren munten op")
+	check(w.coins >= had + 10 + Festival.PER_WIN * Festival.ITEMS.size(), "attracties leveren munten op")
 
 	# Cadeau per tien levels, en prijs als de ranglijst om is
 	for n in range(1, 11):
@@ -487,7 +487,7 @@ func _run() -> void:
 	again._save = m._save
 	again._count = m._count
 	again._read_progress()
-	check(again._wallet.coins == w.coins and again._done.has(8) and again._cards.have.size() == m._cards.have.size() and again._stats == m._stats and again._board.festival.built.size() == 8, "munten en levels blijven bewaard")
+	check(again._wallet.coins == w.coins and again._done.has(8) and again._cards.have.size() == m._cards.have.size() and again._stats == m._stats and again._board.festival.built.size() == Festival.ITEMS.size(), "munten en levels blijven bewaard")
 	again.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(m._save))
 	print("hulpjestest klaar, %d fouten" % errors)

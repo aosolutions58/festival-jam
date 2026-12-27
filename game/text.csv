@@ -60,3 +60,7 @@ RANKING_ABOUT,Every win moves you up.|Finish high and earn coins!,Win levels en 
 CARDS_ABOUT,Every new level gives a card.|Full set? You earn coins!,Elk nieuw level geeft een kaart.|Setje vol? Dan krijg je munten!,Jedes neue Level gibt eine Karte.|Set voll? Dann gibt es Münzen!,Her yeni seviye bir kart verir.|Set tamam mı? Jeton kazan!
 HARD,Hard level: +%d coins,Moeilijk level: +%d munten,Schweres Level: +%d Münzen,Zor seviye: +%d jeton
 LIVES_ABOUT,Time up? That costs a heart.|Quitting halfway does too.,Tijd op? Dat kost een hartje.|Halverwege stoppen ook.,Zeit um? Das kostet ein Herz.|Mittendrin aufhören auch.,Süre biterse bir kalp gider.|Yarıda bırakırsan da.
+FEST_8,Carousel,Draaimolen,Karussell,Atlıkarınca
+FEST_9,Roller coaster,Achtbaan,Achterbahn,Hız treni
+FEST_10,Castle,Kasteel,Schloss,Şato
+FEST_11,Golden airship,Gouden zeppelin,Goldener Zeppelin,Altın zeplin

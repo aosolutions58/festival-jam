@@ -66,6 +66,8 @@ var _font := FontVariation.new()
 
 func _ready() -> void:
 	add_child(_root)
+	# De plaatjes worden vaak verkleind getekend; zo blijven ze glad.
+	_root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font.base_font = preload("res://game/baloo2.ttf")
@@ -188,37 +190,28 @@ func _process(delta: float) -> void:
 
 
 func _box(on: CanvasItem, rect: Rect2, c: Color, r: float) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = c
-	sb.set_corner_radius_all(int(r))
-	sb.corner_detail = 14
-	on.draw_style_box(sb, rect)
+	Ui.box(on, rect, c, r)
 
 
 ## Klok met de voortgang als licht randje eronder.
 func _draw_bar() -> void:
 	var size := _bar.size
-	_box(_bar, Rect2(Vector2(0, 8), size), _clock_color.darkened(.35), size.y / 2)
-	_box(_bar, Rect2(Vector2.ZERO, size), _clock_color, size.y / 2)
+	Ui.shadow(_bar, Rect2(Vector2(0, 8), size), size.y / 2, .22, 6)
+	_box(_bar, Rect2(Vector2(0, 10), size), _clock_color.darkened(.4), size.y / 2)
+	Ui.box(_bar, Rect2(Vector2.ZERO, size), _clock_color, size.y / 2, Ui.Shape.BUTTON)
 	# Vergroten en niet een grotere letter: elke lettermaat kost blijvend geheugen.
 	_bar.draw_set_transform(Vector2(size.x / 2, size.y / 2 - 10), 0.0, Vector2.ONE * (1.0 + .33 * _clock_pop))
 	_text(_bar, Vector2.ZERO, _clock, 78, Palette.CREAM)
 	_bar.draw_set_transform(Vector2.ZERO)
-	var line := Rect2(60, size.y - 26, size.x - 120, 12)
-	_box(_bar, line, Color(Palette.INK, .35), 6)
+	var line := Rect2(60, size.y - 30, size.x - 120, 16)
+	Ui.box(_bar, line, Color(Palette.INK, .5), 8, Ui.Shape.WELL)
 	if _bar_value > .001:
-		line.size.x = maxf(12, line.size.x * _bar_value)
-		_box(_bar, line, Color("ffc21c"), 6)
+		line.size.x = maxf(16, line.size.x * _bar_value)
+		Ui.box(_bar, line, Color("ffc21c"), 8, Ui.Shape.BUTTON)
 
 
-func _star(on: CanvasItem, at: Vector2, r: float, c: Color) -> void:
-	for ring: Array in [[r * 1.22, Palette.CREAM], [r, c]]:
-		var p := PackedVector2Array()
-		for v in Palette.shape(2):
-			p.append(at + Vector2(v.x, -v.y) * ring[0])
-		on.draw_colored_polygon(p, ring[1])
-		p.append(p[0])
-		on.draw_polyline(p, ring[1], 2.0, true)
+func _star(on: CanvasItem, at: Vector2, r: float) -> void:
+	Ui.icon(on, "star", at, r * 2.4)
 
 
 ## Even donker, dan het nieuwe beeld.
@@ -296,8 +289,12 @@ func _open(size_px: Vector2, height := .5, dark := .55, page := -1) -> Control:
 	_overlay.add_child(_panel)
 	var panel := _panel
 	panel.draw.connect(func() -> void:
-		_box(panel, Rect2(Vector2(0, 16), size_px), Palette.INK.lightened(.1), 90)
-		_box(panel, Rect2(Vector2.ZERO, size_px), Palette.CREAM, 90))
+		# Glanzende lijst met een zacht verdiept blad erin.
+		var frame := Rect2(Vector2.ZERO, size_px).grow(17)
+		Ui.shadow(panel, frame, 100, .4, 22)
+		_box(panel, Rect2(frame.position + Vector2(0, 12), frame.size), Home.BLUE.darkened(.42), 104)
+		Ui.box(panel, frame, Home.BLUE.lightened(.1), 104, Ui.Shape.BUTTON)
+		Ui.box(panel, Rect2(Vector2.ZERO, size_px), Palette.CREAM, 86, Ui.Shape.WELL))
 	_opening = null if _opening and not _opening.is_valid() else _opening
 	_layout()
 	_overlay.show()
@@ -315,7 +312,7 @@ func _open(size_px: Vector2, height := .5, dark := .55, page := -1) -> Control:
 func show_win(coins: int, place: int, before: int, card: Array, double: bool) -> void:
 	# Laag en zonder donkere waas: het feest blijft in beeld.
 	var panel := _open(Vector2(720, 880), .85, 0.0)
-	_art(panel, 212, _draw_win)
+	_hero(panel, 205, "winstar", 430)
 	var row := Control.new()
 	row.position = Vector2(360, 535)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -328,8 +325,7 @@ func show_win(coins: int, place: int, before: int, card: Array, double: bool) ->
 		# Plek op de ranglijst, met een pijl als je gestegen bent.
 		var w := _text(row, Vector2(215, 0), "#%d" % place, 72, Palette.INK)
 		if place < before:
-			var at := Vector2(215 + w / 2 + 34, 0)
-			row.draw_colored_polygon(PackedVector2Array([at + Vector2(-26, 18), at + Vector2(0, -24), at + Vector2(26, 18)]), Palette.GOOD))
+			Ui.icon(row, "arrow", Vector2(215 + w / 2 + 38, 0), 66, Palette.GOOD))
 	var tw := row.create_tween()
 	tw.tween_interval(.45)
 	tw.tween_method(func(v: float) -> void:
@@ -385,7 +381,7 @@ func win_doubled() -> void:
 ## Tijd om: verder met extra tijd (munten of een filmpje), of opnieuw.
 func show_lose(can_pay: bool, can_film: bool) -> void:
 	var panel := _open(Vector2(820, 960))
-	_art(panel, 235, _draw_lose)
+	_hero(panel, 225, "sadclock", 400, Color(0, 0, 0, 0))
 	var more := "+%d" % int(Wallet.EXTRA_TIME)
 	var pay := _button(panel, Vector2(330, 230), Vector2(65 if can_film else 245, 445), Color("ffc21c") if can_pay else Color("e2cfb0"), JuicyButton.Icon.NONE, more)
 	pay.sub = str(Wallet.EXTRA_PRICE)
@@ -473,7 +469,7 @@ func _text(on: CanvasItem, mid: Vector2, what: String, size_px: int, c: Color, r
 	if w > room:
 		size_px = int(size_px * room / w)
 		w = room
-	on.draw_string(_font, mid + Vector2(-w / 2, size_px * .34), what, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, c)
+	Ui.text(on, _font, mid + Vector2(-w / 2, size_px * .34), what, size_px, c)
 	return w
 
 
@@ -493,7 +489,9 @@ func _build_low() -> void:
 	_low.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_purse.draw.connect(func() -> void:
-		_box(_purse, Rect2(Vector2.ZERO, _purse.size), Palette.CREAM, _purse.size.y / 2)
+		Ui.shadow(_purse, Rect2(Vector2.ZERO, _purse.size), 50, .22, 8)
+		_box(_purse, Rect2(Vector2(0, 9), _purse.size), Palette.CREAM.darkened(.28), 55)
+		Ui.box(_purse, Rect2(Vector2.ZERO, _purse.size), Palette.CREAM, 55, Ui.Shape.BUTTON)
 		_draw_coins(_purse, _purse.size / 2, str(roundi(_coins)), 62))
 	_low.add_child(_purse)
 	for kind in BOOST.size():
@@ -558,23 +556,37 @@ func set_wallet(w: Wallet, aiming: int, teach: int) -> void:
 		b.queue_redraw()
 
 
-func _draw_win(on: Control) -> void:
-	for i in 12:
-		var a := TAU * i / 12.0
-		on.draw_line(Vector2.from_angle(a) * 185, Vector2.from_angle(a) * (215 + 15 * (i % 2)), Palette.KINDS[i % 6], 16, true)
-	_star(on, Vector2.ZERO, 150, Color("ffc21c"))
-
-
-## Verdrietige wekker: de tijd is om.
-func _draw_lose(on: Control) -> void:
-	for s: float in [-1.0, 1.0]:
-		on.draw_circle(Vector2(92 * s, -132), 46, Palette.DANGER, true, -1, true)
-		on.draw_line(Vector2(80 * s, 80), Vector2(112 * s, 128), Palette.DANGER, 30, true)
-	on.draw_circle(Vector2(0, -30), 154, Palette.DANGER, true, -1, true)
-	on.draw_circle(Vector2(0, -30), 130, Color("ffc21c"), true, -1, true)
-	for s in [-1, 1]:
-		on.draw_circle(Vector2(44 * s, -55), 15, Palette.INK, true, -1, true)
-	on.draw_arc(Vector2(0, 55), 52, PI * 1.2, PI * 1.8, 24, Palette.INK, 16, true)
+## Plaatje dat binnenveert, met draaiende zonnestralen erachter, en daarna zachtjes blijft wiegen.
+func _hero(panel: Control, y: float, what: String, size_px: float, glow := Color("ffd35c")) -> void:
+	var at := Vector2(panel.size.x / 2, y)
+	if glow.a > 0.0:
+		var rays := Control.new()
+		rays.position = at
+		rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rays.draw.connect(func() -> void: Ui.rays(rays, Vector2.ZERO, size_px * 1.75, glow))
+		panel.add_child(rays)
+		rays.create_tween().set_loops().tween_property(rays, "rotation", TAU, 16.0).from(0.0)
+		rays.modulate.a = 0.0
+		rays.create_tween().tween_property(rays, "modulate:a", .85, .5).set_delay(.3)
+	var pic := Control.new()
+	pic.position = at
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.draw.connect(func() -> void:
+		if what == "gift":
+			Ui.icon(pic, what, Vector2.ZERO, size_px)
+		else:
+			Ui.big(pic, what, Vector2.ZERO, size_px))
+	panel.add_child(pic)
+	pic.scale = Vector2.ONE * .01
+	pic.rotation = -.5
+	var tw := pic.create_tween()
+	tw.tween_interval(.12)
+	tw.tween_property(pic, "scale", Vector2.ONE, .7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(pic, "rotation", .06, .5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func() -> void:
+		var sway := pic.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		sway.tween_property(pic, "rotation", -.06, 1.1)
+		sway.tween_property(pic, "rotation", .06, 1.1))
 
 
 # --- cadeaus en instellingen -------------------------------------------------------------
@@ -582,11 +594,7 @@ func _draw_lose(on: Control) -> void:
 ## Cadeau, aankoop of prijs van de ranglijst. Staat al op je rekening; dit is het feestje erbij.
 func show_prize(coins: int, help: int, note: String, then: Callable, hours := 0, kind := -1) -> void:
 	var panel := _open(Vector2(760, 860))
-	_art(panel, 250, func(on: Control) -> void:
-		for i in 12:
-			var a := TAU * i / 12.0
-			on.draw_line(Vector2.from_angle(a) * 175, Vector2.from_angle(a) * (200 + 15 * (i % 2)), Palette.KINDS[i % 6], 16, true)
-		JuicyButton.draw_gift(on, Vector2(0, 10), 230))
+	_hero(panel, 245, "gift", 330)
 	_art(panel, 535, func(on: Control) -> void:
 		_text(on, Vector2(0, -45), note, 50, Palette.INK, 680)
 		if coins > 0:

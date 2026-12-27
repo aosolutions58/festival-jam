@@ -12,9 +12,16 @@ const ITEMS := [
 	{"price": 1500, "at": Vector3(-2.9, 3.3, -41)},   # luchtballon
 	{"price": 2500, "at": Vector3(3.0, 1.3, -42.5)},   # reuzenrad
 	{"price": 4000, "at": Vector3(0, 0, -35)},       # gouden podium
+	{"price": 5000, "at": Vector3(3.75, .06, -22.0)}, # draaimolen
+	{"price": 7500, "at": Vector3(0, 0, -44.6)},     # achtbaan
+	{"price": 10000, "at": Vector3(-5.3, 0, -46)},   # kasteel
+	{"price": 15000, "at": Vector3(0, 5.7, -38.5)},  # gouden zeppelin
 ]
 const PER_WIN := 1                       # extra munten per attractie bij elk nieuw level
 const BURSTS := 3
+# Zelfde baan als COASTER in art/build_art.py.
+const COASTER: Array[Vector2] = [Vector2(-7.6, 2.6), Vector2(-6.6, 4.6), Vector2(-5.0, 7.4), Vector2(-3.4, 5.6), Vector2(-1.9, 4.6), Vector2(-.2, 6.6),
+	Vector2(1.6, 8.4), Vector2(3.4, 6.4), Vector2(5.0, 4.6), Vector2(6.4, 6.0), Vector2(7.6, 3.0)]
 
 var built := {}
 var lively := false                      # in beeld: vuurwerk mag
@@ -23,6 +30,11 @@ var _nodes := {}
 var _paint := Art.toy()
 var _ring: Node3D
 var _cabins: Array[Node3D] = []
+var _horses: Node3D
+var _cars: Array[Node3D] = []
+var _rails: Node3D                       # los van de baan, dan blijven de karretjes in vorm
+var _ride := 0.0
+var _zeppelin: Node3D
 var _clock := 0.0
 var _next_shot := 1.0
 var _shots: Array[CPUParticles3D] = []
@@ -85,6 +97,8 @@ func _place(i: int) -> void:
 	n.position = ITEMS[i].at
 	add_child(n)
 	_nodes[i] = n
+	# Achteraan staat alles wat kleiner, dan past het onder de balk bovenin.
+	var small: Vector3 = {9: Vector3(1, .66, 1), 10: Vector3.ONE * .64, 11: Vector3.ONE * .55}.get(i, Vector3.ONE)
 	match i:
 		0:
 			_part(n, "fest_lights")
@@ -107,6 +121,28 @@ func _place(i: int) -> void:
 				_cabins.append(_part(n, "fest_cabin", Vector3.ZERO, Art.toy(Palette.KINDS[c % 6])))
 		7:
 			_part(n, "fest_gold")
+		8:
+			_part(n, "fest_carousel")
+			_horses = _part(n, "fest_horses")
+		9:
+			_part(n, "fest_coaster")
+			_rails = Node3D.new()
+			_rails.position = n.position
+			add_child(_rails)
+			for c in 4:
+				_cars.append(_part(_rails, "fest_car", Vector3.ZERO, Art.toy(Palette.KINDS[[1, 2, 3, 5][c]])))
+		10:
+			_part(n, "fest_castle")
+		11:
+			_zeppelin = _part(n, "fest_zeppelin")
+	for c: Node3D in n.get_children():
+		c.scale = small
+
+
+## Punt op de achtbaan; t loopt van 0 tot het laatste punt.
+func _track(t: float) -> Vector2:
+	var i := clampi(int(t), 0, COASTER.size() - 2)
+	return COASTER[i].cubic_interpolate(COASTER[i + 1], COASTER[maxi(i - 1, 0)], COASTER[mini(i + 2, COASTER.size() - 1)], t - i)
 
 
 func _make_shots() -> void:
@@ -162,6 +198,25 @@ func _process(delta: float) -> void:
 			var a := TAU * i / 8.0 - _clock * .35
 			_cabins[i].position = Vector3(cos(a) * 2.35, 3.0 + sin(a) * 2.35, 0)
 			_cabins[i].rotation.z = sin(_clock * 1.6 + i) * .08
+	if _horses:
+		_horses.rotation.y = _clock * .7
+	if not _cars.is_empty():
+		# Langzaam omhoog, hard naar beneden; aan de zijkant uit beeld begint hij opnieuw.
+		_ride += delta * (.7 + (9.0 - _track(_ride).y) * .28)
+		if _ride > COASTER.size() + 1.0:
+			_ride = 0.0
+		for i in _cars.size():
+			var t := _ride - i * .52
+			_cars[i].visible = t > 0.0 and t < COASTER.size() - 1.05
+			if _cars[i].visible:
+				var p := _track(t)
+				var q := _track(t + .05)
+				# De baan is in de hoogte ingedrukt.
+				_cars[i].position = Vector3(p.x, p.y * .66 + .06, 0)
+				_cars[i].rotation.z = Vector2(q.x - p.x, (q.y - p.y) * .66).angle()
+	if _zeppelin:
+		_zeppelin.position = Vector3(sin(_clock * .22) * 1.6, sin(_clock * .7) * .15, 0)
+		_zeppelin.rotation.y = -.35 * cos(_clock * .22)
 	if _shots.is_empty():
 		return
 	_next_shot -= delta
