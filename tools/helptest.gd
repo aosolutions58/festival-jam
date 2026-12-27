@@ -89,6 +89,9 @@ func _run() -> void:
 	var hud: Hud = m._hud
 	var w: Wallet = m._wallet
 	await wait(80)
+	check(b.puzzle._left < b.puzzle.rules.time and not b.puzzle._started, "klok loopt meteen, zonder aanraken")
+	await wait(180)
+	check(b.puzzle._started, "na drie tellen telt de poging")
 	check(m._level_id == 1 and w.coins == Wallet.START, "begint bij level 1 met %d munten" % w.coins)
 	check(not hud._boosts[0].visible, "in level 1 nog geen hulpjes")
 	await shot("1_level1")
@@ -101,7 +104,7 @@ func _run() -> void:
 	# Uitleg: het veld wacht, de eerste keer is gratis
 	check(m._teach == Wallet.PAUSE and hud._boosts[0].visible and not hud._boosts[1].visible, "alleen de klok wordt uitgelegd")
 	await group(0)
-	check(b.puzzle._held == -1 and not b.puzzle._started, "veld en klok wachten op de uitleg")
+	check(b.puzzle._held == -1 and b.puzzle._left == b.puzzle.rules.time, "veld en klok wachten op de uitleg")
 	await button(hud._boosts[Wallet.PAUSE])
 	check(w.learned[Wallet.PAUSE] and w.stock[Wallet.PAUSE] == Wallet.GIFT and not b.teaching, "eerste keer is gratis")
 	var left := b.puzzle._left
@@ -388,7 +391,7 @@ func _run() -> void:
 	await button(in_panel()[-1])
 	await wait(150)
 	check(not hud.at_home and w.stock[0] == 0 and w.stock[1] == 0 and w.coins == 0, "twee gekozen, een met munten gekocht")
-	check(b.puzzle.done >= 1 and b.puzzle._left == b.puzzle.rules.time + Wallet.HEAD_START, "meteen voorsprong")
+	check(b.puzzle.done >= 1 and absf(b.puzzle._left + b.puzzle._ran - b.puzzle.rules.time - Wallet.HEAD_START) < .01, "meteen voorsprong")
 	check(b.accept_input, "en je kunt spelen")
 
 	# Kaarten

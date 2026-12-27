@@ -8,6 +8,7 @@ const EDGE := Vector2(Rules.W * C / 2, Rules.H * C / 2)
 const WALL := .19                        # hart van de muur, vanaf de rand van het veld
 const RING := Vector2(5.0, 6.35)         # hart van de rondweg, gelijk aan art/build_art.py
 const PULL := 1.0                        # zo dichtbij (in vakken) zuigt een poort zijn kleur aan
+const LOOK_FREE := 3.0                    # verkeerd level geopend? Zo lang mag je nog gratis weg
 const CLOCK := Color("26324f")
 
 var board: Board
@@ -24,7 +25,8 @@ var _want := Vector2.ZERO
 var _leaving: Array = []                 # [vakken die nog bezet zijn, poort, tijd tot vrij, vroegste volgende]
 var _look := true                        # er is iets veranderd: kijk wie er kan gaan
 var _left := 0.0
-var _started := false
+var _started := false                    # echt begonnen: stoppen kost nu een leven
+var _ran := 0.0                          # zo lang loopt de klok al
 var _hint: Array = []
 var aiming := -1                         # hulpje dat wacht tot je een groep aantikt
 var _no_until := 0.0
@@ -576,7 +578,11 @@ func tick(delta: float) -> void:
 					break
 	for g in _gates:
 		g.tick(delta, board.now)
-	if _started and board.accept_input and not board.paused and not board.teaching and done < total:
+	# De klok loopt meteen; alleen een uitleg of een open venster houdt hem tegen.
+	if board.accept_input and not board.paused and not board.teaching and done < total:
+		_ran += delta
+		if _ran > LOOK_FREE:
+			_started = true
 		if frozen > 0.0:
 			frozen = maxf(0.0, frozen - delta)
 			if frozen == 0.0:
