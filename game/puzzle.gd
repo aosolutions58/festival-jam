@@ -143,6 +143,8 @@ func _cell_at(screen: Vector2, y: float) -> Vector2:
 # --- schuiven ----------------------------------------------------------------------------
 
 func press(screen: Vector2) -> void:
+	if board.teaching and aiming < 0:
+		return
 	# Op de mat zelf, of op iemand die erop staat.
 	for y: float in [.4, 1.1]:
 		var at := _cell_at(screen, y)
@@ -332,6 +334,8 @@ func freeze() -> void:
 	frozen = Wallet.PAUSE_TIME
 	_started = true
 	_clock_pill.set_shader_parameter("tint", Color("1f9fd8"))
+	_clock.scale = Vector3.ONE * 1.6
+	create_tween().tween_property(_clock, "scale", Vector3.ONE, .5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Sound.play("unlock", .8)
 	Sound.buzz(20)
 
@@ -349,6 +353,7 @@ func aim(kind: int) -> void:
 func _help(who: int) -> void:
 	var kind := aiming
 	aiming = -1
+	board.arrow.hide()
 	var all: Array = [who]
 	if kind == Wallet.ARTIST:
 		all = range(total).filter(func(i: int) -> bool: return rules.at[i] != null and rules.kinds[i] == rules.kinds[who])
@@ -447,9 +452,14 @@ func tick(delta: float) -> void:
 		_mats[i].carry()
 	if aiming >= 0:
 		board.stay_busy(.1)
+		if board.teaching:
+			for i in total:
+				if rules.at[i] != null:
+					board.point_at(_world(Vector2(rules.at[i]) + Vector2(rules.sizes[i] - Vector2i.ONE) / 2.0))
+					break
 	for g in _gates:
 		g.tick(delta, board.now)
-	if _started and board.accept_input and not board.paused and done < total:
+	if _started and board.accept_input and not board.paused and not board.teaching and done < total:
 		if frozen > 0.0:
 			frozen = maxf(0.0, frozen - delta)
 			if frozen == 0.0:

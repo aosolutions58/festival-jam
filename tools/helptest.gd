@@ -61,6 +61,7 @@ func level(id: int) -> void:
 
 
 func _run() -> void:
+	TranslationServer.set_locale("nl")
 	shots = "".join(OS.get_cmdline_user_args())
 	root.size = Vector2i(540, 1080) if shots != "" else Vector2i(1080, 2160)
 	m = load("res://game/main.tscn").instantiate()
@@ -86,17 +87,38 @@ func _run() -> void:
 	await wait(80)
 	await shot("3_level4")
 
-	# Klok stil
+	# Uitleg: het veld wacht, de eerste keer is gratis
+	check(m._teach == Wallet.PAUSE and hud._boosts[0].visible and not hud._boosts[1].visible, "alleen de klok wordt uitgelegd")
+	await group(0)
+	check(b.puzzle._held == -1 and not b.puzzle._started, "veld en klok wachten op de uitleg")
 	await button(hud._boosts[Wallet.PAUSE])
+	check(w.learned[Wallet.PAUSE] and w.stock[Wallet.PAUSE] == Wallet.GIFT and not b.teaching, "eerste keer is gratis")
 	var left := b.puzzle._left
 	await wait(300)
-	check(b.puzzle._left == left and w.stock[Wallet.PAUSE] == 1, "klok staat stil")
+	check(b.puzzle._left == left, "klok staat stil")
 	await shot("4_stil")
 	await wait(400)
 	check(b.puzzle._left < left and left - b.puzzle._left < 2.5, "klok loopt na 10 seconden weer")
 
+	await level(4)
+	check(m._teach == -1 and not hud._boosts[1].visible, "volgende uitleg pas vanaf level 5")
+	await level(5)
+	await shot("5a_uitleg")
+	await button(hud._boosts[Wallet.SURF])
+	await wait(20)
+	await shot("5b_uitleg")
+	await group(0)
+	await wait(50)
+	check(w.learned[Wallet.SURF] and w.stock[Wallet.SURF] == Wallet.GIFT and not b.arrow.visible, "crowdsurfen uitgelegd, gratis")
+	await level(16)
+	await shot("5c_uitleg")
+	await button(hud._boosts[Wallet.ARTIST])
+	await group(0)
+	check(w.learned[Wallet.ARTIST] and w.stock[Wallet.ARTIST] == Wallet.GIFT, "artiest uitgelegd, gratis")
+
 	# Eén groep
 	await level(16)
+	check(m._teach == -1, "alles uitgelegd")
 	var locked := range(b.puzzle.total).filter(func(i: int) -> bool: return b.puzzle.rules.locked(i))
 	var before := b.puzzle.done
 	await button(hud._boosts[Wallet.SURF])
@@ -104,12 +126,12 @@ func _run() -> void:
 	await wait(20)
 	await shot("5_kiezen")
 	await button(hud._boosts[Wallet.SURF])
-	check(b.puzzle.aiming == -1 and w.stock[Wallet.SURF] == 2, "nog eens drukken: toch niet, kost niets")
+	check(b.puzzle.aiming == -1 and w.stock[Wallet.SURF] == 1, "nog eens drukken: toch niet, kost niets")
 	await button(hud._boosts[Wallet.SURF])
 	await group(locked[0])
 	await wait(24)
 	await shot("6_surfen")
-	check(b.puzzle.rules.at[locked[0]] == null and b.puzzle.done > before and w.stock[Wallet.SURF] == 1, "ook een groep op slot gaat weg")
+	check(b.puzzle.rules.at[locked[0]] == null and b.puzzle.done > before and w.stock[Wallet.SURF] == 0, "ook een groep op slot gaat weg")
 	await wait(60)
 
 	# Hele kleur
@@ -120,7 +142,7 @@ func _run() -> void:
 	await wait(30)
 	await shot("7_kleur")
 	check(not range(b.puzzle.total).any(func(n: int) -> bool: return b.puzzle.rules.at[n] != null and b.puzzle.rules.kinds[n] == kind), "de hele kleur is weg")
-	check(w.stock[Wallet.ARTIST] == 1, "kost één stuk")
+	check(w.stock[Wallet.ARTIST] == 0, "kost één stuk")
 
 	# Betalen met munten, en als die op zijn een filmpje
 	await level(8)

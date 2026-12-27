@@ -30,6 +30,9 @@ var _low_on := false
 var _low_in := 0.0
 var _purse := Control.new()
 var _boosts: Array[JuicyButton] = []
+var _coach := Control.new()              # uitleg: donkere waas en een tekstballon
+var _teach := -1
+var _aim := -1
 var _coins := -1.0
 var _coins_want := 0
 var _font := FontVariation.new()
@@ -112,6 +115,8 @@ func set_progress(done: int, total: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if _teach >= 0 and _aim < 0:
+		_coach.queue_redraw()
 	if absf(_coins_want - _coins) > .01:
 		_coins = _coins_want if _coins < 0.0 or absf(_coins_want - _coins) < .5 else lerpf(_coins, _coins_want, 1.0 - exp(-8.0 * delta))
 		_purse.queue_redraw()
@@ -158,7 +163,7 @@ func is_open() -> bool:
 
 ## Net geopend of een balk die loopt: dan soepel tekenen.
 func is_moving() -> bool:
-	return Time.get_ticks_msec() < _moving_until or absf(_bar_target - _bar_value) > .003
+	return Time.get_ticks_msec() < _moving_until or (_teach >= 0 and _aim < 0) or absf(_bar_target - _bar_value) > .003
 
 
 func hide_overlay() -> void:
@@ -240,13 +245,14 @@ func show_lose(can_pay: bool, can_film: bool) -> void:
 
 ## Hulpje op en te weinig munten: eentje erbij voor een filmpje.
 func show_offer(kind: int) -> void:
-	var panel := _open(Vector2(720, 760))
+	var panel := _open(Vector2(720, 800))
+	_art(panel, 478, func(on: Control) -> void: _text(on, Vector2.ZERO, tr("HELP_%d" % kind), 46, Palette.INK, 640))
 	_button(panel, Vector2(110, 110), Vector2(565, 45), Color("f3dfbd"), JuicyButton.Icon.CLOSE).pressed.connect(hide_overlay)
 	var what := _button(panel, Vector2(290, 290), Vector2(215, 130), BOOST[kind][1], BOOST[kind][0])
 	what.ink = Palette.CREAM
 	what.sub = "x1"
 	what.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var film := _button(panel, Vector2(400, 200), Vector2(160, 490), Palette.GOOD, JuicyButton.Icon.FILM)
+	var film := _button(panel, Vector2(400, 200), Vector2(160, 535), Palette.GOOD, JuicyButton.Icon.FILM)
 	film.ink = Palette.CREAM
 	film.pressed.connect(_play_film.bind(kind))
 
@@ -299,8 +305,11 @@ func _art(panel: Control, y: float, how: Callable) -> void:
 	tw.tween_property(art, "scale", Vector2.ONE, .5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func _text(on: CanvasItem, mid: Vector2, what: String, size_px: int, c: Color) -> float:
+func _text(on: CanvasItem, mid: Vector2, what: String, size_px: int, c: Color, room := 9999.0) -> float:
 	var w := _font.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+	if w > room:
+		size_px = int(size_px * room / w)
+		w = room
 	on.draw_string(_font, mid + Vector2(-w / 2, size_px * .34), what, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, c)
 	return w
 
@@ -313,6 +322,10 @@ func _draw_coins(on: CanvasItem, mid: Vector2, what: String, size_px: int) -> vo
 # --- hulpjes onderin ---------------------------------------------------------------------
 
 func _build_low() -> void:
+	_root.add_child(_coach)
+	_coach.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_coach.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_coach.draw.connect(_draw_coach)
 	_root.add_child(_low)
 	_low.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -328,10 +341,7 @@ func _build_low() -> void:
 
 
 ## Schuift naar binnen bij een level en weg als het feest begint.
-func show_bar(on: bool, with_help := true) -> void:
-	if on:
-		for b in _boosts:
-			b.visible = with_help
+func show_bar(on: bool) -> void:
 	if on == _low_on:
 		return
 	_low_on = on
@@ -341,11 +351,42 @@ func show_bar(on: bool, with_help := true) -> void:
 		_layout(), _low_in, 1.0 if on else 0.0, .35).set_trans(Tween.TRANS_BACK if on else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-func set_wallet(w: Wallet, aiming: int) -> void:
+## Eerste keer: alleen het nieuwe hulpje blijft licht, met een ballon erboven. Daarna, en ook bij elk
+## later gebruik, staat bovenin wat je moet aantikken.
+func _draw_coach() -> void:
+	var size := _coach.size
+	if _aim >= 0:
+		_balloon(Vector2(size.x / 2, _top.position.y + 128 + 85), tr("PICK_%d" % _aim), false)
+	elif _teach >= 0:
+		_coach.draw_rect(Rect2(Vector2.ZERO, size), Color(Palette.INK, .6))
+		var b := _boosts[_teach]
+		var hop := absf(sin(Time.get_ticks_msec() * .005)) * 22.0
+		_balloon(Vector2(_low.position.x + b.position.x + b.size.x / 2, _low.position.y - 115 - hop), tr("HELP_%d" % _teach), true)
+
+
+func _balloon(at: Vector2, what: String, tail: bool) -> void:
+	var room := minf(_coach.size.x, 1080.0) - 140.0
+	var w := minf(_font.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 54).x, room) + 90.0
+	var x := clampf(at.x, w / 2 + 25.0, _coach.size.x - w / 2 - 25.0)
+	if tail:
+		_coach.draw_colored_polygon(PackedVector2Array([at + Vector2(-38, 50), at + Vector2(38, 50), at + Vector2(0, 100)]), Palette.CREAM)
+	_box(_coach, Rect2(x - w / 2, at.y - 60, w, 120), Palette.CREAM, 60)
+	_text(_coach, Vector2(x, at.y), what, 54, Palette.INK, room)
+
+
+func set_wallet(w: Wallet, aiming: int, teach: int) -> void:
 	_coins_want = w.coins
+	_teach = teach
+	_aim = aiming
+	_coach.queue_redraw()
+	_purse.modulate.a = .35 if teach >= 0 else 1.0
 	for kind in _boosts.size():
 		var b := _boosts[kind]
 		b.sub = "x%d" % w.stock[kind] if w.stock[kind] > 0 else str(Wallet.PRICE[kind]) if w.can(kind) else "film"
+		if teach == kind:
+			b.sub = tr("FREE")
+		b.visible = teach == kind or w.learned[kind]
+		b.modulate.a = 1.0 if teach in [-1, kind] else .35
 		b.color = Color("ffc21c") if aiming == kind else BOOST[kind][1]
 		b.ink = Palette.INK if aiming == kind else Palette.CREAM
 		b.queue_redraw()

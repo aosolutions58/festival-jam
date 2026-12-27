@@ -11,6 +11,7 @@ var _count := 0
 var _save := SAVE
 var _done := {}
 var _wallet := Wallet.new()
+var _teach := -1             # hulpje dat nu wordt uitgelegd
 var _film_used := false      # één filmpje per poging voor extra tijd
 var _warmup := 4.0
 var _measured := 0.0
@@ -30,7 +31,13 @@ func _ready() -> void:
 	_board.finished.connect(_on_finished)
 	_board.progress.connect(_hud.set_progress)
 	_board.helped.connect(func(kind: int) -> void:
-		_wallet.use(kind)
+		if _teach == kind:
+			# De eerste keer is gratis.
+			_wallet.learned[kind] = true
+			_teach = -1
+			_board.teaching = false
+		else:
+			_wallet.use(kind)
 		_write_progress()
 		_refresh())
 	_hud.boost.connect(_on_boost)
@@ -69,13 +76,15 @@ func _start(id: int) -> void:
 	_hud.set_level(id)
 	_board.load_level(id)
 	_film_used = false
+	_teach = _wallet.lesson(id)
+	_board.teaching = _teach >= 0
 	_write_progress()
 	_refresh()
-	_hud.show_bar(true, id >= Wallet.FROM_LEVEL)
+	_hud.show_bar(true)
 
 
 func _refresh() -> void:
-	_hud.set_wallet(_wallet, _board.puzzle.aiming)
+	_hud.set_wallet(_wallet, _board.puzzle.aiming, _teach)
 
 
 func _go_on() -> void:
@@ -88,11 +97,13 @@ func _on_boost(kind: int) -> void:
 	var p := _board.puzzle
 	if not _board.accept_input or p.done == p.total:
 		return
+	if _teach >= 0 and _teach != kind:
+		return
 	if p.aiming == kind:
 		p.aim(-1)
 	elif kind == Wallet.PAUSE and p.frozen > 0.0:
 		return
-	elif not _wallet.can(kind):
+	elif _teach != kind and not _wallet.can(kind):
 		p.aim(-1)
 		_hud.show_offer(kind)
 	elif kind == Wallet.PAUSE:
@@ -188,6 +199,9 @@ func _read_progress() -> void:
 	var stock: Array = f.get_value("wallet", "stock", [])
 	for i in mini(stock.size(), _wallet.stock.size()):
 		_wallet.stock[i] = maxi(0, int(stock[i]))
+	var learned: Array = f.get_value("wallet", "learned", [])
+	for i in mini(learned.size(), _wallet.learned.size()):
+		_wallet.learned[i] = bool(learned[i])
 	_sound.music_on = f.get_value("sound", "music", true)
 	_sound.effects_on = f.get_value("sound", "effects", true)
 	_sound.buzz_on = f.get_value("sound", "buzz", true)
@@ -201,6 +215,7 @@ func _write_progress() -> void:
 	f.set_value("game", "done", _done.keys())
 	f.set_value("wallet", "coins", _wallet.coins)
 	f.set_value("wallet", "stock", Array(_wallet.stock))
+	f.set_value("wallet", "learned", Array(_wallet.learned))
 	f.set_value("sound", "music", _sound.music_on)
 	f.set_value("sound", "effects", _sound.effects_on)
 	f.set_value("sound", "buzz", _sound.buzz_on)

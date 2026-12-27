@@ -18,6 +18,7 @@ var puzzle: Puzzle
 var now := 0.0
 var accept_input := false
 var paused := false
+var teaching := false                    # uitleg van een hulpje: het veld en de klok wachten
 var _busy_until := 0.0
 var arrow := MeshInstance3D.new()        # uitleg zonder tekst, tot de eerste tik
 
@@ -74,6 +75,7 @@ func load_level(id: int) -> void:
 	_timeline.clear()
 	crowd.people.clear()
 	_showing = false
+	teaching = false
 	_big = id % 5 == 0
 	Sound.party(false)
 	arrow.hide()

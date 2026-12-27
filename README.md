@@ -10,7 +10,8 @@ Laadscherm: pas `web/shell.src.html` aan en draai `python3 web/make_shell.py <So
 aosolutions-logo, uit npm-pakket @fontsource-variable/sora); dat schrijft `web/shell.html`. Beeld: stap `poster` in
 `art/build_art.py`; het rennende poppetje is stap `runner`, daarna omgezet naar `web/runner.webp`.
 
-Hulpjes vanaf level 3: klok 10 seconden stil, één groep laten crowdsurfen, of een hele kleur. Is de tijd om, dan
+Hulpjes: klok 10 seconden stil (vanaf level 3), één groep laten crowdsurfen (5), of een hele kleur (7). De eerste
+keer wordt een hulpje uitgelegd en is het gratis. Teksten in vier talen: `game/text.csv`. Is de tijd om, dan
 kan je door met 30 extra seconden. Betalen gaat met munten of een (nu nog nep) filmpje; alle prijzen staan in
 `game/wallet.gd`.
 

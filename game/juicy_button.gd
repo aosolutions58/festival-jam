@@ -139,7 +139,10 @@ func _draw_sub(at: Vector2, h: float) -> void:
 		return
 	var fs := int(h * .95)
 	var w := _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var coin := 0.0 if sub.begins_with("x") else h * .95
+	if w > size.x * .82:
+		fs = int(fs * size.x * .82 / w)
+		w = size.x * .82
+	var coin := h * .95 if sub.is_valid_int() else 0.0
 	if coin > 0.0:
 		draw_coin(self, at + Vector2(-w / 2 - h * .08, 0), h * .42)
 	draw_string(_font, at + Vector2((coin - w) / 2, fs * .34), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)

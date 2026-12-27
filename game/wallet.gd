@@ -9,11 +9,12 @@ const PAUSE_TIME := 10.0
 const EXTRA_TIME := 30.0
 const EXTRA_PRICE := 50
 const START := 100
-const GIFT := 2                          # van elk hulpje bij het begin
-const FROM_LEVEL := 3                    # eerst gewoon leren schuiven
+const GIFT := 1                          # van elk hulpje bij het begin, na de gratis eerste keer
+const FROM_LEVEL: Array[int] = [3, 5, 7] # vanaf hier wordt het hulpje uitgelegd
 
 var coins := START
 var stock: Array[int] = [GIFT, GIFT, GIFT]
+var learned: Array[bool] = [false, false, false]
 
 
 func can(kind: int) -> bool:
@@ -25,6 +26,14 @@ func use(kind: int) -> void:
 		stock[kind] -= 1
 	else:
 		coins -= PRICE[kind]
+
+
+## Het hulpje dat in dit level aan de beurt is voor uitleg, of -1. Eén per keer.
+func lesson(level: int) -> int:
+	for kind in learned.size():
+		if not learned[kind]:
+			return kind if level >= FROM_LEVEL[kind] else -1
+	return -1
 
 
 ## Elk vijfde level is het grote feest. Nog eens spelen levert een beetje op.

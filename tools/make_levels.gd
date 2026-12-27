@@ -96,7 +96,7 @@ func _make(plan: Array) -> Dictionary:
 		if steps.is_empty() or aside < mini(plan[3], 2) or aside > plan[3]:
 			continue
 		var worth := steps.size() * 3.0 + aside * 4.0 + taken.size() * .5 - loose
-		data.time = ceili((30 + 6 * steps.size() + 8 * aside) / 10.0) * 10
+		data.time = ceili((20 + 5 * steps.size() + 6 * aside) / 5.0) * 5
 		if worth > most:
 			most = worth
 			best = data
