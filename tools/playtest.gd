@@ -52,7 +52,7 @@ func _run() -> void:
 		board.tap(_screen(from))
 		var side: int = board.puzzle.rules.gates[board.puzzle.rules.way_out(step[0], step[1], board.puzzle.rules.grid())][0]
 		var there := Vector2(step[1] - board.puzzle.rules.at[step[0]]) + Vector2(Rules.DIRS[side]) * .4
-		board.drag(_screen(from + Vector3(there.x, 0, there.y) * Puzzle.C))
+		board.drag(_screen(from + Vector3(there.x, 0, there.y) * board.puzzle.unit))
 		await _frames(40)
 		if board.puzzle.done != 0:
 			_fail("poort zuigt terwijl de vinger er nog op zit")

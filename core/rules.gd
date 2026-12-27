@@ -3,8 +3,6 @@ extends RefCounted
 ## Spelregels zonder beeld: groepen op een rooster, poorten van twee vakken aan de rand.
 ## Een groep loopt vanzelf naar buiten zodra hij recht voor zijn eigen poort staat en er niemand tussen staat.
 
-const W := 6
-const H := 8
 const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]   # zijde 0..3
 const LETTERS := "RBYGPK"
 const WALL := 999
@@ -21,6 +19,8 @@ var under: Array[int] = []               # kleur van de groep die hieronder nog 
 var gate_waits: Array[int] = []          # poort blijft dicht tot er zoveel groepen weg zijn
 var layers := 0                          # zoveel groepen stonden er bij het begin onder een andere
 var time := 90.0
+var cols := 6                            # moeilijke levels hebben een groter veld: "size" in het bestand
+var rows := 8
 
 
 static func path(id: int) -> String:
@@ -40,6 +40,9 @@ static func count_levels() -> int:
 
 func _init(d: Dictionary) -> void:
 	time = d.time
+	if d.has("size"):
+		cols = int(d.size[0])
+		rows = int(d.size[1])
 	for b: Array in d.blocks:
 		kinds.append(LETTERS.find(b[0]))
 		shapes.append(b[1].map(func(c: Array) -> Vector2i: return Vector2i(int(c[0]), int(c[1]))))
@@ -102,7 +105,7 @@ func grid(but := -1) -> Dictionary:
 func fits(i: int, where: Vector2i, taken: Dictionary) -> bool:
 	for c: Vector2i in shapes[i]:
 		var p := c + where
-		if p.x < 0 or p.y < 0 or p.x >= W or p.y >= H or taken.get(p, i) != i:
+		if p.x < 0 or p.y < 0 or p.x >= cols or p.y >= rows or taken.get(p, i) != i:
 			return false
 	return true
 
@@ -112,7 +115,7 @@ func lane(i: int, where: Vector2i, side: int) -> Dictionary:
 	var out := {}
 	for c: Vector2i in shapes[i]:
 		var p := c + where
-		while p.x >= 0 and p.y >= 0 and p.x < W and p.y < H:
+		while p.x >= 0 and p.y >= 0 and p.x < cols and p.y < rows:
 			out[p] = true
 			p += DIRS[side]
 	return out
@@ -128,7 +131,7 @@ func way_out(i: int, where: Vector2i, taken: Dictionary) -> int:
 		var wide := sizes[i].x if side % 2 == 0 else sizes[i].y
 		if from < gates[g][1] or from + wide > gates[g][1] + 2:
 			continue
-		var gap: int = [where.y, W - sizes[i].x - where.x, H - sizes[i].y - where.y, where.x][side]
+		var gap: int = [where.y, cols - sizes[i].x - where.x, rows - sizes[i].y - where.y, where.x][side]
 		if gap == 0 and lane(i, where, side).keys().all(func(p: Vector2i) -> bool: return taken.get(p, i) == i):
 			return g
 	return -1

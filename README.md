@@ -23,7 +23,8 @@ en herkenbaar als TEST. Met `?level=7` sla je het beginscherm over.
 Vooraf kies je startvoordelen (vanaf level 8): 15 seconden erbij, twee groepen meteen weg, of dubbele munten.
 Tijdens het spel zijn er andere hulpjes: klok 10 seconden stil (vanaf level 3), één groep laten crowdsurfen (5), of een hele kleur (7). De eerste
 keer wordt een hulpje uitgelegd en is het gratis. Teksten in vier talen: `game/text.csv`. Is de tijd om, dan
-kan je door met 30 extra seconden. Betalen gaat met munten of een (nu nog nep) filmpje; alle prijzen staan in
+kan je door met 30 extra seconden. Vanaf level 20 heeft elk vijfde level (en na 50 ook die op een 8) een groter en voller veld van 7 bij 9: `large()` in
+`tools/make_levels.cpp`. Betalen gaat met munten of een (nu nog nep) filmpje; alle prijzen staan in
 `game/wallet.gd`.
 
 De vorige versie blijft op het hoofdadres staan, de nieuwe staat in `/nieuw/`: zie `VORIGE` in

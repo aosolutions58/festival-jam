@@ -3,14 +3,16 @@ extends Node3D
 ## Het veld met groepen. Schuif een groep met je vinger recht voor de poort van zijn kleur:
 ## is de weg ernaartoe vrij, dan lopen ze zelf naar buiten en over de rondweg naar het festival.
 
-const C := 1.3                           # maat van een vak
-const EDGE := Vector2(Rules.W * C / 2, Rules.H * C / 2)
+const NORMAL := 1.3                      # maat van een vak op 6 bij 8
+const SMALL := 1.15                      # op 7 bij 9: zo past het grote veld binnen dezelfde rondweg
 const WALL := .19                        # hart van de muur, vanaf de rand van het veld
 const RING := Vector2(5.0, 6.35)         # hart van de rondweg, gelijk aan art/build_art.py
 const PULL := 1.0                        # zo dichtbij (in vakken) zuigt een poort zijn kleur aan
 const LOOK_FREE := 3.0                    # verkeerd level geopend? Zo lang mag je nog gratis weg
 const CLOCK := Color("26324f")
 
+var unit := NORMAL
+var edge := Vector2.ZERO                 # halve maat van het veld
 var board: Board
 var rules: Rules
 var done := 0
@@ -37,6 +39,8 @@ var _second := 0
 
 func start(d: Dictionary, with_hint: bool) -> void:
 	rules = Rules.new(d)
+	unit = NORMAL if rules.cols == 6 else SMALL
+	edge = Vector2(rules.cols, rules.rows) * unit / 2.0
 	total = rules.total()
 	_left = rules.time
 	_build_floor()
@@ -45,7 +49,7 @@ func start(d: Dictionary, with_hint: bool) -> void:
 		var out: Vector2i = Rules.DIRS[side]
 		var gate := Gate.new()
 		add_child(gate)
-		gate.setup(rules.gates[g][2], 2 * C, [.95, .8, .62, .8][side])
+		gate.setup(rules.gates[g][2], 2 * unit, [.95, .8, .62, .8][side])
 		gate.position = _gate_pos(g)
 		gate.rotation.y = atan2(out.x, out.y)
 		gate.appear(.15 + .11 * g)
@@ -54,7 +58,7 @@ func start(d: Dictionary, with_hint: bool) -> void:
 	for i in rules.at.size():
 		var m := PeopleMat.new()
 		add_child(m)
-		m.setup(board, rules.kinds[i], rules.shapes[i].map(func(c: Vector2i) -> Vector3: return Vector3(c.x, 0, c.y) * C), C, 1.0, _world(Vector2(rules.at[i])), rules.axes[i], rules.under[i])
+		m.setup(board, rules.kinds[i], rules.shapes[i].map(func(c: Vector2i) -> Vector3: return Vector3(c.x, 0, c.y) * unit), unit, unit / NORMAL, _world(Vector2(rules.at[i])), rules.axes[i], rules.under[i])
 		_mats.append(m)
 	_locks()
 	if with_hint:
@@ -67,13 +71,13 @@ func _locks() -> bool:
 	var gone := rules.gone()
 	for g in _gates.size():
 		if rules.gate_waits[g] > 0:
-			_gates[g].shut(maxi(0, rules.gate_waits[g] - gone), 2 * C)
+			_gates[g].shut(maxi(0, rules.gate_waits[g] - gone), 2 * unit)
 			if rules.gate_waits[g] <= gone:
 				rules.gate_waits[g] = 0
 				opened = true
 	for i in rules.at.size():
 		if rules.waits[i] > 0 and rules.at[i] != null:
-			var mid := Vector2(rules.sizes[i] - Vector2i.ONE) / 2.0 * C
+			var mid := Vector2(rules.sizes[i] - Vector2i.ONE) / 2.0 * unit
 			_mats[i].lock(maxi(0, rules.waits[i] - gone), Vector3(mid.x, 0, mid.y))
 			if rules.waits[i] <= gone:
 				rules.waits[i] = 0
@@ -83,33 +87,34 @@ func _locks() -> bool:
 
 func _build_floor() -> void:
 	var k := MeshKit.new().use(MeshKit.Mat.FIXED, Color("2c3753"))
-	k.prism(Palette.round_rect(EDGE.x * 2 + .3, EDGE.y * 2 + .3, .1), .08, .01, MeshKit.flat())
-	for x in Rules.W:
-		for y in Rules.H:
+	k.prism(Palette.round_rect(edge.x * 2 + .3, edge.y * 2 + .3, .1), .08, .01, MeshKit.flat())
+	for x in rules.cols:
+		for y in rules.rows:
 			k.use(MeshKit.Mat.FIXED, Color("3b4869") if (x + y) % 2 else Color("435175")).prism(
-				Palette.round_rect(C - .07, C - .07, .18), .02, .008, MeshKit.flat(_world(Vector2(x, y)) - Vector3(0, .02, 0)))
+				Palette.round_rect(unit - .07, unit - .07, .18), .02, .008, MeshKit.flat(_world(Vector2(x, y)) - Vector3(0, .02, 0)))
 	for w: Vector2i in rules.walls:
 		var box := MeshInstance3D.new()
 		box.mesh = Art.mesh("planter")
 		box.material_override = Art.toy()
 		box.position = _world(Vector2(w))
+		box.scale = Vector3.ONE * unit / NORMAL
 		add_child(box)
 	# Muur rondom, met openingen bij de poorten.
 	k.use(MeshKit.Mat.FIXED, Color("6b7ba3"))
 	for side in 4:
 		var long := side % 2 == 0
-		var cells := Rules.W if long else Rules.H
+		var cells := rules.cols if long else rules.rows
 		var from := -1.0                 # -1 en cells + 1: tot en met de hoek
 		var stops: Array = rules.gates.filter(func(g: Array) -> bool: return g[0] == side).map(func(g: Array) -> int: return g[1])
 		stops.sort()
 		for stop: float in stops + [99.0]:
 			var to := minf(stop, cells + 1.0)
-			var a := maxf(from * C, -WALL * 1.9)
-			var b := minf(to * C, cells * C + WALL * 1.9)
+			var a := maxf(from * unit, -WALL * 1.9)
+			var b := minf(to * unit, cells * unit + WALL * 1.9)
 			if b - a > .1:
-				var half := cells * C / 2
+				var half := cells * unit / 2
 				var mid := (a + b) / 2 - half
-				var across := (EDGE.y if long else EDGE.x) + WALL
+				var across := (edge.y if long else edge.x) + WALL
 				var out: Vector2i = Rules.DIRS[side]
 				var at := Vector3(mid, .02, out.y * across) if long else Vector3(out.x * across, .02, mid)
 				k.prism(Palette.round_rect(b - a if long else WALL * 1.8, WALL * 1.8 if long else b - a, .15), .42, .07, MeshKit.flat(at))
@@ -121,20 +126,20 @@ func _build_floor() -> void:
 
 
 func _world(p: Vector2) -> Vector3:
-	return Vector3(p.x - (Rules.W - 1) / 2.0, 0, p.y - (Rules.H - 1) / 2.0) * C + Vector3(0, .1, 0)
+	return Vector3(p.x - (rules.cols - 1) / 2.0, 0, p.y - (rules.rows - 1) / 2.0) * unit + Vector3(0, .1, 0)
 
 
 func _gate_pos(g: int) -> Vector3:
 	var out: Vector2i = Rules.DIRS[rules.gates[g][0]]
 	var mid := _world(Vector2.ONE * (rules.gates[g][1] + .5))
 	if out.x == 0:
-		return Vector3(mid.x, 0, out.y * (EDGE.y + WALL))
-	return Vector3(out.x * (EDGE.x + WALL), 0, mid.z)
+		return Vector3(mid.x, 0, out.y * (edge.y + WALL))
+	return Vector3(out.x * (edge.x + WALL), 0, mid.z)
 
 
 func _cell_at(screen: Vector2, y: float) -> Vector2:
 	var p := board.ground_at(screen, y)
-	return Vector2(p.x / C + (Rules.W - 1) / 2.0, p.y / C + (Rules.H - 1) / 2.0)
+	return Vector2(p.x / unit + (rules.cols - 1) / 2.0, p.y / unit + (rules.rows - 1) / 2.0)
 
 
 # --- schuiven ----------------------------------------------------------------------------
@@ -275,7 +280,7 @@ func _pull(taken: Dictionary) -> Vector2i:
 			continue
 		var to := Vector2i.ZERO
 		to[beside] = clampi(roundi(_spot[beside]), g[1], g[1] + 2 - wide)
-		to[ahead] = 0 if g[0] in [0, 3] else [Rules.W, Rules.H][ahead] - rules.sizes[_held][ahead]
+		to[ahead] = 0 if g[0] in [0, 3] else [rules.cols, rules.rows][ahead] - rules.sizes[_held][ahead]
 		var off := (Vector2(to) - _spot).abs()
 		if off[ahead] > PULL or off[beside] > .7 or (rules.axes[_held] > 0 and off[2 - rules.axes[_held]] > .01):
 			continue
@@ -368,7 +373,7 @@ func _go(i: int, g: int, cells: Dictionary) -> void:
 		board.after(.03 + gap * .03, func() -> void:
 			board.to_show(p, path)
 			p.speed = 9.0)
-	var to_edge := (EDGE.y if side % 2 == 0 else EDGE.x) - first
+	var to_edge := (edge.y if side % 2 == 0 else edge.x) - first
 	var passes := .25 + to_edge / 9.0
 	# Een tikje voor iedereen die door de poort gaat, ook als er twee naast elkaar lopen.
 	for n in order.size():
@@ -388,7 +393,7 @@ func _gone(i: int, here: Vector2i, side := -1) -> void:
 	_hint = []
 	if rules.at[i] == null and side >= 0:
 		var out := Vector3(Rules.DIRS[side].x, 0, Rules.DIRS[side].y)
-		_mats[i].suck(_world(Vector2(here)), out, C * (.5 + (rules.sizes[i][1 - side % 2] - 1 if side in [1, 2] else 0)))
+		_mats[i].suck(_world(Vector2(here)), out, unit * (.5 + (rules.sizes[i][1 - side % 2] - 1 if side in [1, 2] else 0)))
 	elif rules.at[i] == null:
 		_mats[i].leave()
 	else:
@@ -510,22 +515,22 @@ func extra_time() -> void:
 func _route(from: Vector3, side: int) -> PackedVector3Array:
 	var y := Art.GROUND_Y
 	# Twee stroken: wie links en rechts loopt, blijft uit elkaar.
-	var lane := -.3 if fposmod((from.x if side % 2 == 0 else from.z) / C + .01, 2.0) < 1.0 else .3
+	var lane := -.3 if fposmod((from.x if side % 2 == 0 else from.z) / unit + .01, 2.0) < 1.0 else .3
 	var way := PackedVector3Array([from])
 	var half := signf(from.x) if absf(from.x) > .05 else 1.0
 	match side:
 		0:
 			half = signf(from.x)
-			way.append(Vector3(from.x, y, -EDGE.y))
+			way.append(Vector3(from.x, y, -edge.y))
 			if absf(from.x) > 1.0:
 				way.append(Vector3(from.x, y, -RING.y - lane))
 		1, 3:
 			half = 1.0 if side == 1 else -1.0
-			way.append(Vector3(half * EDGE.x, y, from.z))
+			way.append(Vector3(half * edge.x, y, from.z))
 			way.append(Vector3(half * (RING.x + lane), y, from.z))
 			way.append(Vector3(half * (RING.x + lane), y, -RING.y - lane))
 		2:
-			way.append(Vector3(from.x, y, EDGE.y))
+			way.append(Vector3(from.x, y, edge.y))
 			way.append(Vector3(from.x, y, RING.y + lane))
 			way.append(Vector3(half * (RING.x + lane), y, RING.y + lane))
 			way.append(Vector3(half * (RING.x + lane), y, -RING.y - lane))

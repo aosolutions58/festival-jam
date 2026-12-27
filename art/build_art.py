@@ -1594,8 +1594,18 @@ def colored(name):
         k.capsule((0, -.2, .24), (0, -.4, .24), .055, sides=8, cuts=1, color=INK)
         return k
     if name in ("film", "noads"):
-        k.box((0, 0, 0), (1.5, 1.08, .28), .13, 4, color="e0453a")
-        k.puffy([(-.16, -.24), (.26, 0), (-.16, .24)], .04, .08, m=move(0, 0, .16), seg=4, color=WHITE)
+        # Filmklapper, half open.
+        navy = "2f4470"
+        k.box((0, -.28, 0), (1.6, 1.0, .26), .1, 4, color=CREAM)
+
+        def stick(m):
+            k.box((0, 0, 0), (1.6, .28, .28), .06, 3, m=m, color=navy)
+            for i in range(4):
+                x = -.56 + i * .4
+                k.puffy([(x - .16, -.11), (x + .02, -.11), (x + .16, .11), (x - .02, .11)], .02, .03, m=m @ move(0, 0, .14), seg=2, color=WHITE)
+        stick(move(0, .36, 0))
+        stick(move(-.8, .54, 0) @ rot(z=20) @ move(.8, .14, 0))
+        k.puffy([(-.2, -.29), (.32, 0), (-.2, .29)], .05, .08, m=move(0, -.3, .15), seg=4, color="ff8a2b")
         if name == "noads":
             tube(k, [(-.72, -.62, .36), (.72, .62, .36)], .17, color=WHITE)
             tube(k, [(-.72, -.62, .46), (.72, .62, .46)], .11, color="d8202f")

@@ -11,6 +11,7 @@ var _last := Vector3.ZERO
 var _badge: Badge
 var _mark: Badge             # pijl of kleur
 var _board: Board
+var _size := 1.0
 var _top: MeshInstance3D
 var _below: ShaderMaterial   # mat eronder, als er nog een groep onder staat
 var ready_at := 0.0          # pas pakken als de nieuwe groep er staat
@@ -21,6 +22,7 @@ var _up := 0.0               # wacht tot je kiest: zweeft een beetje
 ## cells: middelpunten van de vakken ten opzichte van de mat; side: maat van een vak.
 func setup(board: Board, what: int, cells: Array, side: float, size: float, at: Vector3, axis := 0, under := -1) -> void:
 	kind = what
+	_size = size
 	_board = board
 	position = at
 	_last = at
@@ -168,6 +170,6 @@ func peel(to: Vector3, next_kind: int) -> void:
 		flash()
 		for i in _offsets.size():
 			_offsets[i].y -= RAISE
-			var p := _board.add_person(kind, position + _offsets[i], Person.SIZE)
+			var p := _board.add_person(kind, position + _offsets[i], _size)
 			p.bump(5.0)
 			people.append(p))
