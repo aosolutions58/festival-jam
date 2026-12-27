@@ -1,6 +1,6 @@
 class_name MeshKit
 extends RefCounted
-## Eenvoudige hulpvormen in code (wachtplek, uitlegpijl). De rest komt uit Blender.
+## Eenvoudige hulpvormen in code (kaartenbak, uitlegpijl, wolkje). De rest komt uit Blender.
 ## COLOR = vaste kleur. UV.x = lichaamsdeel, UV.y = materiaal.
 
 enum Mat { FIXED, TINT, SKIN, LIGHT, PALE }
@@ -101,15 +101,11 @@ static func tilted(at: Vector3, degrees: float, size := 1.0) -> Transform3D:
 	return Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(degrees)).scaled(Vector3.ONE * size), at)
 
 
-static func disc(r: float) -> ArrayMesh:
-	return MeshKit.new().use(Mat.TINT).prism(Palette.round_rect(r * 2, r * 1.8, r * .85), .05, .02, flat()).build()
-
-
 ## Pijl die naar beneden wijst, voor de uitleg zonder tekst.
 static func arrow() -> ArrayMesh:
 	var p := PackedVector2Array([Vector2(0, -.7), Vector2(.62, 0), Vector2(.26, 0), Vector2(.26, .7),
 		Vector2(-.26, .7), Vector2(-.26, 0), Vector2(-.62, 0)])
 	var k := MeshKit.new()
-	k.use(Mat.FIXED, Palette.CREAM).prism(Palette.grow(p, .22), .16, .05, tilted(Vector3.ZERO, 38))
-	k.use(Mat.FIXED, Palette.INK).prism(Palette.grow(p, .08), .22, .05, tilted(Vector3.ZERO, 38))
+	k.use(Mat.FIXED, Palette.CREAM).prism(Palette.grow(p, .22), .16, .05)
+	k.use(Mat.FIXED, Palette.INK).prism(Palette.grow(p, .08), .22, .05)
 	return k.build()

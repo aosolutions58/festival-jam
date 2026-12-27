@@ -3,11 +3,11 @@ extends Node3D
 ## Tekent en beweegt alle bezoekers. Eén MultiMesh per kleur plus één voor de schaduwen.
 
 const SPACING := 1.12
-const VISIBLE_S := 62.0      # verder in de rij valt altijd buiten beeld
+const VISIBLE_S := 34.0      # verder in de rij valt altijd buiten beeld
 const CAPACITY := 128
 
 var people: Array[Person] = []
-var max_z := 99.0           # onder de schermrand: niet tekenen
+var max_x := 99.0            # naast de schermrand: niet tekenen
 var head := 0                # voorste in de rij, zoals nu te zien
 var path := PackedVector3Array()
 const PATH_STEP := 0.1
@@ -50,7 +50,7 @@ func _multimesh(mesh: Mesh, material: Material, custom: bool) -> MultiMesh:
 	return mm
 
 
-## Slingerpad: van de poort recht naar beneden en dan heen en weer over de breedte.
+## Slingerpad: van de poortjes naar beneden, heen en weer, en dan rechts het beeld uit.
 func build_path(start: Vector3, half_width: float, row_gap: float, rows: int) -> void:
 	var raw := PackedVector3Array()
 	var r := row_gap / 2.0
@@ -63,12 +63,15 @@ func build_path(start: Vector3, half_width: float, row_gap: float, rows: int) ->
 	for i in rows:
 		x = side * (half_width - r)
 		raw.append(Vector3(x, 0, z))
+		if i == rows - 1:
+			break
 		if side > 0:
 			_arc(raw, Vector3(x, 0, z + r), r, -PI / 2, PI / 2)
 		else:
 			_arc(raw, Vector3(x, 0, z + r), r, -PI / 2, -PI * 1.5)
 		z += row_gap
 		side = -side
+	raw[raw.size() - 1] = Vector3(40, 0, raw[raw.size() - 1].z)
 	# Omzetten naar punten op gelijke afstand.
 	path = PackedVector3Array([raw[0]])
 	var carry := 0.0
@@ -146,9 +149,7 @@ func update(delta: float, now: float) -> void:
 	for p in people:
 		if p.mode == Person.Mode.QUEUE and p.s > VISIBLE_S:
 			continue
-		if p.zone != null and p.zone.gone and p.mode == Person.Mode.STAND:
-			continue
-		if p.pos.z > max_z and p.mode == Person.Mode.QUEUE:
+		if p.mode == Person.Mode.QUEUE and p.pos.x > max_x:
 			continue
 		for n in steps:
 			p.update(h, now)
@@ -160,15 +161,10 @@ func update(delta: float, now: float) -> void:
 		_meshes[p.kind].set_instance_custom_data(n, Color(p.phase, p.walk, p.cheer, p.skin))
 		counts[p.kind] = n + 1
 		# Schaduw blijft op de grond en krimpt als iemand springt.
-		var seated := p.zone != null and p.mode == Person.Mode.STAND
-		var floor_y := Art.DECK_Y + 0.02 if seated else Art.GROUND_Y + 0.02
-		var at := p.pos
-		if seated:
-			at = p.zone.transform * Vector3(p.pos.x, 0, p.pos.z)
-			floor_y += p.zone.position.y
+		var floor_y := Art.GROUND_Y + 0.02
 		var height := maxf(0.0, x.origin.y - floor_y)
-		var size := maxf(0.4, 1.0 - height * 0.25) * (p.zone.scale.x if seated else 1.0)
-		_shadows.set_instance_transform(shade, Transform3D(Basis.from_scale(Vector3(size, 1, size)), Vector3(at.x + height * .5, floor_y, at.z - height * .36)))
+		var size := maxf(0.4, 1.0 - height * 0.25) * p.size / Person.SIZE
+		_shadows.set_instance_transform(shade, Transform3D(Basis.from_scale(Vector3(size, 1, size)), Vector3(p.pos.x + height * .5, floor_y, p.pos.z - height * .36)))
 		shade += 1
 	for k in _meshes.size():
 		_meshes[k].visible_instance_count = counts[k]

@@ -1,15 +1,16 @@
 # Festival Jam (werktitel)
 
-Mobiel puzzelspel in Godot 4.7.2, verticaal. Kies welke feestwagen op een van de drie plekken
-komt. De rij loopt door zolang de voorste persoon ergens in past. Een volle wagen rijdt weg. Zijn
-alle plekken bezet en past de voorste nergens, dan is het verloren.
+Mobiel puzzelspel in Godot 4.7.2, verticaal. Bezoekers wachten in de rij voor een festival.
+Kies welke kaart op een van de drie poortjes komt: die kleur mag naar binnen, zoveel mensen als er
+stippen op staan. Daarna is het poortje weer vrij. Zijn alle poortjes bezet en mag de voorste
+nergens door, dan is het verloren. Wie binnen is danst voor het podium.
 
 ## Indeling
 
 | Map | Wat |
 | --- | --- |
 | `core/` | Spelregels, leveldata en oplosser, zonder beeld |
-| `game/` | Alles wat je ziet: figuren, vakken, camera, interface |
+| `game/` | Alles wat je ziet: figuren, poortjes, kaarten, podium, camera, interface |
 | `game/art/` | Modellen en plaatjes, gemaakt door Blender |
 | `art/` | Het Blender-script dat ze maakt |
 | `levels/` | Eén JSON-bestand per level |

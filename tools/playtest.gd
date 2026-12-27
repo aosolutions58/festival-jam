@@ -71,7 +71,7 @@ func _play(id: int, moves: Array, expect_win: bool) -> void:
 	if result != int(expect_win):
 		_fail("level %d: uitkomst %d, verwacht %s" % [id, result, expect_win])
 	if expect_win and board._seated != board.level.queue.size():
-		_fail("level %d: niet iedereen zit" % id)
+		_fail("level %d: niet iedereen is binnen" % id)
 	_report(id, "gewonnen" if result == 1 else "verloren")
 
 
@@ -115,9 +115,6 @@ func _frames(n: int) -> void:
 		clock += 1.0 / 60.0
 		frames += 1
 		for p in board.crowd.people:
-			if p.zone != null and p.mode == Person.Mode.STAND:
-				last.erase(p.index)   # beweegt mee met het vak
-				continue
 			if last.has(p.index) and p.s < Crowd.VISIBLE_S:
 				var speed: float = p.pos.distance_to(last[p.index]) * 60.0
 				if speed > worst:
