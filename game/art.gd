@@ -10,7 +10,7 @@ static var _meshes := {}
 static func mesh(name: String) -> Mesh:
 	if _meshes.is_empty():
 		for scene: PackedScene in [preload("res://game/art/people.glb"), preload("res://game/art/stages.glb"),
-				preload("res://game/art/decor.glb")]:
+				preload("res://game/art/decor.glb"), preload("res://game/art/fest.glb")]:
 			var root := scene.instantiate()
 			for node in root.find_children("*", "MeshInstance3D", true, false):
 				_meshes[String(node.name)] = (node as MeshInstance3D).mesh

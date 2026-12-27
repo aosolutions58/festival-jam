@@ -389,6 +389,38 @@ func _run() -> void:
 		cards.draw()
 	check(cards.have.size() == Cards.total() and cards.full_sets() == 4, "alle kaarten zijn te krijgen")
 
+	# Festival uitbouwen
+	b.puzzle._started = false
+	w.coins = 350
+	m._go_home()
+	await wait(40)
+	check(hud._home._build.visible and hud._home._build.dot, "je kunt iets bouwen")
+	await button(hud._home._build)
+	await wait(35)
+	await shot("n_bouwen")
+	await button(in_panel()[4])
+	check(w.coins == 350 and hud.is_open(), "te duur: gebeurt niets")
+	await wait(20)
+	await button(in_panel()[1])
+	await wait(120)
+	check(w.coins == 250 and b.festival.built.has(0) and b.festival._nodes.has(0) and not hud.is_open(), "lampjes gekocht en ze hangen er")
+	hud.build.emit(0)
+	check(w.coins == 250, "niet twee keer betalen")
+	for which in range(1, Festival.ITEMS.size()):
+		b.festival.build(which)
+	m._refresh()
+	check(not hud._home._build.visible, "alles gebouwd: knop weg")
+	await wait(200)
+	m._done.erase(9)
+	await level(9)
+	check(not b.festival.visible, "tijdens het spelen niet getekend")
+	had = w.coins
+	while b.puzzle.done < b.puzzle.total:
+		b.puzzle.head_start(Wallet.ARTIST)
+		await wait(30)
+	await wait(300)
+	check(w.coins >= had + 20 + Festival.PER_WIN * 8, "attracties leveren munten op")
+
 	# Cadeau per tien levels, en prijs als de ranglijst om is
 	for n in range(1, 11):
 		m._done[n] = true
@@ -456,7 +488,7 @@ func _run() -> void:
 	again._save = m._save
 	again._count = m._count
 	again._read_progress()
-	check(again._wallet.coins == w.coins and again._done.has(8) and again._cards.have.size() == m._cards.have.size() and again._stats == m._stats, "munten en levels blijven bewaard")
+	check(again._wallet.coins == w.coins and again._done.has(8) and again._cards.have.size() == m._cards.have.size() and again._stats == m._stats and again._board.festival.built.size() == 8, "munten en levels blijven bewaard")
 	again.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(m._save))
 	print("hulpjestest klaar, %d fouten" % errors)

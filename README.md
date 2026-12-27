@@ -13,6 +13,7 @@ aosolutions-logo, uit npm-pakket @fontsource-variable/sora); dat schrijft `web/s
 
 Het spel begint op het beginscherm (`game/home.gd`) met tabbladen voor winkel, ranglijst, collectie en levels (`game/pages.gd`).
 Levens, prijzen en vanaf welk level iets opengaat staan in `game/wallet.gd`, de kaarten in `game/cards.gd`.
+Attracties om te kopen, met prijs en plek, staan in `game/festival.gd`; de modellen komen uit `art/build_art.py -- fest fest_icons`.
 Een poort zuigt een groep pas aan als die vlakbij is (`_pull` in `game/puzzle.gd`). De
 ranglijst is tegen verzonnen rivalen (`game/rivals.gd`); dat staat er in het spel ook bij. Aankopen en filmpjes zijn nog nep
 en herkenbaar als TEST. Met `?level=7` sla je het beginscherm over.

@@ -20,6 +20,7 @@ var _gear: JuicyButton
 var _face := Control.new()
 var _play: JuicyButton
 var _gift := Control.new()
+var _build: JuicyButton                  # het volgende voor je festival
 var _bar := Control.new()
 var _part := 0
 var _level := 1
@@ -60,7 +61,19 @@ func _ready() -> void:
 	add_child(_gift)
 	_play = hud._button(self, Vector2(620, 220), Vector2.ZERO, Palette.GOOD, JuicyButton.Icon.NONE)
 	_play.ink = Palette.CREAM
+	_build = hud._button(self, Vector2(200, 210), Vector2.ZERO, Palette.CREAM, JuicyButton.Icon.NONE)
+	_build.pressed.connect(func() -> void: hud.building.emit())
 	_play.pressed.connect(func() -> void: hud.pick.emit(-1))
+
+
+func update_build(festival: Festival, coins: int) -> void:
+	var i := festival.next()
+	_build.visible = i >= 0
+	if i >= 0:
+		_build.picture = Festival.icon(i)
+		_build.sub = str(Festival.ITEMS[i].price)
+		_build.dot = coins >= Festival.ITEMS[i].price
+		_build.queue_redraw()
 
 
 func arrange(screen: Vector2, top: float, low: float) -> void:
@@ -76,6 +89,7 @@ func arrange(screen: Vector2, top: float, low: float) -> void:
 	_bar.size = Vector2(screen.x, BAR + low)
 	_play.position = Vector2(screen.x / 2 - 310, screen.y - BAR - low - 300)
 	_gift.position = Vector2(screen.x / 2 - 350, screen.y - BAR - low - 425)
+	_build.position = Vector2(left + width - 232, _gift.position.y - 235)
 	_bar.queue_redraw()
 
 
@@ -138,7 +152,7 @@ func _on_bar(e: InputEvent) -> void:
 		_no = i
 		_no_time = 1.6
 		Sound.play("locked")
-	elif i != tab:
+	elif i != tab or hud.is_open():
 		Sound.play("button")
 		Sound.buzz(8)
 		hud.tab.emit(i)

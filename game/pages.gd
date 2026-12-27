@@ -238,6 +238,39 @@ func face(on: CanvasItem, at: Vector2, i: int, s := 1.0, extra := -1) -> void:
 			hud._box(on, Rect2(at + Vector2(44 * x - 11, -8) * s, Vector2(22, 40) * s), Palette.INK, 10 * s)
 
 
+# --- je festival -------------------------------------------------------------------------
+
+func show_build(festival: Festival) -> void:
+	var panel := hud._open(Vector2(1000, 1500), .5, .55, Home.Tab.HOME)
+	hud._button(panel, Vector2(110, 110), Vector2(855, 35), SAND, JuicyButton.Icon.CLOSE).pressed.connect(hud.hide_overlay)
+	_layer(panel, func(on: Control) -> void:
+		hud._text(on, Vector2(460, 68), "%s  %d/%d" % [tr_("FESTIVAL"), festival.built.size(), Festival.ITEMS.size()], 62, Palette.INK, 720)
+		hud._text(on, Vector2(460, 138), tr_("FESTIVAL_GAIN") % Festival.PER_WIN, 38, Color(Palette.INK, .65), 760)
+		for i in Festival.ITEMS.size():
+			var at := Vector2(40 + i % 2 * 470, 200 + i / 2 * 318)
+			var have := festival.built.has(i)
+			hud._box(on, Rect2(at, Vector2(450, 300)), Color("d3efd6") if have else ROW, 50)
+			hud._text(on, at + Vector2(325, 70), tr_("FEST_%d" % i), 40, Palette.INK, 215)
+			on.draw_texture_rect(Festival.icon(i), Rect2(at + Vector2(12, 45), Vector2(210, 210)), false))
+	for i in Festival.ITEMS.size():
+		var at := Vector2(40 + i % 2 * 470, 200 + i / 2 * 318)
+		var price: int = Festival.ITEMS[i].price
+		var have := festival.built.has(i)
+		var can: bool = hud._wallet.coins >= price
+		var b := hud._button(panel, Vector2(190, 130), at + Vector2(230, 130), Palette.GOOD if have or can else Color("e2cfb0"), JuicyButton.Icon.CHECK if have else JuicyButton.Icon.NONE)
+		b.ink = Palette.CREAM if have or can else Palette.INK
+		if have:
+			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			continue
+		b.sub = str(price)
+		b.big_sub = true
+		b.pressed.connect(func() -> void:
+			if can:
+				hud.build.emit(i)
+			else:
+				b.refuse())
+
+
 # --- profiel -----------------------------------------------------------------------------
 
 func show_profile(level: int, stats: Dictionary, cards: Cards, pick_face: Callable) -> void:

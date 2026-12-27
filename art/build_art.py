@@ -1,5 +1,5 @@
 """Maakt alle graphics van Festival Jam.   blender -b -P art/build_art.py [-- deel ...]
-Delen: light people stage decor ground shadows poster   (zonder deel: alles)
+Delen: light people stage decor ground shadows poster fest fest_icons   (zonder deel: alles)
 
 Alles staat in Godot-richtingen: x = rechts, y = omhoog, z = naar de camera.
 Hoekpuntkleur: rgb = vaste kleur, a = ingerekende schaduw (AO).
@@ -1002,7 +1002,255 @@ def ground():
     ground_shot(pol, [scenery().build("decor", ao=0), stage_ob], LW, LH, LZ, (1062, 4096), "ground")
 
 
-STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows, "poster": poster, "runner": runner}
+# --- je eigen festival -------------------------------------------------------------------
+# Volgorde gelijk aan game/festival.gd. Oorsprong van lampjes en goud = midden van het podium.
+
+def fest_lights():
+    k = Model()
+    for s in (-1, 1):
+        # Van de luidsprekers naar de paal, en over de boog; nooit voor de dj langs.
+        for a, b, n, sag in (((4.75 * s, 3.25, .3), (5.5 * s, 2.75, 9), 13, .55), ((4.75 * s, 3.25, .3), (.55 * s, 5.0, -.5), 9, -.42)):
+            a, b = Vector(a), Vector(b)
+            pts = [a.lerp(b, i / n) - Vector((0, sag * 4 * (i / n) * (1 - i / n), 0)) for i in range(n + 1)]
+            for i, (p, q) in enumerate(zip(pts, pts[1:])):
+                k.capsule(p, q, .035, sides=5, cuts=1, color=CREAM)
+                k.ball(p - Vector((0, .18, 0)), (.18, .22, .18), 9, 6, color=("ffd23a", "ff86c3", "5ab4ff")[i % 3])
+    return k
+
+
+def stall(a, b, sign):
+    k = Model()
+    slab(k, 1.75, 1.0, 0, .85, .14, .06, color=a)
+    slab(k, 1.95, 1.2, .82, .96, .14, .04, color=CREAM)
+    for i in range(5):
+        k.box(((i - 2) * .33, .42, .5), (.17, .62, .05), .02, 1, color=CREAM)
+    for x in (-.82, .82):
+        for z in (-.42, .42):
+            k.capsule((x, .9, z), (x, 1.95, z), .045, sides=6, cuts=1, color=CREAM)
+    for i in range(7):
+        x = (i - 3) * .31
+        k.box((x, 2.02, .1), (.312, .12, 1.55), .03, 1, m=move(0, 0, 0) @ rot(x=12), color=a if i % 2 == 0 else b)
+        k.ball((x, 1.78, .86), (.155, .16, .06), 8, 5, color=a if i % 2 == 0 else b)
+    sign(k, move(0, 2.25, 0))
+    return k
+
+
+def icecream(k, m):
+    k.lathe([(.03, 0), (.3, .72), (.33, .78), (.3, .8)], 12, m=m, color="e0a052")
+    k.ball((-.17, .98, 0), .27, 11, 7, m=m, color="ff9ec7")
+    k.ball((.17, .98, .02), .27, 11, 7, m=m, color="fff3dc")
+    k.ball((0, 1.27, .02), .27, 11, 7, m=m, color="8fe0c0")
+    k.ball((0, 1.56, .02), .09, 8, 5, m=m, color="ee3b3b")
+
+
+def popcorn(k, m):
+    for i in range(8):
+        a0, a1 = math.tau * i / 8, math.tau * (i + 1) / 8
+        q = [(math.sin(a) * r, y, math.cos(a) * r) for r, y in ((.3, 0), (.43, .85)) for a in (a0, a1)]
+        k.add([q[0], q[1], q[3], q[2]], [(0, 1, 2, 3)], m=m, color="ee3b3b" if i % 2 else WHITE)
+    for i in range(16):
+        a, r = i * 2.4, .1 * math.sqrt(i)
+        k.ball((math.cos(a) * r, 1.14 - r * .5, math.sin(a) * r), .16, 7, 5, m=m, color="ffe9a8" if i % 3 else "fff8dc")
+
+
+def fest_balloons():
+    k = Model()
+    k.ball((0, .1, 0), (.24, .16, .24), 10, 6, color=GOLD)
+    for i, (x, y, z) in enumerate(((0, 3.3, 0), (-.5, 2.85, .1), (.5, 2.9, .05), (-.28, 2.4, .32), (.3, 2.35, .3), (0, 2.8, .42), (.02, 2.55, -.35))):
+        k.ball((x, y, z), (.36, .43, .36), 11, 8, color=KINDS[i % 6])
+        k.lathe([(.07, -.08), (.001, .03)], 6, m=move(x, y - .42, z), color=KINDS[i % 6])
+        k.capsule((x, y - .45, z), (0, .2, 0), .014, sides=4, cuts=1, color=CREAM)
+    return k
+
+
+def fest_rockets():
+    k = Model()
+    slab(k, 1.5, .75, 0, .42, .1, .05, color="8a5a3a")
+    slab(k, 1.3, .55, .36, .46, .08, .02, color=INK)
+    for x, h, c, d in ((-.42, 1.25, "ee3b3b", WHITE), (0, 1.6, "1e9bf5", GOLD), (.42, 1.15, "12a06e", "ff86c3")):
+        k.capsule((x, .3, -.05), (x, h, -.05), .03, sides=5, cuts=1, color=WOOD)
+        k.lathe([(.16, h - .55), (.16, h), (.23, h), (.001, h + .38)], 11, m=move(x, 0, 0), color=c)
+        k.lathe([(.168, h - .36), (.168, h - .2)], 11, m=move(x, 0, 0), color=d)
+    k.symbol(2, .03, .05, move(0, .22, .4) @ size(.2), seg=1, color=GOLD)
+    return k
+
+
+def fest_balloon():
+    k = Model()
+    n = 18
+    prof = [(.26, .95), (.62, 1.35), (1.16, 2.05), (1.42, 2.8), (1.3, 3.5), (.85, 4.02), (.35, 4.25), (.001, 4.3)]
+    for i in range(n):
+        c = ("ee3b3b", "ffc21c", "ff86c3", "8a35d6", "1e9bf5", "12a06e")[i // 1 % 6]
+        for (r0, y0), (r1, y1) in zip(prof, prof[1:]):
+            q = [(math.sin(a) * r, y, math.cos(a) * r) for r, y in ((r0, y0), (r1, y1)) for a in (math.tau * i / n, math.tau * (i + 1) / n)]
+            if r1 < .01:
+                k.add(q[:3], [(0, 1, 2)], color=c)
+            else:
+                k.add([q[0], q[1], q[3], q[2]], [(0, 1, 2, 3)], color=c)
+    k.lathe([(1.435, 2.62), (1.47, 2.8), (1.42, 2.98)], 20, color=CREAM)
+    for x in (-.24, .24):
+        for z in (-.24, .24):
+            k.capsule((x, .42, z), (x * 1.05, 1.1, z * 1.05), .018, sides=4, cuts=1, color=CREAM)
+    slab(k, .62, .62, 0, .44, .14, .05, color="b57a45")
+    slab(k, .7, .7, .4, .5, .16, .04, color="8a5a3a")
+    return k
+
+
+def wheel_legs():
+    k = Model()
+    for z in (-.5, .5):
+        for s in (-1, 1):
+            k.capsule((1.25 * s, 0, z * 1.5), (0, 3.0, z), .11, .08, sides=7, cuts=1, color=CREAM)
+    k.capsule((0, 3.0, -.62), (0, 3.0, .62), .2, sides=10, cuts=1, color=GOLD)
+    slab(k, 3.3, 1.9, 0, .22, .3, .06, color="7c4be0")
+    return k
+
+
+def wheel_ring():
+    k = Model()
+    n = 8
+    for z in (-.34, .34):
+        for i in range(24):
+            p, q = ((math.cos(math.tau * j / 24) * 2.35, math.sin(math.tau * j / 24) * 2.35, z) for j in (i, i + 1))
+            k.capsule(p, q, .075, sides=6, cuts=1, color="ff86c3")
+        for i in range(n):
+            a = math.tau * i / n
+            k.capsule((0, 0, z), (math.cos(a) * 2.35, math.sin(a) * 2.35, z), .045, sides=5, cuts=1, color=CREAM)
+    for i in range(16):
+        a = math.tau * (i + .5) / 16
+        k.ball((math.cos(a) * 2.35, math.sin(a) * 2.35, .44), .1, 7, 5, color=GOLD, mat=LAMP)
+    k.symbol(2, .05, .1, move(0, 0, .5) @ size(.5), seg=2, color=GOLD, mat=LAMP)
+    return k
+
+
+def wheel_cabin():
+    k = Model()
+    slab(k, .68, .5, -.78, -.42, .14, .05, mat=TINT)
+    for x in (-.26, .26):
+        k.capsule((x, -.45, 0), (x, -.1, 0), .03, sides=5, cuts=1, color=CREAM)
+    k.lathe([(.44, -.12), (.4, -.05), (.001, .1)], 10, mat=TINT)
+    return k
+
+
+def fest_gold():
+    k = Model()
+    back = move(0, 0, -.85) @ rot(x=-6)
+    ring = [(math.cos(math.pi * i / 22) * 3.85, .7 + math.sin(math.pi * i / 22) * 3.25) for i in range(23)]
+    for p, q in zip(ring, ring[1:]):
+        k.capsule((*p, .1), (*q, .1), .225, sides=9, cuts=1, m=back, color=GOLD)
+    m = back @ move(0, 4.72, .3) @ rot(z=0)
+    k.lathe([(.44, 0), (.47, .2), (.43, .22)], 14, m=m, color=GOLD)
+    for i in range(7):
+        a = math.tau * i / 7
+        k.capsule((math.sin(a) * .42, .15, math.cos(a) * .42), (math.sin(a) * .55, .62, math.cos(a) * .55), .13, .04, sides=6, cuts=1, m=m, color=GOLD)
+        k.ball((math.sin(a) * .56, .7, math.cos(a) * .56), .085, 7, 5, m=m, color=("ee3b3b", "1e9bf5")[i % 2])
+    slab(k, 8.9, 2.4, .6, .78, .45, .06, n=4, color=GOLD)
+    # Twee gouden beren naast het podium.
+    for s in (-1, 1):
+        b = move(3.5 * s, .8, .55) @ size(.62)
+        k.lathe([(.55, 0), (.55, .25), (.45, .3)], 14, m=b, color="7c4be0")
+        k.ball((0, .85, 0), (.45, .55, .4), 12, 8, m=b, color=GOLD)
+        k.ball((0, 1.65, .05), .46, 12, 8, m=b, color=GOLD)
+        for t in (-1, 1):
+            k.ball((.34 * t, 2.0, 0), .17, 8, 6, m=b, color=GOLD)
+            k.capsule((.35 * t, 1.05, .05), (.72 * t, 1.75, .1), .13, sides=7, cuts=1, m=b, color=GOLD)
+        k.ball((0, 1.55, .44), (.18, .14, .12), 8, 6, m=b, color=CREAM)
+    return k
+
+
+FEST = [("fest_lights", fest_lights), ("fest_ice", lambda: stall("ff86c3", CREAM, icecream)), ("fest_popcorn", lambda: stall("1e9bf5", CREAM, popcorn)),
+        ("fest_balloons", fest_balloons), ("fest_rockets", fest_rockets), ("fest_balloon", fest_balloon),
+        ("fest_legs", wheel_legs), ("fest_ring", wheel_ring), ("fest_cabin", wheel_cabin), ("fest_gold", fest_gold)]
+
+
+def fest():
+    global DETAIL
+    reset()
+    DETAIL = .85
+    obs = []
+    for name, make in FEST:
+        obs.append(make().build(name, ao=0 if name == "fest_lights" else .45, ao_dist=.7, floor=0 if name in ("fest_ice", "fest_popcorn", "fest_rockets") else None))
+        obs[-1].hide_render = True
+    for ob in obs:
+        ob.hide_render = False
+    save(obs, "fest")
+
+
+def fest_icons():
+    """Plaatjes voor het bouwscherm: vier naast elkaar, twee rijen."""
+    import numpy as np
+    px = 224
+    sheet = np.zeros((px * 2, px * 4, 4), "float32")
+
+    def whole_wheel():
+        k = wheel_legs()
+        for m, sub in [(move(0, 3, 0), wheel_ring())] + [(move(math.cos(a) * 2.35, 3 + math.sin(a) * 2.35, 0), i) for i, a in ((i, math.tau * i / 8) for i in range(8))]:
+            if isinstance(sub, int):
+                c = KINDS[sub % 6]
+                sub = wheel_cabin()
+                sub.col = [rgb(c) if round(1 - 0) and u[1] == TINT else col for u, col in zip(sub.uv, sub.col)]
+            k.add([m @ v for v in sub.v], sub.f)
+            k.col[-len(sub.v):] = sub.col
+        return k
+
+    def lamps():
+        k = Model()
+        a, b = Vector((-1.6, 2.4, 0)), Vector((1.6, 2.4, 0))
+        for row, sag in ((0, .9), (1, .35)):
+            pts = [a.lerp(b, i / 9) - Vector((0, row * -.9 + sag * 4 * (i / 9) * (1 - i / 9), 0)) for i in range(10)]
+            for i, (p, q) in enumerate(zip(pts, pts[1:])):
+                k.capsule(p, q, .05, sides=6, cuts=1, color=INK)
+            for i, p in enumerate(pts):
+                k.ball(p - Vector((0, .26, 0)), (.21, .26, .21), 12, 8, color=("ffd23a", "ff86c3", "5ab4ff")[(i + row) % 3])
+        return k
+
+    def crown():
+        k = Model()
+        k.lathe([(.9, 0), (.96, .42), (.88, .45)], 20, color=GOLD)
+        for i in range(7):
+            a = math.tau * (i + .5) / 7
+            k.capsule((math.sin(a) * .86, .3, math.cos(a) * .86), (math.sin(a) * 1.12, 1.25, math.cos(a) * 1.12), .27, .07, sides=9, cuts=1, color=GOLD)
+            k.ball((math.sin(a) * 1.14, 1.42, math.cos(a) * 1.14), .17, 9, 6, color=("ee3b3b", "1e9bf5")[i % 2])
+        return k
+    makes = [lamps, FEST[1][1], FEST[2][1], fest_balloons, fest_rockets, fest_balloon, whole_wheel, crown]
+    for i, make in enumerate(makes):
+        s = reset()
+        ob = make().build("o", ao=0)
+        m = material("vc", (0, 0, 0), .45, .3)
+        at = m.node_tree.nodes.new("ShaderNodeVertexColor")
+        at.layer_name = "Col"
+        g = m.node_tree.nodes.new("ShaderNodeGamma")
+        g.inputs[1].default_value = 2.2
+        m.node_tree.links.new(at.outputs[0], g.inputs[0])
+        m.node_tree.links.new(g.outputs[0], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+        ob.data.materials.append(m)
+        light_world(power=.75)
+        sun(SUN, 2.4, 7)
+        lo = Vector(min(v.co[j] for v in ob.data.vertices) for j in range(3))
+        hi = Vector(max(v.co[j] for v in ob.data.vertices) for j in range(3))
+        mid = (lo + hi) / 2
+        look(tuple(mid + Vector((3.2, 3.4, 12))), tuple(mid), 50, px, px)
+        cam = s.camera.data
+        cam.type = "ORTHO"
+        cam.ortho_scale = max(hi.x - lo.x, hi.y - lo.y) * 1.16
+        s.render.film_transparent = True
+        s.cycles.samples = 48
+        s.cycles.use_denoising = True
+        s.render.filepath = "/tmp/fj_icon.png"
+        bpy.ops.render.render(write_still=True)
+        im = bpy.data.images.load(s.render.filepath)
+        a = np.array(im.pixels[:]).reshape(px, px, 4)
+        y = 1 - i // 4
+        sheet[y * px:(y + 1) * px, i % 4 * px:(i % 4 + 1) * px] = a
+        bpy.data.images.remove(im)
+    im = bpy.data.images.new("sheet", px * 4, px * 2, alpha=True)
+    im.pixels = sheet.ravel()
+    im.filepath_raw = os.path.join(OUT, "fest_icons.png")
+    im.file_format = "PNG"
+    im.save()
+
+
+STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows, "poster": poster, "runner": runner, "fest": fest, "fest_icons": fest_icons}
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(STEPS)
 for a in args:
     STEPS[a]()

@@ -11,6 +11,8 @@ signal buy_time
 signal go_home
 signal tab(which: int)                  # Home.Tab
 signal profile
+signal building
+signal build(which: int)
 signal hearts
 signal fill_lives
 signal buy_help(kind: int)

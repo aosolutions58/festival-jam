@@ -85,6 +85,16 @@ func _ready() -> void:
 		_stats.face = face
 		_write_progress()
 		_refresh()))
+	_hud.building.connect(func() -> void: _hud.pages.show_build(_board.festival))
+	_hud.build.connect(func(which: int) -> void:
+		var price: int = Festival.ITEMS[which].price
+		if _wallet.coins < price or _board.festival.built.has(which):
+			return
+		_wallet.coins -= price
+		_board.festival.build(which)
+		_write_progress()
+		_hud.hide_overlay()
+		_refresh())
 	_hud.hearts.connect(func() -> void:
 		if _wallet.lives < Wallet.LIVES and not _wallet.endless(_now()):
 			_hud.pages.show_lives())
@@ -203,7 +213,7 @@ func _go_home() -> void:
 	_hud.hide_overlay()
 	_hud.show_bar(false)
 	_hud.show_home(true)
-	_board.show_home(mini(30 + _done.size(), 72))
+	_board.show_home(mini(30 + _done.size(), 56))
 	_write_progress()
 	_refresh()
 	_hand_out()
@@ -290,6 +300,7 @@ func _refresh() -> void:
 	_hud.set_wallet(_wallet, _board.puzzle.aiming if _board.puzzle else -1, _teach)
 	if _hud.at_home:
 		_hud._home.update(_level_id, _reached(), _done.size(), _rivals.rank(_now()), _stats.face)
+		_hud._home.update_build(_board.festival, _wallet.coins)
 
 
 func _go_on() -> void:
@@ -335,6 +346,8 @@ func _on_finished(won: bool) -> void:
 		var score := _board.crowd.people.size() + int(_board.puzzle._left / 3.0)
 		_rivals.points += score if not _done.has(_level_id) else score / 2
 		reward = Wallet.reward(_level_id, not _done.has(_level_id))
+		if not _done.has(_level_id):
+			reward += Festival.PER_WIN * _board.festival.built.size()
 		_wallet.coins += reward
 		if not _done.has(_level_id):
 			card = _cards.draw()
@@ -441,6 +454,8 @@ func _read_progress() -> void:
 	_wallet.lives = clampi(int(f.get_value("wallet", "lives", Wallet.LIVES)), 0, Wallet.LIVES)
 	_wallet.life_from = f.get_value("wallet", "life_from", 0)
 	_wallet.endless_until = f.get_value("wallet", "endless", 0)
+	for i: int in f.get_value("game", "festival", []):
+		_board.festival.built[i] = true
 	_cards.paid = f.get_value("cards", "paid", 0)
 	for id: int in f.get_value("cards", "have", []):
 		_cards.have[id] = true
@@ -474,6 +489,7 @@ func _write_progress() -> void:
 	f.set_value("cards", "have", _cards.have.keys())
 	f.set_value("cards", "paid", _cards.paid)
 	f.set_value("game", "stats", _stats)
+	f.set_value("game", "festival", _board.festival.built.keys())
 	f.set_value("rivals", "began", _rivals.began)
 	f.set_value("rivals", "points", _rivals.points)
 	f.set_value("wallet", "learned", Array(_wallet.learned))

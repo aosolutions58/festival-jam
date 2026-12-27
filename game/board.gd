@@ -23,6 +23,7 @@ var teaching := false                    # uitleg van een hulpje: het veld en de
 var _busy_until := 0.0
 var arrow := MeshInstance3D.new()        # uitleg zonder tekst, tot de eerste tik
 
+var festival := Festival.new()
 var _stage := ShowStage.new()
 var _timeline: Array = []
 # Drie standen van de camera: hoek, plaats, breedte van het beeld.
@@ -60,6 +61,9 @@ func _ready() -> void:
 	(decor.material_override as ShaderMaterial).set_shader_parameter("glow", .8)
 	add_child(decor)
 	add_child(_stage)
+	festival.board = self
+	festival.hide()
+	add_child(festival)
 	add_child(confetti)
 	add_child(crowd)
 	arrow.mesh = MeshKit.arrow()
@@ -81,6 +85,7 @@ func load_level(id: int) -> void:
 	crowd.people.clear()
 	_showing = false
 	_home = false
+	_show_festival(false)
 	teaching = false
 	_big = id % 5 == 0
 	Sound.party(false)
@@ -119,10 +124,18 @@ func show_home(visitors: int) -> void:
 	_stage.position = Vector3(0, 0, SHOW_Z)
 	_stage.show()
 	_stage.set_energy(1.0)
+	_show_festival(true)
 	_warm = 0
 	Sound.party(true)
 	_fit_camera()
 	stay_busy(20.0)
+
+
+func _show_festival(on: bool) -> void:
+	festival.visible = on
+	festival.lively = on
+	if on:
+		festival.show_all()
 
 
 func _dance_spot(i: int) -> Vector3:
@@ -156,8 +169,8 @@ func _fit_camera() -> void:
 	_play_cam = Vector3(PITCH, _place(width, PITCH, BAR / screen.x * width + free * .5, Vector3(0, 0, -FIELD.y / 2)), width)
 	width = maxf(12.5, 20.0 * _aspect)
 	_show_cam = Vector3(SHOW_PITCH, _place(width, SHOW_PITCH, 175.0 / screen.x * width, Vector3(0, 4.4, SHOW_Z - 1.0)), width)
-	width = maxf(10.6, 17.5 * _aspect)
-	_home_cam = Vector3(HOME_PITCH, _place(width, HOME_PITCH, width / _aspect * .15, Vector3(0, 4.6, SHOW_Z - 1.0)), width)
+	width = maxf(12.2, 20.5 * _aspect)
+	_home_cam = Vector3(HOME_PITCH, _place(width, HOME_PITCH, width / _aspect * .11, Vector3(0, 7.6, SHOW_Z - 1.0)), width)
 	if _swing:
 		_swing.kill()
 	_look_from(_home_cam if _home else _show_cam if _showing else _play_cam)
@@ -301,6 +314,7 @@ func win() -> void:
 		_stage.position = Vector3(0, 0, SHOW_Z)
 		_stage.show()
 		_stage.set_energy(1.0)
+		_show_festival(true)
 		Sound.party(true)
 		Sound.play("win")
 		Sound.buzz(45)
