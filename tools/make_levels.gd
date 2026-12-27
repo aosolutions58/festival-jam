@@ -1,5 +1,5 @@
 extends SceneTree
-## Maakt een level: godot --headless --path . -s tools/make_levels.gd -- 7   (of `-- tijd`: alleen de tijden)
+## Maakt een level: godot --headless --path . -s tools/make_levels.gd -- 7   (of `-- tijd`: alleen de tijden, `-- voller 7 8`: een groep erbij)
 
 const SHAPES := [[[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]], [[0, 0], [0, 1], [1, 1]], [[1, 0], [0, 1], [1, 1]],
 	[[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0]]]
@@ -23,6 +23,11 @@ var rng := RandomNumberGenerator.new()
 func _init() -> void:
 	if "tijd" in OS.get_cmdline_user_args():
 		_retime()
+		quit()
+		return
+	if "voller" in OS.get_cmdline_user_args():
+		for ask in OS.get_cmdline_user_args().slice(1):
+			_fuller(int(ask))
 		quit()
 		return
 	for ask in OS.get_cmdline_user_args():
@@ -60,7 +65,65 @@ func _plan(id: int) -> Array:
 func _time(id: int, steps: int, aside: int) -> int:
 	var part := clampf((id - 5) / 35.0, 0.0, 1.0)
 	var t := lerpf(20, 16, part) + lerpf(5.0, 3.8, part) * steps + 6 * aside
-	return ceili(t * [1.0, .9, .85][Wallet.hard(id)] / 5.0) * 5
+	return ceili(t * [.9, .81, .77][Wallet.hard(id)] / 5.0) * 5
+
+
+## Bestaand level iets moeilijker: een groep erbij die in de weg staat, en nooit meer tijd dan het was.
+func _fuller(id: int) -> void:
+	rng.seed = 900 + id
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Rules.path(id)))
+	var old := Rules.new(data)
+	var steps := old.solve()
+	var before := steps.size()
+	var aside := _aside(steps)
+	var free := old.grid()
+	var best := data
+	var most := -INF
+	var until := Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < until:
+		var shape: Array = SHAPES[rng.randi_range(0, SHAPES.size() - 1)]
+		var gate: Array = data.gates[rng.randi_range(0, data.gates.size() - 1)]
+		var at := Vector2i(rng.randi_range(0, Rules.W - 1), rng.randi_range(0, Rules.H - 1))
+		if shape.any(func(c: Array) -> bool: return at.x + c[0] >= Rules.W or at.y + c[1] >= Rules.H or free.has(at + Vector2i(c[0], c[1])) \
+			or c[1 if int(gate[0]) % 2 else 0] > 1):
+			continue
+		var more := data.duplicate(true)
+		more.blocks.append([gate[2], shape, at.x, at.y])
+		var r := Rules.new(more)
+		var loose := _loose(r)
+		if loose < 1 or loose > maxi(3, _loose(old)):
+			continue
+		var now := r.solve(40)
+		if now.size() <= before or _aside(now) > aside + 1:
+			continue
+		var worth := now.size() * 3.0 + _aside(now) * 4.0 + shape.size() * .5 - loose * 2.0
+		if worth > most:
+			most = worth
+			best = more
+			steps = now
+	var was := int(data.time)
+	best.time = mini(was, _time(id, steps.size(), _aside(steps))) if id > 5 else ceili(was * .85 / 5.0) * 5
+	print("%d: %d -> %d stappen, %d -> %d s%s" % [id, before, steps.size(), was, best.time, "" if most > -INF else "  (geen plek voor een groep)"])
+	var whole := RegEx.create_from_string("(\\d)\\.0\\b")
+	FileAccess.open(Rules.path(id), FileAccess.WRITE).store_string(whole.sub(JSON.stringify(best), "$1", true))
+
+
+func _aside(steps: Array) -> int:
+	return steps.filter(func(s: Array) -> bool: return s.size() == 3).size()
+
+
+## Hoeveel groepen meteen weg kunnen; 99 als er een al voor zijn poort staat.
+func _loose(r: Rules) -> int:
+	var all := r.grid()
+	var loose := 0
+	for i in r.shapes.size():
+		if r.way_out(i, r.at[i], all) >= 0:
+			return 99
+		if r.locked(i):
+			continue
+		var others := r.grid(i)
+		loose += int(r.reach(i).keys().any(func(p: Vector2i) -> bool: return r.way_out(i, p, others) >= 0))
+	return loose
 
 
 ## Alleen de tijd van bestaande levels opnieuw uitrekenen; de puzzel blijft gelijk. Nooit ruimer dan het was.
@@ -169,16 +232,7 @@ func _make(plan: Array, least := 2) -> Dictionary:
 		var r := Rules.new(data)
 		if r.layers < plan[7]:
 			continue
-		var all := r.grid()
-		var loose := 0
-		for i in r.shapes.size():
-			if r.way_out(i, r.at[i], all) >= 0:
-				loose = 99
-				break
-			if r.locked(i):
-				continue
-			var others := r.grid(i)
-			loose += int(r.reach(i).keys().any(func(p: Vector2i) -> bool: return r.way_out(i, p, others) >= 0))
+		var loose := _loose(r)
 		if loose < 1 or loose > plan[2]:
 			continue
 		var steps := r.solve(40)

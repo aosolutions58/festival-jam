@@ -49,7 +49,7 @@ godot --headless --path . -s tools/check_levels.gd                          # op
 godot --headless --fixed-fps 60 --path . -s tools/playtest.gd               # speltest
 godot --headless --fixed-fps 60 --path . -s tools/stresstest.gd             # raar doen, mag nooit stuk
 godot --headless --fixed-fps 60 --path . -s tools/helptest.gd               # hulpjes, munten, vrijspelen
-godot --headless --path . -s tools/make_levels.gd -- 7                      # level 7 opnieuw maken (`tijd`: alleen de tijden)
+godot --headless --path . -s tools/make_levels.gd -- 7                      # level 7 opnieuw maken (`tijd`: alleen de tijden, `voller 7`: een groep erbij)
 ```
 
 Alle geluiden en muziek zijn zelf gemaakt: `python3 art/make_sound.py` (numpy en ffmpeg nodig).
