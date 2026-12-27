@@ -13,6 +13,7 @@ var _chip: JuicyButton
 var _bar := Control.new()
 var _bar_value := 0.0
 var _bar_target := 0.0
+var _moving_until := 0
 var _overlay := Control.new()
 var _scrim := ColorRect.new()
 var _panel: Control
@@ -123,9 +124,15 @@ func is_open() -> bool:
 	return _overlay.visible
 
 
+## Net geopend of een balk die loopt: dan soepel tekenen.
+func is_moving() -> bool:
+	return Time.get_ticks_msec() < _moving_until or absf(_bar_target - _bar_value) > .003
+
+
 func hide_overlay() -> void:
 	if not _overlay.visible:
 		return
+	_moving_until = Time.get_ticks_msec() + 400
 	var tw := create_tween().set_parallel()
 	tw.tween_property(_overlay, "modulate:a", 0.0, .16)
 	if _panel:
@@ -134,6 +141,7 @@ func hide_overlay() -> void:
 
 
 func _open(size_px: Vector2) -> Control:
+	_moving_until = Time.get_ticks_msec() + 900
 	if _panel:
 		_panel.queue_free()
 	_stats = null

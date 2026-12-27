@@ -59,6 +59,8 @@ func holding(what: int) -> void:
 
 
 func tick(delta: float, now: float) -> void:
+	if _wanted == 0.0 and _want == 0.0 and _shade == _want_shade:
+		return
 	_wanted = move_toward(_wanted, _want, delta * 7.0)
 	if _shade != _want_shade:
 		_shade = move_toward(_shade, _want_shade, delta * 5.0)

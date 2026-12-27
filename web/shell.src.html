@@ -57,11 +57,29 @@ $GODOT_HEAD_INCLUDE
 <svg id="brand" viewBox="0 0 %WIDE% 64" role="img" aria-label="aosolutions"><g fill="none" stroke-width="6" stroke-linecap="round"><circle cx="17" cy="32" r="10" stroke="#fff"/><path d="M28 21v22" stroke="#fff"/><circle cx="44" cy="32" r="10" stroke="#5fcfb0"/></g><g fill="#fff">%BRAND%</g></svg>
 <div id="msg"></div></div></div>
 <script>
-// Nooit meer dan drie pixels per punt; is een telefoon te traag, dan verlaagt main.gd het zelf.
+// Zuinig met de batterij. Twee pixels per punt is op een telefoon scherp genoeg; drie kost ruim twee keer zoveel.
 (() => {
 	const real = window.devicePixelRatio || 1;
-	const cap = +(new URLSearchParams(location.search).get('dpr')) || 3;
+	const cap = +(new URLSearchParams(location.search).get('dpr')) || 2;
 	Object.defineProperty(window, 'devicePixelRatio', { get: () => Math.min(real, cap), configurable: true });
+	// 60 beelden per seconde als er iets beweegt, 30 als het stil is (main.gd zet `calm`), ook op schermen van 120 Hz.
+	// Hele schermbeurten overslaan houdt het ritme gelijkmatig.
+	const next = window.requestAnimationFrame.bind(window);
+	let gap = 1000 / 60, last = 0;
+	window.calm = false;
+	window.requestAnimationFrame = (draw) => {
+		let skipped = 0;
+		const turn = (t) => {
+			const d = t - last;
+			last = t;
+			if (d > 3 && d < 40) gap += (d - gap) * (d < gap ? .2 : .01);
+			if (++skipped < Math.floor(1000 / gap / (window.calm ? 30 : 60) + .3)) return next(turn);
+			draw(t);
+		};
+		return next(turn);
+	};
+	// Een aanraking telt meteen.
+	addEventListener('touchstart', () => { window.calm = false; }, { capture: true, passive: true });
 })();
 </script>
 <script src="$GODOT_URL"></script>

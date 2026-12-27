@@ -17,6 +17,7 @@ var puzzle: Puzzle
 var now := 0.0
 var accept_input := false
 var paused := false
+var _busy_until := 0.0
 var arrow := MeshInstance3D.new()        # uitleg zonder tekst, tot de eerste tik
 
 var _stage := ShowStage.new()
@@ -82,7 +83,17 @@ func load_level(id: int) -> void:
 	add_child(puzzle)
 	puzzle.start(Rules.read(id), id <= 2)
 	accept_input = true
+	stay_busy(2.0)
 	report()
+
+
+## Niets te zien dan ademende mensen? Dan mag het tekenen rustiger.
+func is_calm() -> bool:
+	return now > _busy_until
+
+
+func stay_busy(time: float) -> void:
+	_busy_until = maxf(_busy_until, now + time)
 
 
 func report() -> void:
@@ -126,6 +137,7 @@ func ground_at(screen: Vector2, y: float) -> Vector2:
 # --- invoer ------------------------------------------------------------------------------
 
 func tap(screen: Vector2) -> void:
+	stay_busy(.6)
 	if _showing:
 		_finish()
 	elif accept_input:
@@ -133,11 +145,13 @@ func tap(screen: Vector2) -> void:
 
 
 func drag(screen: Vector2) -> void:
+	stay_busy(.6)
 	if accept_input:
 		puzzle.move(screen)
 
 
 func lift() -> void:
+	stay_busy(.6)
 	if puzzle:
 		puzzle.lift()
 
@@ -164,6 +178,7 @@ func to_show(p: Person, path: PackedVector3Array) -> void:
 	path.append(Vector3(path[-1].x, Art.GROUND_Y, -18.5))
 	path.append(spot)
 	p.want_size = 1.05
+	stay_busy(3.0)
 	p.follow(_rounded(path, .62), func() -> void: p.want_cheer = 1.0)
 
 
@@ -188,6 +203,7 @@ static func _rounded(path: PackedVector3Array, radius: float) -> PackedVector3Ar
 ## Wijst van boven op een plek; `slide` laat hem die kant op bewegen.
 func point_at(at: Vector3, slide := Vector3.ZERO) -> void:
 	arrow.show()
+	stay_busy(.1)
 	var t := fmod(now, 1.5) / 1.5
 	var b := Basis(Vector3.RIGHT, -deg_to_rad(PITCH))
 	var bounce := absf(sin(now * 4.2)) * .35 if slide == Vector3.ZERO else 0.0
@@ -211,6 +227,7 @@ func lose() -> void:
 func win() -> void:
 	if not accept_input:
 		return
+	stay_busy(7.0)
 	accept_input = false
 	arrow.hide()
 	# Eerst de laatsten zien weglopen, dan schuift het beeld mee naar het podium.

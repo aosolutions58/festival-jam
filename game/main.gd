@@ -14,6 +14,8 @@ var _measured := 0.0
 var _measured_frames := 0
 var _before_lowering := 0.0
 var _tuning_done := false
+var _calm := false
+var _full_speed := 0.0       # zo lang tekenen we al op volle snelheid
 
 
 func _ready() -> void:
@@ -57,6 +59,13 @@ func _on_finished(won: bool) -> void:
 	_hud.show_result(won)
 
 
+## Elke aanraking, ook op een knop, maakt het beeld meteen weer vlot.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		_board.stay_busy(.6)
+		_rest(false)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	# Reageert op het neerzetten van de vinger, niet op het loslaten.
 	if event is InputEventScreenTouch and event.pressed:
@@ -67,12 +76,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		_board.lift()
 
 
+## Staat alles stil, dan half zo vaak tekenen: scheelt warmte en batterij.
+func _rest(calm: bool) -> void:
+	if calm == _calm:
+		return
+	_calm = calm
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.calm = %s" % ("true" if calm else "false"))
+	else:
+		Engine.max_fps = 30 if calm else 60
+
+
 ## Meet per 2 seconden. Onder 50 fps tekenen we op lagere resolutie; helpt dat niet
 ## (bijvoorbeeld een telefoon die zelf op 30 fps vastzet), dan zetten we het terug.
 func _process(delta: float) -> void:
 	_board.paused = _hud.is_open()
+	_rest(_board.is_calm() and not _hud.is_moving())
 	_warmup -= delta
-	if _warmup > 0.0 or _tuning_done:
+	_full_speed = 0.0 if _calm else _full_speed + delta
+	# Alleen meten als we echt op volle snelheid tekenen.
+	if _warmup > 0.0 or _tuning_done or _full_speed < .2:
 		return
 	_measured += delta
 	_measured_frames += 1
