@@ -8,6 +8,7 @@ const NAMES := ["TAB_SHOP", "TAB_RANKING", "TAB_HOME", "TAB_CARDS", "TAB_FESTIVA
 const PICTURES := ["shop", "trophy", "stage", "cards", "wheel"]
 const BAR := 190.0
 const TOP := 150.0
+const LOGO := preload("res://game/art/logo.png")
 const BLUE := Color("2b3d66")
 
 var hud: Hud
@@ -24,6 +25,10 @@ var _gift := Control.new()
 var _can_build := false                  # genoeg munten voor iets nieuws
 var _bar := Control.new()
 var _part := 0
+var _all_done := false                   # laatste level gehaald: verrassingslevels tot er nieuwe zijn
+var _logo := Control.new()
+var _logo_fits := false
+var _logo_free := true
 var _level := 1
 var _who := 0
 var _place := 0
@@ -55,6 +60,9 @@ func _ready() -> void:
 	_bar.draw.connect(_draw_bar)
 	_bar.gui_input.connect(_on_bar)
 	frame.add_child(_bar)
+	_logo.mouse_filter = MOUSE_FILTER_IGNORE
+	_logo.draw.connect(func() -> void: _logo.draw_texture_rect(LOGO, Rect2(Vector2.ZERO, _logo.size), false))
+	add_child(_logo)
 	_gift.size = Vector2(700, 96)
 	_gift.mouse_filter = MOUSE_FILTER_IGNORE
 	_gift.draw.connect(_draw_gift)
@@ -67,6 +75,9 @@ func _ready() -> void:
 
 func update_build(festival: Festival, coins: int) -> void:
 	var i := festival.next()
+	# Luchtballon, reuzenrad, achtbaan, kasteel en zeppelin staan waar het logo hangt: die gaan voor.
+	_logo_free = not [5, 6, 9, 10, 11].any(func(n: int) -> bool: return festival.built.has(n))
+	_logo.visible = _logo_fits and _logo_free
 	_can_build = i >= 0 and coins >= Festival.ITEMS[i].price
 	_bar.queue_redraw()
 
@@ -84,12 +95,20 @@ func arrange(screen: Vector2, top: float, low: float) -> void:
 	_bar.size = Vector2(screen.x, BAR + low)
 	_play.position = Vector2(screen.x / 2 - 310, screen.y - BAR - low - 300)
 	_gift.position = Vector2(screen.x / 2 - 350, screen.y - BAR - low - 425)
+	# Het logo past in de lucht boven het podium; op een kort scherm laten we het weg.
+	var room := (screen.y - top) * .5 - 480.0
+	var tall := clampf(room, 0.0, 330.0)
+	_logo_fits = tall > 120.0
+	_logo.visible = _logo_fits and _logo_free
+	_logo.size = Vector2(tall * LOGO.get_width() / LOGO.get_height(), tall)
+	_logo.position = Vector2((screen.x - _logo.size.x) / 2, top + TOP + 28)
 	_bar.queue_redraw()
 
 
-func update(level: int, reached: int, done: int, place: int, who: int) -> void:
-	_play.text = tr("LEVEL") % level
-	_play.color = [Palette.GOOD, Color("ee7a1e"), Color("c9302c")][Wallet.hard(level)]
+func update(level: int, reached: int, done: int, place: int, who: int, all_done := false) -> void:
+	_all_done = all_done
+	_play.text = tr("SURPRISE") if all_done else tr("LEVEL") % level
+	_play.color = Color("7d48dc") if all_done else [Palette.GOOD, Color("ee7a1e"), Color("c9302c")][Wallet.hard(level)]
 	_part = done % Wallet.GIFT_EVERY
 	_level = reached
 	_place = place
@@ -165,6 +184,9 @@ func _draw_gift() -> void:
 	Ui.shadow(_gift, Rect2(Vector2.ZERO, _gift.size), 48, .2, 8)
 	hud._box(_gift, Rect2(Vector2(0, 7), _gift.size), Palette.CREAM.darkened(.25), 48)
 	Ui.box(_gift, Rect2(Vector2.ZERO, _gift.size), Palette.CREAM, 48, Ui.Shape.BUTTON)
+	if _all_done:
+		hud._text(_gift, Vector2(350, 46), tr("MORE_SOON"), 46, Palette.INK, 640)
+		return
 	Ui.box(_gift, Rect2(30, 28, 430, 40), Color("cfc7b4"), 20, Ui.Shape.WELL)
 	if _part > 0:
 		Ui.box(_gift, Rect2(30, 28, maxf(40, 430.0 * _part / Wallet.GIFT_EVERY), 40), Color("ffc02e"), 20, Ui.Shape.BUTTON)

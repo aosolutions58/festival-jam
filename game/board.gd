@@ -8,6 +8,8 @@ signal progress(done: int, total: int)
 
 const SHOW_Z := -35.0                    # gelijk aan art/build_art.py
 const FIELD := Vector2(11.7, 14.4)       # speelveld met poorten en ruimte eromheen
+# Elke twintig levels een andere plek: wei, strand, herfst, sneeuw, nacht.
+const PLACES: Array[Color] = [Color(0.302, 0.537, 0.400), Color(0.80, 0.68, 0.47), Color(0.70, 0.50, 0.27), Color(0.76, 0.83, 0.90), Color(0.17, 0.25, 0.37)]
 const PITCH := 68.0                      # spelen: bijna recht van boven
 const SHOW_PITCH := 52.0                 # feest
 const HOME_PITCH := 30.0                 # beginscherm: laag, voor het podium
@@ -21,6 +23,7 @@ var accept_input := false
 var paused := false
 var teaching := false                    # uitleg van een hulpje: het veld en de klok wachten
 var _busy_until := 0.0
+var _ground := ShaderMaterial.new()
 var arrow := MeshInstance3D.new()        # uitleg zonder tekst, tot de eerste tik
 
 var festival := Festival.new()
@@ -49,7 +52,7 @@ func _ready() -> void:
 	plane.size = Vector2(120, 120)
 	ground.mesh = plane
 	ground.position.z = -14.0
-	var gm := ShaderMaterial.new()
+	var gm := _ground
 	gm.shader = preload("res://game/ground.gdshader")
 	gm.set_shader_parameter("picture", preload("res://game/art/ground.png"))
 	gm.set_shader_parameter("area", Vector2(14, 54))
@@ -88,6 +91,7 @@ func load_level(id: int) -> void:
 	_show_festival(false)
 	teaching = false
 	_big = id % 5 == 0
+	set_place(id)
 	Sound.party(false)
 	arrow.hide()
 	if _warm <= 0:
@@ -129,6 +133,12 @@ func show_home(visitors: int) -> void:
 	Sound.party(true)
 	_fit_camera()
 	stay_busy(20.0)
+
+
+func set_place(level: int) -> void:
+	var place := PLACES[(level - 1) / 20 % PLACES.size()]
+	_ground.set_shader_parameter("grass", place)
+	RenderingServer.set_default_clear_color(place)
 
 
 func _show_festival(on: bool) -> void:

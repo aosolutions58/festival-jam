@@ -11,6 +11,8 @@ var _count := 0
 var _save := SAVE
 var _done := {}
 var _wallet := Wallet.new()
+var _store := Store.new()
+var _paid := []                          # kenmerken van aankopen die al gegeven zijn
 var _rivals := Rivals.new()
 var _cards := Cards.new()
 # Voor het profiel; blijft op het toestel.
@@ -39,6 +41,19 @@ func _ready() -> void:
 	add_child(_board)
 	add_child(_hud)
 	_hud.board = _board
+	add_child(_store)
+	_hud.store = _store
+	_store.film_closed.connect(_hud.film_over)
+	_store.between_closed.connect(func() -> void: _hud.film_over(true))
+	_store.bought.connect(_on_paid)
+	_store.buy_stopped.connect(func(pending: bool) -> void:
+		if pending:
+			_hud.toast(tr("PENDING")))
+	_store.prices_known.connect(func() -> void:
+		if _hud.is_open() and _hud._page_tab == Home.Tab.SHOP:
+			_hud.pages.show_shop())
+	_store.start_shop()
+	get_tree().quit_on_go_back = false
 	_board.finished.connect(_on_finished)
 	_board.progress.connect(_hud.set_progress)
 	_board.helped.connect(func(kind: int) -> void:
@@ -122,7 +137,10 @@ func _ready() -> void:
 	_hud.begin.connect(func(id: int, picks: Array) -> void: _hud.change(_start.bind(id, picks)))
 	_hud.buy.connect(_on_buy)
 	_hud.settings_changed.connect(_write_progress)
-	_hud.play.connect(func() -> void: _leave(_prepare.bind(_level_id)))
+	_hud.play.connect(func() -> void:
+		if _all_done():
+			_level_id = _surprise()
+		_leave(_prepare.bind(_level_id)))
 	if OS.has_feature("web"):
 		# Handig bij testen: ...?level=7
 		var asked := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('level') || ''")).to_int()
@@ -149,6 +167,18 @@ func _reached() -> int:
 	for id: int in _done:
 		far = maxi(far, id)
 	return clampi(maxi(far + 1, 1 if direct else _level_id), 1, _count)
+
+
+func _all_done() -> bool:
+	return _done.has(_count) and _done.size() >= _count
+
+
+## Alles gehaald: telkens een ander level uit de moeilijkste helft.
+func _surprise() -> int:
+	var id := _level_id
+	while id == _level_id:
+		id = randi_range(_count / 2, _count)
+	return id
 
 
 ## Weg uit een level dat al begonnen is, kost een leven; dat vragen we eerst, behalve als de tijd om is.
@@ -211,12 +241,18 @@ func _go_home() -> void:
 	# Net gewonnen? Dan staat de knop op het volgende level.
 	if _done.has(_level_id) and _board.puzzle and _board.puzzle.done == _board.puzzle.total:
 		_level_id = _level_id % _count + 1
+	# Overgeslagen of al gehaald, en er zijn (weer) nieuwe levels: daar verder.
+	if not direct and _done.has(_level_id) and not _all_done():
+		_level_id = _reached()
 	_teach = -1
 	if _rivals.began == 0:
 		_rivals.start(_now())
 	_hud.hide_overlay()
 	_hud.show_bar(false)
 	_hud.show_home(true)
+	_board.set_place(_level_id)
+	if _reached() > Store.ADS_AFTER:
+		_store.start_ads()
 	_board.show_home(mini(30 + _done.size(), 56))
 	_write_progress()
 	_refresh()
@@ -252,7 +288,26 @@ func _give(coins: int, help: int, note: String, kind := -1) -> void:
 			_hand_out(), 0, kind)
 
 
-## Nog geen echte betaling: dit is de testversie.
+## Echte aankoop. Eerst geven en bewaren, dan pas aan Google melden dat het klaar is: valt het spel ertussen
+## uit, dan komt de aankoop bij de volgende start gewoon weer langs en krijg je hem niet dubbel.
+func _on_paid(id: String, token: String, before: bool) -> void:
+	var once := Wallet.ONCE.has(id)
+	if before and once:
+		_wallet.restore(id)
+		_write_progress()
+		_refresh()
+		return
+	var fresh := not _paid.has(token)
+	if fresh:
+		_paid.append(token)
+		if _paid.size() > 60:
+			_paid.pop_front()
+		_on_buy(id)
+	if _write_progress():
+		_store.finish(token, not once)
+
+
+## Testversie: geen echte betaling.
 func _on_buy(id: String) -> void:
 	for item in Wallet.SHOP:
 		if item.id == id:
@@ -263,7 +318,7 @@ func _on_buy(id: String) -> void:
 
 
 func _on_next() -> void:
-	var due := not _wallet.no_ads and _level_id >= Wallet.ADS_FROM and _wins >= Wallet.ADS_EVERY \
+	var due := not _wallet.no_ads and _level_id >= Wallet.ADS_FROM and _wins >= Wallet.ADS_EVERY and _store.between_ready() \
 		and Time.get_ticks_msec() - _last_ad > Wallet.ADS_GAP * 1000.0
 	if due:
 		_wins = 0
@@ -274,6 +329,12 @@ func _on_next() -> void:
 
 
 func _play_next() -> void:
+	if _level_id == _count and _done.has(_count):
+		_hud.pages.show_more(_count, func() -> void: _hud.change(_go_home))
+		return
+	if _all_done():
+		_prepare(_surprise())
+		return
 	_prepare(_level_id % _count + 1)
 
 
@@ -311,7 +372,7 @@ func _refresh() -> void:
 	_hud.films_left = _wallet.films_left(_today())
 	_hud.set_wallet(_wallet, _board.puzzle.aiming if _board.puzzle else -1, _teach)
 	if _hud.at_home:
-		_hud._home.update(_level_id, _reached(), _done.size(), _rivals.rank(_now()), _stats.face)
+		_hud._home.update(_level_id, _reached(), _done.size(), _rivals.rank(_now()), _stats.face, _all_done())
 		_hud._home.update_build(_board.festival, _wallet.coins)
 
 
@@ -377,6 +438,8 @@ func _on_finished(won: bool) -> void:
 			_stats.best_place = place
 		_write_progress()
 	_refresh()
+	if _reached() > Store.ADS_AFTER:
+		_store.start_ads()
 	if not won:
 		Sound.play("lose")
 		Sound.buzz(70)
@@ -385,6 +448,22 @@ func _on_finished(won: bool) -> void:
 		_hud.show_win(reward, _rivals.rank(_now()) if ranked else 0, before, card, double, _double)
 	else:
 		_hud.show_lose(_wallet.coins >= Wallet.EXTRA_PRICE, not _film_used)
+
+
+## Terugknop van Android: venster dicht, dan naar huis, dan pas weg.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST or _hud.is_showing_film() or _hud._curtain.color.a > 0.0:
+		return
+	Sound.play("button")
+	if _hud.is_open():
+		if _hud.at_home or _board.accept_input:
+			_hud.hide_overlay()
+		else:
+			_hud.go_home.emit()
+	elif _hud.at_home:
+		get_tree().quit()
+	elif not _board._showing:
+		_hud.go_home.emit()
 
 
 ## Elke aanraking, ook op een knop, maakt het beeld meteen weer vlot.
@@ -448,8 +527,11 @@ func _process(delta: float) -> void:
 
 func _read_progress() -> void:
 	var f := ConfigFile.new()
-	if f.load(_save) != OK:
-		return
+	# Bestand kapot of half geschreven? Dan de vorige keer.
+	if f.load(_save) != OK or not f.has_section("game"):
+		f = ConfigFile.new()
+		if f.load(_save + ".oud") != OK:
+			return
 	_level_id = clampi(int(f.get_value("game", "level", 1)), 1, maxi(_count, 1))
 	_wallet.coins = maxi(0, int(f.get_value("wallet", "coins", Wallet.START)))
 	var stock: Array = f.get_value("wallet", "stock", [])
@@ -459,7 +541,9 @@ func _read_progress() -> void:
 	for i in mini(boons.size(), _wallet.boons.size()):
 		_wallet.boons[i] = maxi(0, int(boons[i]))
 	_wallet.no_ads = f.get_value("wallet", "no_ads", false)
-	_wallet.starter_bought = f.get_value("wallet", "starter", false)
+	for id: String in f.get_value("wallet", "owned", []):
+		_wallet.owned[id] = true
+	_paid = f.get_value("wallet", "paid", [])
 	_wallet.film_day = f.get_value("wallet", "film_day", 0)
 	_wallet.films = f.get_value("wallet", "films", 0)
 	_rivals.began = f.get_value("rivals", "began", 0)
@@ -494,7 +578,8 @@ func _read_progress() -> void:
 				_stats.people += shape.size()
 
 
-func _write_progress() -> void:
+## Schrijft eerst een nieuw bestand en wisselt dan om: nooit een half bestand, ook niet bij een lege batterij.
+func _write_progress() -> bool:
 	var f := ConfigFile.new()
 	f.set_value("game", "level", _level_id)
 	f.set_value("game", "done", _done.keys())
@@ -502,7 +587,8 @@ func _write_progress() -> void:
 	f.set_value("wallet", "stock", Array(_wallet.stock))
 	f.set_value("wallet", "boons", Array(_wallet.boons))
 	f.set_value("wallet", "no_ads", _wallet.no_ads)
-	f.set_value("wallet", "starter", _wallet.starter_bought)
+	f.set_value("wallet", "owned", _wallet.owned.keys())
+	f.set_value("wallet", "paid", _paid)
 	f.set_value("wallet", "film_day", _wallet.film_day)
 	f.set_value("wallet", "films", _wallet.films)
 	f.set_value("wallet", "gifts", _wallet.gifts)
@@ -519,4 +605,9 @@ func _write_progress() -> void:
 	f.set_value("sound", "music", _sound.music_on)
 	f.set_value("sound", "effects", _sound.effects_on)
 	f.set_value("sound", "buzz", _sound.buzz_on)
-	f.save(_save)
+	if f.save(_save + ".nieuw") != OK:
+		return false
+	if FileAccess.file_exists(_save):
+		DirAccess.rename_absolute(_save, _save + ".oud")
+	return DirAccess.rename_absolute(_save + ".nieuw", _save) == OK
+

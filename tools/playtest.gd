@@ -99,7 +99,7 @@ func _slide(i: int, to: Vector2i) -> bool:
 
 
 func _check_groups() -> void:
-	var count := board.puzzle.rules.walls.size()
+	var count := board.puzzle.rules.blocks()
 	for i in board.puzzle.rules.at.size():
 		if board.puzzle.rules.at[i] != null:
 			count += board.puzzle.rules.shapes[i].size()

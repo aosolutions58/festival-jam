@@ -12,10 +12,12 @@ var shapes: Array = []                   # per groep de vakken vanaf (0, 0)
 var sizes: Array[Vector2i] = []
 var at: Array = []                       # plek per groep, null = weg
 var gates: Array = []                    # [zijde, eerste vak, kleur]
-var walls: Array = []                    # vakken met een plantenbak
+var walls: Array = []                    # vakken met een plantenbak of een kist
+var wall_waits: Array[int] = []          # kist verdwijnt als er zoveel groepen weg zijn; 0 = blijft altijd staan
 var waits: Array[int] = []               # groep zit op slot tot er zoveel groepen weg zijn
 var axes: Array[int] = []                # 1 = schuift alleen opzij, 2 = alleen op en neer
 var under: Array[int] = []               # kleur van de groep die hieronder nog staat, of -1
+var gate_wide: Array[int] = []           # twee vakken breed, of één
 var gate_waits: Array[int] = []          # poort blijft dicht tot er zoveel groepen weg zijn
 var layers := 0                          # zoveel groepen stonden er bij het begin onder een andere
 var time := 90.0
@@ -58,9 +60,11 @@ func _init(d: Dictionary) -> void:
 		layers += int(under.back() >= 0)
 	for w: Array in d.get("walls", []):
 		walls.append(Vector2i(int(w[0]), int(w[1])))
+		wall_waits.append(int(w[2]) if w.size() > 2 else 0)
 	for g: Array in d.gates:
 		gates.append([int(g[0]), int(g[1]), LETTERS.find(g[2])])
 		gate_waits.append(int(g[3]) if g.size() > 3 else 0)
+		gate_wide.append(int(g[4]) if g.size() > 4 else 2)
 
 
 func locked(i: int) -> bool:
@@ -69,6 +73,12 @@ func locked(i: int) -> bool:
 
 func closed(g: int) -> bool:
 	return gate_waits[g] > gone()
+
+
+## Bakken en kisten die er nog staan.
+func blocks() -> int:
+	var left := gone()
+	return wall_waits.filter(func(w: int) -> bool: return w == 0 or w > left).size()
 
 
 ## Zoveel groepen zijn er weg.
@@ -93,8 +103,10 @@ func take(i: int) -> void:
 ## Bezette vakken: vak -> groep, of WALL.
 func grid(but := -1) -> Dictionary:
 	var out := {}
-	for w: Vector2i in walls:
-		out[w] = WALL
+	var left := gone()
+	for w in walls.size():
+		if wall_waits[w] == 0 or wall_waits[w] > left:
+			out[walls[w]] = WALL
 	for i in shapes.size():
 		if i != but and at[i] != null:
 			for c: Vector2i in shapes[i]:
@@ -129,7 +141,7 @@ func way_out(i: int, where: Vector2i, taken: Dictionary) -> int:
 		var side: int = gates[g][0]
 		var from := where.x if side % 2 == 0 else where.y
 		var wide := sizes[i].x if side % 2 == 0 else sizes[i].y
-		if from < gates[g][1] or from + wide > gates[g][1] + 2:
+		if from < gates[g][1] or from + wide > gates[g][1] + gate_wide[g]:
 			continue
 		var gap: int = [where.y, cols - sizes[i].x - where.x, rows - sizes[i].y - where.y, where.x][side]
 		if gap == 0 and lane(i, where, side).keys().all(func(p: Vector2i) -> bool: return taken.get(p, i) == i):

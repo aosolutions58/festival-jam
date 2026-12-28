@@ -37,6 +37,7 @@ func setup(what: int, wide: float, tall: float) -> void:
 		var p := PackedVector2Array([Vector2(-.52, .2), Vector2(0, -.24), Vector2(.52, .2), Vector2(.52, -.08), Vector2(0, -.52), Vector2(-.52, -.08)])
 		k.prism(p, .02, .008, MeshKit.flat(Vector3(0, .108, .28 + i * .52)))
 	_arrows.mesh = k.build()
+	_arrows.scale.x = minf(1.0, wide / 1.75)
 	_arrows.material_override = _paint
 	add_child(_arrows)
 

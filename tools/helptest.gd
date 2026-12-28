@@ -83,7 +83,8 @@ func _run() -> void:
 	m = load("res://game/main.tscn").instantiate()
 	m.direct = true
 	m._save = "user://helptest.cfg"
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(m._save))
+	for end in ["", ".oud", ".nieuw"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(m._save + end))
 	root.add_child(m)
 	b = m._board
 	var hud: Hud = m._hud
@@ -324,7 +325,7 @@ func _run() -> void:
 	check(w.coins == had, "eerst bevestigen")
 	await button(in_panel()[1])
 	await wait(35)
-	check(w.coins == had + 1500 and w.starter_bought and w.endless(m._now()), "startpakket gekregen, met oneindig levens")
+	check(w.coins == had + 1500 and w.owned.has("starter") and w.endless(m._now()), "startpakket gekregen, met oneindig levens")
 	await button(in_panel()[0])
 	await wait(30)
 	var all := w.coins
@@ -515,6 +516,7 @@ func _run() -> void:
 	again._read_progress()
 	check(again._wallet.coins == w.coins and again._done.has(8) and again._cards.have.size() == m._cards.have.size() and again._stats == m._stats and again._board.festival.built.size() == Festival.ITEMS.size(), "munten en levels blijven bewaard")
 	again.free()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(m._save))
+	for end in ["", ".oud", ".nieuw"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(m._save + end))
 	print("hulpjestest klaar, %d fouten" % errors)
 	quit(1 if errors else 0)

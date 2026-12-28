@@ -3,6 +3,7 @@ extends Node3D
 ## Plaatje dat boven een groep of poort zweeft: slot met getal, pijl of de kleur eronder.
 
 var _number: Label3D
+var _small := 0.0             # ware grootte; op een kist iets kleiner
 
 
 static func _plate(wide: float, high: float) -> MeshKit:
@@ -59,8 +60,10 @@ func as_colour(kind: int) -> Badge:
 func count(left: int) -> void:
 	if _number.text != str(left):
 		_number.text = str(left)
-		scale = Vector3.ONE * 1.35
-		create_tween().tween_property(self, "scale", Vector3.ONE, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if _small == 0.0:
+			_small = scale.x
+		scale = Vector3.ONE * _small * 1.35
+		create_tween().tween_property(self, "scale", Vector3.ONE * _small, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func refuse() -> void:

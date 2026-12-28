@@ -20,6 +20,7 @@ var total := 0
 
 var _mats: Array[PeopleMat] = []
 var _gates: Array[Gate] = []
+var _cases := {}                         # vak -> kist met een getal
 var _held := -1
 var _grab := Vector2.ZERO
 var _spot := Vector2.ZERO                # plek van de vastgepakte groep, in vakken
@@ -49,7 +50,7 @@ func start(d: Dictionary, with_hint: bool) -> void:
 		var out: Vector2i = Rules.DIRS[side]
 		var gate := Gate.new()
 		add_child(gate)
-		gate.setup(rules.gates[g][2], 2 * unit, [.95, .8, .62, .8][side])
+		gate.setup(rules.gates[g][2], rules.gate_wide[g] * unit, [.95, .8, .62, .8][side])
 		gate.position = _gate_pos(g)
 		gate.rotation.y = atan2(out.x, out.y)
 		gate.appear(.15 + .11 * g)
@@ -71,9 +72,16 @@ func _locks() -> bool:
 	var gone := rules.gone()
 	for g in _gates.size():
 		if rules.gate_waits[g] > 0:
-			_gates[g].shut(maxi(0, rules.gate_waits[g] - gone), 2 * unit)
+			_gates[g].shut(maxi(0, rules.gate_waits[g] - gone), rules.gate_wide[g] * unit)
 			if rules.gate_waits[g] <= gone:
 				rules.gate_waits[g] = 0
+				opened = true
+	for w in rules.walls.size():
+		if _cases.has(rules.walls[w]):
+			var left := rules.wall_waits[w] - gone
+			_cases[rules.walls[w]][1].count(maxi(0, left))
+			if left <= 0:
+				_open_case(rules.walls[w])
 				opened = true
 	for i in rules.at.size():
 		if rules.waits[i] > 0 and rules.at[i] != null:
@@ -85,6 +93,18 @@ func _locks() -> bool:
 	return opened
 
 
+## Genoeg groepen weg: de kist rolt op en het vak is vrij.
+func _open_case(where: Vector2i) -> void:
+	var box: MeshInstance3D = _cases[where][0]
+	_cases[where][1].vanish()
+	_cases.erase(where)
+	var tw := create_tween()
+	tw.tween_property(box, "position:y", box.position.y + .7, .16).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(box, "rotation:y", PI, .3)
+	tw.tween_property(box, "scale", Vector3.ONE * .001, .16)
+	tw.tween_callback(box.queue_free)
+
+
 func _build_floor() -> void:
 	var k := MeshKit.new().use(MeshKit.Mat.FIXED, Color("2c3753"))
 	k.prism(Palette.round_rect(edge.x * 2 + .3, edge.y * 2 + .3, .1), .08, .01, MeshKit.flat())
@@ -92,23 +112,30 @@ func _build_floor() -> void:
 		for y in rules.rows:
 			k.use(MeshKit.Mat.FIXED, Color("3b4869") if (x + y) % 2 else Color("435175")).prism(
 				Palette.round_rect(unit - .07, unit - .07, .18), .02, .008, MeshKit.flat(_world(Vector2(x, y)) - Vector3(0, .02, 0)))
-	for w: Vector2i in rules.walls:
+	for n in rules.walls.size():
+		var w: Vector2i = rules.walls[n]
 		var box := MeshInstance3D.new()
-		box.mesh = Art.mesh("planter")
+		box.mesh = Art.mesh("case" if rules.wall_waits[n] > 0 else "planter")
 		box.material_override = Art.toy()
 		box.position = _world(Vector2(w))
 		box.scale = Vector3.ONE * unit / NORMAL
 		add_child(box)
+		if rules.wall_waits[n] > 0:
+			var badge := Badge.new(box.position + Vector3(0, .55, .25)).as_lock()
+			badge.scale = Vector3.ONE * .8
+			add_child(badge)
+			badge.count(rules.wall_waits[n])
+			_cases[w] = [box, badge]
 	# Muur rondom, met openingen bij de poorten.
 	k.use(MeshKit.Mat.FIXED, Color("6b7ba3"))
 	for side in 4:
 		var long := side % 2 == 0
 		var cells := rules.cols if long else rules.rows
 		var from := -1.0                 # -1 en cells + 1: tot en met de hoek
-		var stops: Array = rules.gates.filter(func(g: Array) -> bool: return g[0] == side).map(func(g: Array) -> int: return g[1])
+		var stops: Array = range(rules.gates.size()).filter(func(g: int) -> bool: return rules.gates[g][0] == side).map(func(g: int) -> Array: return [rules.gates[g][1], rules.gate_wide[g]])
 		stops.sort()
-		for stop: float in stops + [99.0]:
-			var to := minf(stop, cells + 1.0)
+		for stop: Array in stops + [[99, 0]]:
+			var to := minf(stop[0], cells + 1.0)
 			var a := maxf(from * unit, -WALL * 1.9)
 			var b := minf(to * unit, cells * unit + WALL * 1.9)
 			if b - a > .1:
@@ -118,7 +145,7 @@ func _build_floor() -> void:
 				var out: Vector2i = Rules.DIRS[side]
 				var at := Vector3(mid, .02, out.y * across) if long else Vector3(out.x * across, .02, mid)
 				k.prism(Palette.round_rect(b - a if long else WALL * 1.8, WALL * 1.8 if long else b - a, .15), .42, .07, MeshKit.flat(at))
-			from = stop + 2.0
+			from = stop[0] + stop[1]
 	var m := MeshInstance3D.new()
 	m.mesh = k.build()
 	m.material_override = Art.toy()
@@ -131,7 +158,7 @@ func _world(p: Vector2) -> Vector3:
 
 func _gate_pos(g: int) -> Vector3:
 	var out: Vector2i = Rules.DIRS[rules.gates[g][0]]
-	var mid := _world(Vector2.ONE * (rules.gates[g][1] + .5))
+	var mid := _world(Vector2.ONE * (rules.gates[g][1] + (rules.gate_wide[g] - 1) / 2.0))
 	if out.x == 0:
 		return Vector3(mid.x, 0, out.y * (edge.y + WALL))
 	return Vector3(out.x * (edge.x + WALL), 0, mid.z)
@@ -270,16 +297,18 @@ func _follow(delta: float) -> void:
 
 ## Het vak tegen de poort waar de vastgepakte groep bij loslaten naartoe gaat, of (-1, -1).
 func _pull(taken: Dictionary) -> Vector2i:
-	for g: Array in rules.gates:
+	for n in rules.gates.size():
+		var g: Array = rules.gates[n]
+		var room := rules.gate_wide[n]
 		if g[2] != rules.kinds[_held]:
 			continue
 		var beside: int = g[0] % 2           # 0: poort boven of onder, dus x telt als opzij
 		var ahead := 1 - beside
 		var wide: int = rules.sizes[_held][beside]
-		if wide > 2:
+		if wide > room:
 			continue
 		var to := Vector2i.ZERO
-		to[beside] = clampi(roundi(_spot[beside]), g[1], g[1] + 2 - wide)
+		to[beside] = clampi(roundi(_spot[beside]), g[1], g[1] + room - wide)
 		to[ahead] = 0 if g[0] in [0, 3] else [rules.cols, rules.rows][ahead] - rules.sizes[_held][ahead]
 		var off := (Vector2(to) - _spot).abs()
 		if off[ahead] > PULL or off[beside] > .7 or (rules.axes[_held] > 0 and off[2 - rules.axes[_held]] > .01):
@@ -492,7 +521,7 @@ func _surf(i: int, wait: float) -> void:
 	for n in m.people.size():
 		var p := m.people[n]
 		# Twee aan twee door de poort.
-		var beside := (.45 if n % 2 else -.45) * (Vector3.RIGHT if side % 2 == 0 else Vector3.BACK)
+		var beside := (0.0 if rules.gate_wide[g] == 1 else .45 if n % 2 else -.45) * (Vector3.RIGHT if side % 2 == 0 else Vector3.BACK)
 		var path := _route(_gate_pos(g) + beside, side)
 		path[1].y = 2.3
 		path.insert(1, p.pos + Vector3(0, 2.3, 0))

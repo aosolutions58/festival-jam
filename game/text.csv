@@ -9,6 +9,8 @@ TIP_16,Opens once enough groups have left,Gaat open als er genoeg groepen weg zi
 TIP_21,Only slides the way the arrow points,Schuift alleen in de richting van de pijl,Rutscht nur in Pfeilrichtung,Yalnızca ok yönünde kayar
 TIP_31,Two groups in one: the top one goes first,Twee groepen op elkaar: eerst de bovenste,Zwei Gruppen in einer: erst die obere,Üst üste iki grup: önce üstteki
 TIP_41,This gate opens later,Deze poort gaat later open,Dieses Tor öffnet sich später,Bu kapı sonra açılır
+TIP_101,The case leaves once enough groups are out,De kist verdwijnt als er genoeg groepen weg zijn,"Die Kiste verschwindet, wenn genug Gruppen weg sind",Yeterince grup çıkınca kutu kalkar
+TIP_151,Narrow gate: only thin groups fit,Smalle poort: alleen smalle groepen passen,Schmales Tor: nur schmale Gruppen passen,Dar kapı: yalnızca ince gruplar geçer
 LEVEL,Level %d,Level %d,Level %d,Seviye %d
 RANKING,Festival Top 20,Festival Top 20,Festival Top 20,Festival Top 20
 TIME_LEFT,%dd %dh left,nog %dd %du,noch %dT %dStd,%dg %ds kaldı
@@ -67,3 +69,15 @@ FEST_11,Golden airship,Gouden zeppelin,Goldener Zeppelin,Altın zeplin
 BOON_0,+15 seconds,+15 seconden,+15 Sekunden,+15 saniye
 BOON_1,2 groups gone,2 groepen weg,2 Gruppen weg,2 grup gitti
 BOON_2,+%d coins,+%d munten,+%d Münzen,+%d jeton
+NO_FILM,No video right now. Try again soon.,Nu even geen filmpje. Probeer het zo nog eens.,Gerade kein Video. Versuch es gleich nochmal.,Şu an video yok. Biraz sonra tekrar dene.
+NO_SHOP,The shop needs internet,De winkel heeft internet nodig,Der Shop braucht Internet,Mağaza için internet gerekli
+PENDING,Payment pending. You get it as soon as it is paid.,Betaling loopt nog. Je krijgt het zodra er betaald is.,"Zahlung läuft noch. Du bekommst es, sobald bezahlt ist.",Ödeme bekleniyor. Tamamlanınca verilecek.
+NO_ADS_ABOUT,No ads between levels,Geen reclame tussen levels,Keine Werbung zwischen Leveln,Seviyeler arası reklam yok
+SETTINGS,Settings,Instellingen,Einstellungen,Ayarlar
+PRIVACY,Privacy,Privacy,Datenschutz,Gizlilik
+AD_CHOICE,Ad choices,Reclamekeuze,Werbewahl,Reklam tercihi
+LICENSES,Licences,Licenties,Lizenzen,Lisanslar
+SURPRISE,Surprise!,Verrassing!,Überraschung!,Sürpriz!
+MORE_SOON,More levels are coming!,Er komen meer levels aan!,Neue Level kommen bald!,Yeni seviyeler yolda!
+MORE_TITLE,All %d levels done!,Alle %d levels gehaald!,Alle %d Level geschafft!,%d seviyenin hepsi bitti!
+MORE_ABOUT,We are building new ones.|Until then: a surprise level every time.,We maken er nu nieuwe bij.|Tot die tijd: elke keer een verrassingslevel.,Wir bauen gerade neue.|Bis dahin: jedes Mal ein Überraschungslevel.,Yenilerini hazırlıyoruz.|O zamana kadar: her seferinde sürpriz seviye.

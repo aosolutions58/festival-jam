@@ -9,6 +9,7 @@ import bpy, math, os, random, sys
 from mathutils import Matrix, Vector, noise
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "game", "art")
+ROOT = os.path.abspath(os.path.join(os.path.dirname(OUT), ".."))
 os.makedirs(OUT, exist_ok=True)
 FIXED, TINT, SKIN, LAMP, PALE, HAIR, DEEP, DOT, BAR = range(9)
 INK, CREAM, WHITE = "1c2638", "f3ecdd", "ffffff"
@@ -445,6 +446,22 @@ def planter():
     return k
 
 
+def road_case():
+    """Flightcase van één vak: verdwijnt als er genoeg groepen weg zijn."""
+    k = Model()
+    slab(k, 1.1, 1.1, .1, .86, .1, .05, color="c93a36")
+    for y in (.12, .44, .84):
+        slab(k, 1.15, 1.15, y, y + .07, .1, .02, color="cfd3ea")
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            k.ball((sx * .5, .88, sz * .5), .1, 10, 6, color="cfd3ea")
+            k.box((sx * .53, .5, sz * .53), (.1, .74, .1), .03, 1, color="cfd3ea")
+            k.ball((sx * .4, .08, sz * .4), .09, 8, 5, color=INK)
+    k.symbol(2, .03, .04, move(0, .5, .57) @ size(.24), seg=3, color=GOLD)
+    k.symbol(2, .03, .04, move(0, .92, 0) @ rot(x=-90) @ size(.36), seg=3, color=GOLD)
+    return k
+
+
 def padlock():
     k = Model()
     k.puffy(rrect(.44, .32, .08, 4), .07, .05, seg=2, color=GOLD, clean=True)
@@ -463,7 +480,7 @@ def stages():
     reset()
     DETAIL = .9
     obs = []
-    make = [("gate", gate_frame, .5), ("planter", planter, .5), ("padlock", padlock, 0), ("dj", dj, .5), ("mainstage", main_stage, .6)]
+    make = [("gate", gate_frame, .5), ("planter", planter, .5), ("case", road_case, .5), ("padlock", padlock, 0), ("dj", dj, .5), ("mainstage", main_stage, .6)]
     for name, f, ao in make:
         obs.append(f().build(name, ao=ao, ao_dist=.9, floor=0 if ao else None))
         obs[-1].hide_render = True          # anders werpt deze schaduw op de volgende
@@ -698,8 +715,9 @@ def lamp(at, aim, color, power, wide):
 SKINS, HAIRS = ["ffd9b8", "a86d45", "f2bd92", "7a4a2e", "d79a6b", "ffd9b8"], ["6b4030", "2b1f2a", "e3b04f", "2b1f2a", "3b2a3a", "a8623a"]
 
 
-def poster():
-    """Laadscherm: het feest in avondlicht. Bovenaan ruimte voor de titel, onderaan voor de balk."""
+def poster(wide=False):
+    """Laadscherm: het feest in avondlicht. Bovenaan ruimte voor de titel, onderaan voor de balk.
+    wide: de banner voor de winkel (store/), met links ruimte voor het logo."""
     global DETAIL
     s = reset()
     DETAIL = 1.6
@@ -755,7 +773,11 @@ def poster():
     lamp((-5, 5, -3), (0, .8, 3), "ff9a45", 420, 2)
     lamp((5, 5, -3), (0, .8, 3), "4f9cf0", 420, 2)
     lamp((0, 6.5, 1), (0, 1.5, -4), "ffd9a0", 260, 3)
-    look((0, 5.6, 21.5), (0, 3.45, 0), 52, 780, 1600)
+    if wide:
+        look((-2.6, 3.9, 17.0), (-2.6, 2.7, 0), 68, 1024, 500)
+        s.cycles.samples = 64
+    else:
+        look((0, 5.6, 21.5), (0, 3.45, 0), 52, 780, 1600)
     # Zachte gloed om de lampjes.
     s.use_nodes = True
     ct = s.node_tree
@@ -769,7 +791,71 @@ def poster():
     ct.links.new(gl.outputs[0], co.inputs[0])
     s.render.image_settings.file_format = "JPEG"
     s.render.image_settings.quality = 82
-    s.render.filepath = os.path.join(os.path.dirname(OUT), "..", "web", "poster.jpg")
+    s.render.filepath = os.path.join(ROOT, "art", "store", "banner.png") if wide else os.path.join(ROOT, "web", "poster.jpg")
+    if wide:
+        s.render.image_settings.file_format = "PNG"
+    bpy.ops.render.render(write_still=True)
+
+
+def letters(what, tall, colour, deep, name, at, turn=0.0):
+    """Dikke ronde letters met een donkere rand erachter."""
+    import json
+    import subprocess
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    for rim in (True, False):
+        run = subprocess.run(["python3", os.path.join(ROOT, "art", "letters.py"), what, str(.055 if rim else -.016), ".035"], check=True, capture_output=True, env=env)
+        c = bpy.data.curves.new(name, "CURVE")
+        c.dimensions, c.fill_mode = "2D", "BOTH"
+        for part in json.loads(run.stdout):
+            for ring in part:
+                line = c.splines.new("POLY")
+                line.points.add(len(ring) - 1)
+                line.use_cyclic_u = True
+                for q, (x, y) in zip(line.points, ring):
+                    q.co = (x * tall, y * tall, 0, 1)
+        c.extrude = .2 if rim else .16
+        c.bevel_depth = .035
+        c.bevel_resolution = 4
+        ob = bpy.data.objects.new(name, c)
+        ob.matrix_world = move(at[0], at[1], at[2] - (.3 if rim else 0)) @ rot(z=turn)
+        ob.data.materials.append(material(name + str(rim), lin(deep if rim else colour), .25, .6))
+        bpy.context.collection.objects.link(ob)
+
+
+def logo():
+    """Naam van het spel met doorzichtige achtergrond."""
+    s = reset()
+    letters("FESTIVAL", 1.62, "fff3dc", "1c2b50", "a", (0, .62, 0))
+    letters("JAM", 2.25, "ffb21e", "1c2b50", "b", (0, -.98, .1))
+    for x, r in ((-2.72, 14), (2.72, -14)):
+        k = Model()
+        k.symbol(2, .06, .2, Matrix(), seg=6, color="ff7a2b")
+        painted(k, "ster", "ffffff").matrix_world = move(x, -.38, .1) @ rot(z=r) @ size(.56)
+    light_world(top=(1, .98, .95), side=(.7, .72, .95), low=(.6, .45, .55), power=.75)
+    sun(Vector((-.35, .62, .75)).normalized(), 2.6, 12)
+    look((0, -1.0, 16), (0, .1, 0), 92, 1000, 560)
+    s.cycles.samples = 64
+    s.render.film_transparent = True
+    s.render.image_settings.color_mode = "RGBA"
+    s.render.filepath = os.path.join(OUT, "logo.png")
+    bpy.ops.render.render(write_still=True)
+
+
+def app_icon():
+    """De beer van dichtbij, los van de achtergrond: Android knipt er zelf een vorm uit. tools/store_art.py maakt het af."""
+    s = reset()
+    global DETAIL
+    DETAIL = 2.2
+    painted(dj(), "dj", "ffffff").matrix_world = rot(y=-8)
+    light_world(top=(.85, .88, 1), side=(.95, .75, .62), low=(.5, .4, .5), power=.7)
+    sun(Vector((-.4, .62, .7)).normalized(), 2.6, 10, (1, .93, .85))
+    lamp((4, 3, -2), (0, 1.2, 0), "ffb060", 260, 2)
+    lamp((-4, 3, -2), (0, 1.2, 0), "6fb0ff", 200, 2)
+    look((0, 1.75, 11), (0, 1.17, 0), 138, 1024, 1024)
+    s.cycles.samples = 96
+    s.render.film_transparent = True
+    s.render.image_settings.color_mode = "RGBA"
+    s.render.filepath = os.path.join(ROOT, "art", "store", "bear.png")
     bpy.ops.render.render(write_still=True)
 
 
@@ -1875,7 +1961,7 @@ def ui_shapes():
     im.save()
 
 
-STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows, "poster": poster, "runner": runner, "fest": fest, "fest_icons": fest_icons,
+STEPS = {"light": light, "people": people, "stage": stages, "decor": decor, "ground": ground, "shadows": shadows, "poster": poster, "banner": lambda: poster(True), "logo": logo, "app_icon": app_icon, "runner": runner, "fest": fest, "fest_icons": fest_icons,
          "ui": ui, "ui_big": ui_big, "ui_faces": ui_faces, "ui_shapes": ui_shapes}
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(STEPS)
 for a in args:

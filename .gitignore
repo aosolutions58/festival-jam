@@ -6,3 +6,12 @@ export_credentials.cfg
 *.keystore
 *.jks
 .env
+android/build/
+android/.build_version
+android_plugin/build/
+android_plugin/.gradle/
+android_plugin/local.properties
+*.aab
+*.apk
+*.idsig
+sleutel*

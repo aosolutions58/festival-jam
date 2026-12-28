@@ -18,8 +18,9 @@ func _init() -> void:
 			printerr("FOUT level %d: groepen over elkaar" % id)
 		var steps := r.solve()
 		errors += int(steps.is_empty())
-		print("level %2d: %2d groepen, %2d mensen, %d poorten, %d bakken, %d op slot, %d pijlen, %d dubbel, %d poort dicht, %s, %d keer opzij, %d s" % [id, r.shapes.size(), people, r.gates.size(), r.walls.size(), r.waits.filter(func(w: int) -> bool: return w > 0).size(),
+		print("level %2d: %2d groepen, %2d mensen, %d poorten, %d bakken, %d op slot, %d pijlen, %d dubbel, %d poort dicht, %d kisten, %d smal, %s, %d keer opzij, %d s" % [id, r.shapes.size(), people, r.gates.size(), r.walls.size(), r.waits.filter(func(w: int) -> bool: return w > 0).size(),
 			r.axes.filter(func(a: int) -> bool: return a > 0).size(), r.layers, r.gate_waits.filter(func(w: int) -> bool: return w > 0).size(),
+			r.wall_waits.filter(func(w: int) -> bool: return w > 0).size(), r.gate_wide.count(1),
 			"ONOPLOSBAAR" if steps.is_empty() else "%2d keer schuiven" % steps.size(),
 			steps.filter(func(s: Array) -> bool: return s.size() == 3).size(), r.time])
 	print("%d levels, %d fouten" % [count, errors])

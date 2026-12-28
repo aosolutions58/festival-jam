@@ -1,0 +1,65 @@
+name: Android-app bouwen
+
+# Alleen met de hand te starten. De sleutel komt uit GitHub Secrets (zie store/STAPPEN.md), nooit uit de repository.
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: Versienummer, hoger dan de vorige upload
+        required: true
+        default: "2"
+
+permissions:
+  contents: read
+
+env:
+  GODOT: 4.7.2
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Godot en bouwpakket ophalen
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT}-stable"
+          for f in SHA512-SUMS.txt "Godot_v${GODOT}-stable_linux.x86_64.zip" "Godot_v${GODOT}-stable_export_templates.tpz"; do curl -fsSL --retry 3 -O "$base/$f"; done
+          sha512sum --check --ignore-missing --strict SHA512-SUMS.txt
+          mkdir -p ~/godot
+          unzip -qo Godot_v*_linux.x86_64.zip -d ~/godot && mv ~/godot/Godot_v* ~/godot/godot
+          map="$HOME/.local/share/godot/export_templates/${GODOT}.stable"
+          mkdir -p "$map" && unzip -qjo Godot_v*_export_templates.tpz 'templates/android*' templates/version.txt -d "$map"
+          rm -f Godot_v* SHA512-SUMS.txt
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+
+      - name: Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools" > /dev/null
+
+      - name: Bouwen
+        env:
+          CODE: ${{ inputs.code }}
+          UPLOAD_KEY: ${{ secrets.UPLOAD_KEY }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: upload
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.UPLOAD_PASSWORD }}
+        run: |
+          case "$CODE" in ''|*[!0-9]*) echo "Versienummer moet een getal zijn"; exit 1;; esac
+          test -n "$UPLOAD_KEY" || { echo "Zet eerst UPLOAD_KEY en UPLOAD_PASSWORD bij de Secrets"; exit 1; }
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/upload.jks"
+          trap 'rm -f "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH"' EXIT
+          base64 -d <<< "$UPLOAD_KEY" > "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH"
+          godot --headless --path . --import
+          tools/build_android.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: festival-jam
+          path: |
+            build/android/festival-jam.aab
+            build/android/festival-jam.apk

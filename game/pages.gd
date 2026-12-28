@@ -74,7 +74,7 @@ func _mini(on: Control, at: Vector2, icon: JuicyButton.Icon, c: Color, s := 62.0
 
 func show_shop() -> void:
 	var w := hud._wallet
-	var bundles := Wallet.SHOP.filter(func(i: Dictionary) -> bool: return i.help > 0 and not (i.id == "starter" and w.starter_bought))
+	var bundles := Wallet.SHOP.filter(func(i: Dictionary) -> bool: return i.help > 0 and not w.owned.has(i.id))
 	var top := 40.0 if hud.at_home else 160.0
 	var panel := hud._open(Vector2(1000, top + bundles.size() * 226 + 520), .5, .55, Home.Tab.SHOP)
 	_close(panel)
@@ -102,9 +102,10 @@ func show_shop() -> void:
 		if w.no_ads:
 			hud._text(on, Vector2(265, y + 80), tr_("NO_ADS"), 48, Palette.INK, 400)
 		else:
-			Ui.icon(on, "noads", Vector2(142, y + 78), 170))
+			Ui.icon(on, "noads", Vector2(142, y + 62), 136)
+			hud._text(on, Vector2(265, y + 136), tr_("NO_ADS_ABOUT"), 32, Color(Palette.INK, .75), 420))
 	if not w.no_ads:
-		_price(panel, Vector2(242, y + 29), Wallet.SHOP[-1])
+		_price(panel, Vector2(242, y + 14), Wallet.SHOP[-1])
 	var film := hud._button(panel, Vector2(200, 100), Vector2(735, y + 30), Palette.GOOD if hud.films_left > 0 else GREY, JuicyButton.Icon.FILM)
 	film.ink = Palette.CREAM
 	film.pressed.connect(func() -> void:
@@ -115,9 +116,22 @@ func show_shop() -> void:
 
 
 func _price(on: Control, at: Vector2, item: Dictionary) -> void:
-	var b := hud._button(on, Vector2(230, 96), at, Palette.GOOD, JuicyButton.Icon.NONE, item.price)
+	_buy_button(on, Vector2(230, 96), at, item)
+
+
+## Geen prijs van Google (geen internet)? Dan is de knop grijs en zegt hij waarom.
+func _buy_button(on: Control, size_px: Vector2, at: Vector2, item: Dictionary) -> void:
+	var price := hud.store.price(item)
+	var b := hud._button(on, size_px, at, Palette.GOOD if price != "" else GREY, JuicyButton.Icon.NONE, price if price != "" else "...")
 	b.ink = Palette.CREAM
-	b.pressed.connect(func() -> void: confirm_test(item))
+	b.pressed.connect(func() -> void:
+		if price == "":
+			b.refuse()
+			hud.toast(tr_("NO_SHOP"))
+		elif hud.store.fake:
+			confirm_test(item)
+		else:
+			hud.store.buy(item.id))
 
 
 func _bundle(panel: Control, y: float, item: Dictionary) -> void:
@@ -138,12 +152,10 @@ func _bundle(panel: Control, y: float, item: Dictionary) -> void:
 		for k in 6:
 			Ui.icon(on, ["clock", "surf", "mic", "hourglass", "rocket", "double"][k], Vector2(342 + k * 54, 165), 62)
 		if item.no_ads:
-			Ui.icon(on, "noads", Vector2(692, 166), 66)
-			hud._text(on, Vector2(800, 166), tr_("NO_ADS"), 34, Palette.CREAM, 150))
+			Ui.icon(on, "noads", Vector2(702, 166), 72)
+			hud._text(on, Vector2(816, 166), tr_("NO_ADS"), 40, Palette.CREAM, 158))
 	row.position = Vector2(40, y)
-	var b := hud._button(row, Vector2(250, 112), Vector2(642, 22 if item.no_ads else 44), Palette.GOOD, JuicyButton.Icon.NONE, item.price)
-	b.ink = Palette.CREAM
-	b.pressed.connect(func() -> void: confirm_test(item))
+	_buy_button(row, Vector2(250, 112), Vector2(642, 22 if item.no_ads else 44), item)
 
 
 ## In de testversie kost niets echt geld; dat moet niemand kunnen missen.
@@ -346,6 +358,60 @@ func show_ready(id: int, reward: int) -> void:
 	var play := hud._button(panel, Vector2(460, 190), Vector2(220, 645), Palette.GOOD, JuicyButton.Icon.NEXT)
 	play.ink = Palette.CREAM
 	play.pressed.connect(func() -> void: hud.begin.emit(id, picked.keys()))
+
+
+# --- einde en licenties --------------------------------------------------------------------
+
+## Laatste level gehaald.
+func show_more(count: int, then: Callable) -> void:
+	var panel := hud._open(Vector2(860, 1010))
+	hud._hero(panel, 270, "festival", 430)
+	_layer(panel, func(on: Control) -> void:
+		hud._text(on, Vector2(430, 560), tr_("MORE_TITLE") % count, 64, Palette.INK, 780)
+		var lines := tr_("MORE_ABOUT").split("|")
+		for n in lines.size():
+			hud._text(on, Vector2(430, 650 + n * 58), lines[n], 42, Color(Palette.INK, .75), 780))
+	var b := hud._button(panel, Vector2(380, 180), Vector2(240, 780), Palette.GOOD, JuicyButton.Icon.CHECK)
+	b.ink = Palette.CREAM
+	b.pressed.connect(then)
+	Sound.play("win")
+
+
+## Wat we gebruiken van anderen; hun licentie vraagt dat je die in de app kunt lezen.
+func show_licenses() -> void:
+	var panel := hud._open(Vector2(980, 1500))
+	hud._text_on(panel, Vector2(490, 95), tr_("LICENSES"), 60, 600)
+	hud._button(panel, Vector2(110, 110), Vector2(835, 35), SAND, JuicyButton.Icon.CLOSE).pressed.connect(hud.show_settings)
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(60, 180)
+	scroll.size = Vector2(860, 1260)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.mouse_filter = Control.MOUSE_FILTER_PASS
+	scroll.add_child(list)
+	var parts: Array[String] = ["Godot Engine (godotengine.org)\n\n" + Engine.get_license_text(),
+		"Baloo 2 (font)\n\n" + FileAccess.get_file_as_string("res://game/baloo2-OFL.txt")]
+	var names := ""
+	for c: Dictionary in Engine.get_copyright_info():
+		for p: Dictionary in c.parts:
+			names += "%s: %s (%s)\n" % [c.name, ", ".join(p.copyright), p.license]
+	parts.append(names)
+	var all := Engine.get_license_info()
+	for key: String in all:
+		parts.append(key + "\n\n" + str(all[key]))
+	# In stukken: één heel lange tekst is traag om op te maken.
+	for part in parts:
+		var l := Label.new()
+		l.text = part
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		l.add_theme_font_override("font", preload("res://game/baloo2.ttf"))
+		l.add_theme_font_size_override("font_size", 32)
+		l.add_theme_color_override("font_color", Color(Palette.INK, .8))
+		list.add_child(l)
 
 
 # --- levens ------------------------------------------------------------------------------

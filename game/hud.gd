@@ -16,9 +16,10 @@ signal hearts
 signal fill_lives
 signal buy_boon(kind: int)
 signal begin(level_id: int, picks: Array)
-signal buy(id: String)
+signal buy(id: String)                    # nepaankoop in de testversie
 signal film_seen(kind: int)              # -1 = extra tijd, -2 = tussen levels, -3 = gratis munten, -4 = leven, -5 = winst verdubbelen
 
+const PRIVACY := "https://aosolutions58.github.io/festival-jam/privacy.html"
 const BOON: Array = [[JuicyButton.Icon.HOURGLASS, Color("1f9a94")], [JuicyButton.Icon.ROCKET, Color("c93a36")], [JuicyButton.Icon.DOUBLE, Color("3c4a78")]]
 const BOOST: Array = [[JuicyButton.Icon.PAUSE, Color("2684c9")], [JuicyButton.Icon.SURF, Color("ee7a1e")], [JuicyButton.Icon.ARTIST, Color("4a55b8")]]
 
@@ -42,6 +43,9 @@ var _stats: Label
 var _film: Control
 var _home: Home
 var pages := Pages.new(self)
+var store: Store
+var _toast: Control
+var _waits_for := 0           # soort filmpje dat nu van Google draait
 var _page_tab := -1            # open tabblad, of -1
 var _fit := 1.0
 var at_home := false
@@ -152,7 +156,7 @@ func _layout() -> void:
 
 func set_level(id: int) -> void:
 	_chip.text = str(id)
-	_tip = "TIP_%d" % id if id in [16, 21, 31, 41] else ""
+	_tip = "TIP_%d" % id if id in [16, 21, 31, 41, 101, 151] else ""
 	_chip.queue_redraw()
 	_bar_value = 0.0
 	_bar_target = 0.0
@@ -422,9 +426,75 @@ func show_offer(kind: int) -> void:
 	film.pressed.connect(_play_film.bind(kind))
 
 
-## Nepfilmpje om het gevoel te testen; hier komt later de echte reclame.
+## Echte reclame van Google. Het spel eronder is even afgedekt en reageert niet.
+func _real_film(kind: int) -> void:
+	var between := kind == -2
+	if not (store.between_ready() if between else store.film_ready()):
+		if between:
+			film_seen.emit(kind)
+		else:
+			toast(tr("NO_FILM"))
+		return
+	_waits_for = kind
+	_film = ColorRect.new()
+	_film.color = Color("121a2c")
+	_film.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(_film)
+	_film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if between:
+		store.show_between()
+	else:
+		store.show_film()
+	# Tijdens reclame staat het spel stil. Loopt het toch door, dan is er iets mis: nooit blijven hangen.
+	_film.create_tween().tween_callback(film_over.bind(false)).set_delay(8.0)
+
+
+func film_over(seen: bool) -> void:
+	if _film == null or store.fake:
+		return
+	_film.queue_free()
+	_film = null
+	if seen or _waits_for == -2:
+		film_seen.emit(_waits_for)
+
+
+func is_showing_film() -> bool:
+	return _film != null
+
+
+## Korte melding bovenin, gaat vanzelf weg.
+func toast(what: String) -> void:
+	if _toast:
+		_toast.queue_free()
+	_toast = Control.new()
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_toast)
+	var t := _toast
+	var room := minf(get_viewport().get_visible_rect().size.x, 1080.0) - 160.0
+	var w := minf(_font.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x, room) + 90.0
+	t.position = Vector2(get_viewport().get_visible_rect().size.x / 2, _top.position.y + 215)
+	t.draw.connect(func() -> void:
+		Ui.shadow(t, Rect2(-w / 2, -55, w, 110), 55, .3, 10)
+		_box(t, Rect2(-w / 2, -55, w, 110), Palette.INK, 55)
+		_text(t, Vector2.ZERO, what, 46, Palette.CREAM, room))
+	keep_moving(3200)
+	t.scale = Vector2.ONE * .6
+	var tw := t.create_tween()
+	tw.tween_property(t, "scale", Vector2.ONE, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(2.4)
+	tw.tween_property(t, "modulate:a", 0.0, .3)
+	tw.tween_callback(func() -> void:
+		t.queue_free()
+		if _toast == t:
+			_toast = null)
+
+
+## Nepfilmpje in de testversie.
 func _play_film(kind: int) -> void:
 	if _film:
+		return
+	if not store.fake:
+		_real_film(kind)
 		return
 	_moving_until = Time.get_ticks_msec() + 3400
 	_film = Control.new()
@@ -618,7 +688,7 @@ func show_prize(coins: int, help: int, note: String, then: Callable, hours := 0,
 	Sound.play("win")
 
 
-## Muziek, geluid en (waar het kan) trillen aan of uit.
+## Muziek, geluid en (waar het kan) trillen aan of uit; daaronder wat een app moet laten zien.
 func show_settings() -> void:
 	var rows: Array = [[JuicyButton.Icon.MUSIC, Sound.it.music_on, func(on: bool) -> void: Sound.it.set_music(on)],
 		[JuicyButton.Icon.SPEAKER, Sound.it.effects_on, func(on: bool) -> void: Sound.it.effects_on = on]]
@@ -626,30 +696,39 @@ func show_settings() -> void:
 		rows.append([JuicyButton.Icon.BUZZ, Sound.it.buzz_on, func(on: bool) -> void:
 			Sound.it.buzz_on = on
 			Sound.buzz(30)])
-	var panel := _open(Vector2(820, 560))
-	var close := JuicyButton.new(Vector2(110, 110), Color("dcd8cb"), JuicyButton.Icon.CLOSE)
-	close.position = Vector2(665, 45)
-	close.pressed.connect(hide_overlay)
-	panel.add_child(close)
+	var links: Array = [["PRIVACY", func() -> void: OS.shell_open(PRIVACY)], ["LICENSES", pages.show_licenses]]
+	if store.has_privacy():
+		links.append(["AD_CHOICE", store.show_privacy])
+	var panel := _open(Vector2(860, 660 + links.size() * 125))
+	_text_on(panel, Vector2(430, 100), tr("SETTINGS"), 62, 480)
+	_button(panel, Vector2(110, 110), Vector2(705, 45), Color("dcd8cb"), JuicyButton.Icon.CLOSE).pressed.connect(hide_overlay)
 	if not at_home:
 		_button(panel, Vector2(110, 110), Vector2(45, 45), Color("dcd8cb"), JuicyButton.Icon.HOME).pressed.connect(func() -> void: go_home.emit())
 	for i in rows.size():
-		var b := JuicyButton.new(Vector2(200, 200), Palette.GOOD, rows[i][0])
+		var b := _button(panel, Vector2(210, 210), Vector2(430 - rows.size() * 122.5 + i * 245 + 17, 215), Palette.GOOD, rows[i][0])
 		var show := func(on: bool) -> void:
 			b.off = not on
 			b.color = Palette.GOOD if on else Color("cfcaba")
 			b.ink = Palette.CREAM if on else Palette.INK
 			b.queue_redraw()
 		show.call(rows[i][1])
-		b.position = Vector2(410 - rows.size() * 120 + i * 240 + 20, 200)
 		b.pressed.connect(func() -> void:
 			show.call(b.off)
 			rows[i][2].call(not b.off)
 			settings_changed.emit())
-		panel.add_child(b)
+	for i in links.size():
+		_button(panel, Vector2(600, 108), Vector2(130, 480 + i * 125), Color("dcd8cb"), JuicyButton.Icon.NONE, tr(links[i][0])).pressed.connect(links[i][1])
+	var version := str(ProjectSettings.get_setting("application/config/version", "dev"))
+	if not store.fake and not OS.is_debug_build():
+		_text_on(panel, Vector2(430, panel.size.y - 75), "Festival Jam %s  -  AO Solutions" % version, 34, 720)
+		return
 	_stats = Label.new()
-	_stats.position = Vector2(70, 465)
+	_stats.position = Vector2(130, panel.size.y - 100)
 	_stats.add_theme_font_override("font", preload("res://game/baloo2.ttf"))
 	_stats.add_theme_font_size_override("font_size", 32)
 	_stats.add_theme_color_override("font_color", Color(Palette.INK, .6))
 	panel.add_child(_stats)
+
+
+func _text_on(panel: Control, at: Vector2, what: String, size_px: int, room: float) -> void:
+	pages._layer(panel, func(on: Control) -> void: _text(on, at, what, size_px, Palette.INK, room))

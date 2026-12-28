@@ -16,4 +16,5 @@ build() {   # map, uitvoer
 build "$old" "$PWD/build/web" & first=$!
 build "$PWD" "$PWD/build/web/nieuw"
 wait "$first"
+cp web/privacy.html build/web/
 rm -rf "$old"

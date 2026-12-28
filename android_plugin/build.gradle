@@ -1,0 +1,21 @@
+// Kleine koppeling met Google: reclame (AdMob), toestemming (UMP) en aankopen (Play Billing).
+//   gradle -p android_plugin assembleRelease     (tools/build_android.sh doet dit vanzelf)
+plugins { id 'com.android.library' version '8.6.1' }
+
+android {
+    namespace 'com.aosolutions.winkel'
+    compileSdk 36
+    defaultConfig { minSdk 24 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    compileOnly 'org.godotengine:godot:4.7.2.stable'
+    // Zelfde versies als in addons/winkel/plugin.gd.
+    compileOnly 'com.google.android.gms:play-services-ads:25.6.0'
+    compileOnly 'com.google.android.ump:user-messaging-platform:4.0.0'
+    compileOnly 'com.android.billingclient:billing:9.2.1'
+}

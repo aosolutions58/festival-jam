@@ -68,6 +68,11 @@ jobs:
           timeout 200 godot --headless --fixed-fps 60 --path . -s tools/helptest.gd 2>&1 | tee help.log
           test "${PIPESTATUS[0]}" -eq 0 && ! grep -q "SCRIPT ERROR" help.log && rm help.log
 
+      - name: Echte winkel, opslaan en terugknop
+        run: |
+          timeout 200 godot --headless --fixed-fps 60 --path . -s tools/shoptest.gd 2>&1 | tee shop.log
+          test "${PIPESTATUS[0]}" -eq 0 && ! grep -q "SCRIPT ERROR" shop.log && rm shop.log
+
       - name: Webversie bouwen
         run: |
           sed -i "s|^config/version=.*|config/version=\"0.1.${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7}\"|" project.godot

@@ -44,8 +44,12 @@ void shapes() {
 }
 
 struct Block { int kind, shape, x, y, wait = 0, axis = 0, under = -1; };
-struct Gate { int side, from, kind, wait = 0; };
-struct Level { vector<Block> b; vector<Gate> g; U walls = 0; };
+struct Gate { int side, from, kind, wait = 0, wide = 2; };
+struct Level {
+    vector<Block> b; vector<Gate> g; U walls = 0;
+    vector<pair<int, int>> cases;                       // vak, weg na zoveel groepen
+    U solid(int gone) const { U o = walls; for (auto& c : cases) if (c.second > gone) o |= U(1) << c.first; return o; }
+};
 struct State { vector<signed char> p; vector<signed char> kind, under; int gone = 0; };   // p = y*W+x, -1 = weg
 
 struct Solver {
@@ -56,7 +60,7 @@ struct Solver {
     Solver(const Level& l) : l(l) {}
     static U mask(int s, int p) { return SH[s].m << p; }
     U grid(const State& s) const {
-        U o = l.walls;
+        U o = l.solid(s.gone);
         for (size_t i = 0; i < l.b.size(); i++) if (s.p[i] >= 0) o |= mask(l.b[i].shape, s.p[i]);
         return o;
     }
@@ -68,7 +72,7 @@ struct Solver {
             const Gate& t = l.g[g];
             if (t.kind != s.kind[i] || t.wait > s.gone) continue;
             int from = t.side % 2 ? y : x, wide = t.side % 2 ? h.h : h.w;
-            if (from < t.from || from + wide > t.from + 2) continue;
+            if (from < t.from || from + wide > t.from + t.wide) continue;
             int gap = t.side == 0 ? y : t.side == 1 ? W - h.w - x : t.side == 2 ? H - h.h - y : x;
             if (gap) continue;
             bool ok = true;
@@ -171,32 +175,40 @@ struct Solver {
     }
 };
 
-struct Plan { int cells, aside, walls, locks, ties, doubles, shut, loose; };
+struct Plan { int cells, aside, walls, locks, ties, doubles, shut, loose, cases, narrow; };
 
 // Elk tiental begint lichter met iets nieuws en eindigt zwaar; na level 60 komt alles door elkaar.
-// Vanaf 20 is elk vijfde level groot; na 50 ook de levels op een 8.
-bool large(int id) { return id >= 20 && (id % 5 == 0 || (id > 50 && id % 10 == 8)); }
+// Vanaf 20 is elk vijfde level groot; na 50 ook de levels op een 8, na 100 op een 3, na 200 op een 7.
+bool large(int id) { return id >= 20 && (id % 5 == 0 || (id > 50 && id % 10 == 8) || (id > 100 && id % 10 == 3) || (id > 200 && id % 10 == 7)); }
 
 Plan plan(int id) {
     static const int CELLS[] = {0, 0, 22, 26, 28, 30, 31, 32, 32, 33, 35}, ASIDE[] = {0, 0, 1, 2, 2, 3, 3, 4, 4, 4, 6};
     static const int WAVE[] = {-2, -1, 0, 0, 2, -1, 0, 1, 0, 3};
     static const int EXTRA[][5] = {{0,0,0,0,0}, {2,0,0,0,0}, {0,0,3,0,0}, {2,0,0,2,0}, {2,0,0,0,2}, {0,2,3,0,0}, {3,0,0,2,1}, {0,2,0,2,0}, {2,0,3,0,2}, {2,1,2,2,1}};
-    if (id <= 10) return {CELLS[id], ASIDE[id], 0, 0, 0, 0, 0, id < 5 ? 1 : 0};
-    int ten = (id - 1) / 10, kind = ten < 10 ? ten : 5 + ten % 5, p = (id - 1) % 10;
-    Plan q = {36 + (p == 9), 5 + WAVE[p] + min(ten / 3, 2), EXTRA[kind][0], EXTRA[kind][1], EXTRA[kind][2], EXTRA[kind][3], EXTRA[kind][4], 0};
+    // Vanaf 101 kisten, vanaf 151 smalle poorten: bakken, sloten, pijlen, dubbel, poort dicht, kisten, smal.
+    static const int LATER[][7] = {{0,0,0,0,0,3,0}, {1,0,2,0,0,2,0}, {0,2,0,0,0,3,0}, {1,0,0,2,0,2,0}, {2,0,0,0,2,2,0},
+        {1,0,0,0,0,0,1}, {0,0,3,0,0,0,2}, {0,2,0,0,0,2,1}, {1,0,0,2,0,0,2}, {0,0,2,0,2,2,1},
+        {2,1,2,0,0,2,1}, {1,0,2,2,0,2,1}, {1,2,0,0,2,2,1}, {0,1,2,2,1,2,1}, {1,1,2,2,1,2,2}};
+    if (id <= 10) return {CELLS[id], ASIDE[id], 0, 0, 0, 0, 0, id < 5 ? 1 : 0, 0, 0};
+    int ten = (id - 1) / 10, kind = min(ten, 9), p = (id - 1) % 10;
+    Plan q = {36 + (p == 9), 5 + WAVE[p] + (ten < 10 ? min(ten / 3, 2) : 3), EXTRA[kind][0], EXTRA[kind][1], EXTRA[kind][2], EXTRA[kind][3], EXTRA[kind][4], 0, 0, 0};
+    if (ten >= 10) {
+        const int* e = LATER[(ten - 10) % 15];
+        q.walls = e[0]; q.locks = e[1]; q.ties = e[2]; q.doubles = e[3]; q.shut = e[4]; q.cases = e[5]; q.narrow = e[6];
+    }
     if (ten == 1 && p >= 5) { q.walls = 0; q.locks = 1 + (p > 6); }      // 11 leert de bakken, 16 het slot
-    if (p == 0 && ten > 1) { if (q.ties + q.doubles + q.shut) q.walls = q.locks = 0; q.shut = min(q.shut, 1); }
+    if (p == 0 && ten > 1 && ten < 10) { if (q.ties + q.doubles + q.shut) q.walls = q.locks = 0; q.shut = min(q.shut, 1); }
     // Groot veld: 15 vakken meer, en ook flink meer groepen en bakken en vaker iemand opzij.
     if (large(id)) { q.cells += 16; q.walls += 2; q.aside += 1; if (ten > 4) q.locks = max(q.locks, 1); }
-    q.cells -= q.walls + q.doubles + q.shut + (q.ties > 0);
+    q.cells -= q.walls + (q.cases + 1) / 2 + q.narrow + q.doubles + q.shut + (q.ties > 0);
     return q;
 }
 
 struct Maker {
     Plan q;
-    bool fits_gate(int s, const Gate& g) { return (g.side % 2 ? SH[s].h : SH[s].w) <= 2; }
+    bool fits_gate(int s, const Gate& g) { return (g.side % 2 ? SH[s].h : SH[s].w) <= g.wide; }
     U grid(const Level& l, int but = -1) {
-        U o = l.walls;
+        U o = l.solid(0);
         for (int i = 0; i < int(l.b.size()); i++) if (i != but) o |= Solver::mask(l.b[i].shape, l.b[i].y * W + l.b[i].x);
         return o;
     }
@@ -215,7 +227,7 @@ struct Maker {
             b.axis = 0;
             if (tied) {
                 b.axis = g->side % 2 ? 1 : 2;
-                (g->side % 2 ? b.y : b.x) = g->from + rnd(0, 2 - (g->side % 2 ? h.h : h.w));
+                (g->side % 2 ? b.y : b.x) = g->from + rnd(0, g->wide - (g->side % 2 ? h.h : h.w));
                 if (b.x + h.w > W || b.y + h.h > H) continue;
             }
             if (b.under >= 0) {
@@ -242,8 +254,13 @@ struct Maker {
             }
         if (l.g.size() < 6) return false;
         while (__builtin_popcountll(l.walls) < q.walls) l.walls |= U(1) << (rnd(1, H - 2) * W + rnd(0, W - 1));
+        for (int n = 0; n < q.narrow; n++) l.g[1 + 2 * n].wide = 1;
+        while (int(l.cases.size()) < q.cases) {
+            int c = rnd(0, H - 1) * W + rnd(0, W - 1);
+            if (!(l.solid(0) >> c & 1)) l.cases.push_back({c, rnd(2, 4 + 2 * int(l.cases.size()))});
+        }
         for (int n = 0; n < 200; n++) {
-            int have = __builtin_popcountll(grid(l) & ~l.walls);
+            int have = __builtin_popcountll(grid(l) & ~l.solid(0));
             if (have >= q.cells) break;
             l.b.push_back(Block());
             l.b.back().shape = 0;
@@ -273,8 +290,8 @@ struct Maker {
         int loose = s.easy(b, &a, &c);
         if (loose < q.loose) return -1e9;
         // Hoe ver de zoektocht komt, wijst de weg naar een oplossing.
-        if (!s.run(LOOK)) return -250 + 5.0 * min(40, int(s.steps.size())) - 3.0 * max(0, int(l.b.size()) - (W > 6 ? 21 : 14)) - 2.0 * abs(__builtin_popcountll(all & ~l.walls) - q.cells);
-        int cells = __builtin_popcountll(all & ~l.walls);
+        if (!s.run(LOOK)) return -250 + 5.0 * min(40, int(s.steps.size())) - 3.0 * max(0, int(l.b.size()) - (W > 6 ? 21 : 14)) - 2.0 * abs(__builtin_popcountll(all & ~l.solid(0)) - q.cells);
+        int cells = __builtin_popcountll(all & ~l.solid(0));
         return 100 - 9.0 * abs(s.aside - q.aside) - 2.2 * s.choice - 2.0 * max(0, loose - 2) - 2.0 * abs(cells - q.cells) + 1.5 * min(s.deep, 3) - 8.0 * max(0, s.most - 3) - 2.5 * max(0, int(l.b.size()) + q.doubles - (q.cells < 32 ? 10 : W > 6 ? 20 : 13));
     }
     Level make(double seconds, double* score) {
@@ -352,22 +369,24 @@ int main(int argc, char** argv) {
         o += "],\"gates\":[";
         for (size_t i = 0; i < l.g.size(); i++) {
             snprintf(x, 200, "%s[%d,%d,\"%c\"", i ? "," : "", l.g[i].side, l.g[i].from, LET[l.g[i].kind]); o += x;
-            if (l.g[i].wait) { snprintf(x, 200, ",%d", l.g[i].wait); o += x; }
+            if (l.g[i].wait || l.g[i].wide < 2) { snprintf(x, 200, ",%d", l.g[i].wait); o += x; }
+            if (l.g[i].wide < 2) o += ",1";
             o += "]";
         }
         snprintf(x, 200, "],\"time\":%d", time); o += x;
         if (W > 6) { snprintf(x, 200, ",\"size\":[%d,%d]", W, H); o += x; }
-        if (l.walls) {
+        if (l.walls || !l.cases.empty()) {
             o += ",\"walls\":[";
             bool first = true;
             for (int p = 0; p < W * H; p++) if (l.walls >> p & 1) { snprintf(x, 200, "%s[%d,%d]", first ? "" : ",", p % W, p / W); o += x; first = false; }
+            for (auto& c : l.cases) { snprintf(x, 200, "%s[%d,%d,%d]", first ? "" : ",", c.first % W, c.first / W, c.second); o += x; first = false; }
             o += "]";
         }
         o += "}";
         snprintf(x, 200, "%s/level_%03d.json", dir.c_str(), id);
         FILE* f = fopen(x, "w"); fputs(o.c_str(), f); fclose(f);
         printf("%3d: %2d groepen, %2d vakken, %2d weg, %2d opzij (doel %d), diep %d, keuze %.1f, zoek %d, %d s, score %.0f\n", id, int(l.b.size()),
-            __builtin_popcountll(m.grid(l) & ~l.walls), leave, s.aside, m.q.aside, s.most, s.choice / leave, s.nodes, time, score);
+            __builtin_popcountll(m.grid(l) & ~l.solid(0)), leave, s.aside, m.q.aside, s.most, s.choice / leave, s.nodes, time, score);
         fflush(stdout);
     }
 }

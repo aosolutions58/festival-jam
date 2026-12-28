@@ -55,7 +55,7 @@ static func reward(level: int, first_time: bool) -> int:
 
 
 # --- winkel ------------------------------------------------------------------------------
-# Prijzen zijn voorbeelden; in de echte apps komen ze van Google en Apple.
+# De prijzen hier zie je alleen in de testversie; in de app komen ze van Google. De id's staan ook in de Play Console.
 
 # hours: zo lang oneindig levens.
 const SHOP: Array[Dictionary] = [
@@ -78,7 +78,9 @@ const ADS_EVERY := 3
 const ADS_GAP := 120.0
 
 var no_ads := false
-var starter_bought := false
+# Deze koop je één keer; Google onthoudt ze, dus na opnieuw installeren zijn ze er weer.
+const ONCE: Array[String] = ["starter", "festival", "vip", "no_ads"]
+var owned := {}
 var gifts := 0                           # al gekregen cadeaus
 var film_day := 0
 var films := 0
@@ -110,7 +112,16 @@ func bought(id: String, now: int) -> void:
 			no_ads = no_ads or item.no_ads
 			if item.hours > 0:
 				endless_until = maxi(endless_until, now) + item.hours * 3600
-	starter_bought = starter_bought or id == "starter"
+	restore(id)
+
+
+## Al eerder gekocht: geen reclame blijft, munten krijg je maar één keer.
+func restore(id: String) -> void:
+	if ONCE.has(id):
+		owned[id] = true
+	for item in SHOP:
+		if item.id == id:
+			no_ads = no_ads or item.no_ads
 
 
 # --- levens ------------------------------------------------------------------------------
