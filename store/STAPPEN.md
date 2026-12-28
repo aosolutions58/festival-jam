@@ -39,13 +39,13 @@ Bouwen via GitHub kan ook (Actions, "Android-app bouwen"). Zet dan eerst onder S
 |---|---|
 | Bevat reclame | Ja |
 | Toegang tot de app | Alles is zonder inloggen te gebruiken |
-| Doelgroep | 13-15, 16-17, 18+. Niet jonger, anders gelden de regels voor kinderapps |
-| Spreekt het kinderen aan? | Antwoord eerlijk: de vrolijke figuren kunnen kinderen aanspreken, ook al is het spel voor 13+. "Ja" mag; Google kan er dan een label "niet voor kinderen ontworpen" bij zetten |
+| Doelgroep | Alleen 16-17 en 18+ |
+| Spreekt het kinderen aan? | Antwoord eerlijk: de vrolijke figuren kunnen kinderen aanspreken, ook al is het spel voor 16+. "Ja" mag; Google kan er dan een label "niet voor kinderen ontworpen" bij zetten |
 | Reclame-ID | Ja, voor reclame, metingen en fraudepreventie |
 | Nieuws, gezondheid, overheid, financieel | Nee |
 | Handelaar (EU) | Ja |
 
-**Let op bij 13-15 jaar:** in Nederland en Duitsland mogen kinderen onder de 16 niet zelf toestemming geven voor reclame op maat. Zet de leeftijd daarom op 16+ of laat dit nakijken; in AdMob kun je ook overal reclame *niet op maat* kiezen (brengt minder op).
+**Waarom 16+:** in Nederland en Duitsland mogen kinderen onder de 16 niet zelf toestemming geven voor reclame op maat. Het leeftijdslabel in de winkel (PEGI) staat hier los van en volgt uit de vragenlijst hieronder. Richt ook je reclame en teksten niet op jongere kinderen.
 
 **Leeftijdsclassificatie (IARC)**: spel; geen geweld, seks, gokken, drugs of grof taalgebruik; geen contact tussen spelers; geen locatie delen; **wel** digitale aankopen. Er zitten geen willekeurige pakketten in die je met echt geld koopt.
 
