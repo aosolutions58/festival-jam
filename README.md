@@ -43,7 +43,7 @@ De vorige versie blijft op het hoofdadres staan, de nieuwe staat in `/nieuw/`: z
 | `levels/` | Eén JSON-bestand per level |
 | `tools/` | Levels maken en controleren, automatische speltest |
 | `engine/` | Kleine webversie van Godot (`web.zip`) en hoe die gebouwd is |
-| `web/` | Laadscherm van de webversie en de privacyverklaring |
+| `web/` | Laadscherm van de webversie |
 | `android/`, `android_plugin/`, `addons/winkel/` | Iconen, koppeling met Google (Java) en het stuk dat die in de app zet |
 | `store/` | Alles voor Google Play: beelden, teksten en `STAPPEN.md` |
 

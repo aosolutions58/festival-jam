@@ -32,7 +32,7 @@ Bouwen via GitHub kan ook (Actions, "Android-app bouwen"). Zet dan eerst onder S
 - Laat Google de app ondertekenen (Play App Signing, staat standaard aan).
 - Pakketnaam `com.aosolutions.festivaljam`: na de eerste upload voor altijd vast.
 - Teksten: `teksten.md`. Icoon: `icoon_512.png`. Banner: `banner_1024x500.png`. Schermfoto's: `schermfotos/`.
-- Categorie: Puzzel. Privacyverklaring: https://aosolutions58.github.io/festival-jam/privacy.html
+- Categorie: Puzzel. Privacyverklaring: https://aosolutions.nl/festival-privacy/
 
 ## 5. Formulieren (App-content)
 | Vraag | Antwoord |

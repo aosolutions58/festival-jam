@@ -19,7 +19,7 @@ signal begin(level_id: int, picks: Array)
 signal buy(id: String)                    # nepaankoop in de testversie
 signal film_seen(kind: int)              # -1 = extra tijd, -2 = tussen levels, -3 = gratis munten, -4 = leven, -5 = winst verdubbelen
 
-const PRIVACY := "https://aosolutions58.github.io/festival-jam/privacy.html"
+const PRIVACY := "https://aosolutions.nl/festival-privacy/"
 const BOON: Array = [[JuicyButton.Icon.HOURGLASS, Color("1f9a94")], [JuicyButton.Icon.ROCKET, Color("c93a36")], [JuicyButton.Icon.DOUBLE, Color("3c4a78")]]
 const BOOST: Array = [[JuicyButton.Icon.PAUSE, Color("2684c9")], [JuicyButton.Icon.SURF, Color("ee7a1e")], [JuicyButton.Icon.ARTIST, Color("4a55b8")]]
 
